@@ -508,3 +508,17 @@
   - `Trading bot foundation validation #6427` (Run ID `52400579977`, Success, `4m 10s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1551/0/6`, `shared-cache-postgres-integration` Success, `frontend-build` Success (incl. lint, build & Lighthouse), `deployment-audit-script` Success.
   - `Graphify project knowledge map #2735` (Run ID `52400580037`, Success, `32s`).
 - Honest open items: `Issue #17` (live runtime SL proof), live `pg_stat_activity` check, per-user Main admin-approval DB schema design, and PR #18 merge conflicts.
+## Screenshot UI Fixes & Activity Log Batch (`99e3b99` -> `cc613e7`)
+
+- Starting HEAD: `99e3b99`; latest green CI code SHA: `cc613e7` (PR #18 OPEN & DRAFT against `feature/trading-bot-nobitex-v1`).
+- New commits:
+  - `3428b33` (`frontend/src/components/layout/Footer.tsx`): added `onError` state fallback (`اینماد`) when `trustseal.enamad.ir` fails to load on localhost so no broken `<img>` icon appears.
+  - `cc613e7` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`):
+    - Settings bottom grid (`lines ~4003–4079`): added `items-start` and bumped `gap-2` -> `gap-3` on both the 2-column top grid and the 3-column `costs` grid.
+    - Overview `موقعیت‌های باز دمو` cards (`lines ~3000–3002`): changed `px-3 py-2` -> `p-3`, `items-end` -> `items-start`, and fixed RTL ordering by wrapping only the numeric USDT amount in `<span className="font-mono" dir="ltr">`.
+    - Activity Log labels (`lines ~4582–4594`): split `quote_data_quality` by `event.payload?.issue` (`executable_orderbook_unavailable` vs `last_trade_unavailable_or_stale`) and added Persian titles for `paper_execution_costs_updated`, `paper_auto_entry_disabled`, `paper_entry_blocked`, and `paper_settings_updated`.
+- Concurrent positions slider (`7`): `services/trading_bot_paper_risk.py` hard-caps `max_concurrent_positions` at `10` (default param `5`), and `TradingBotPanel.tsx` clamps the slider max to `Math.max(1, Math.min(10, Number(payload.max_allowed_concurrent_positions) || 5))`.
+- Local 3-process run reminder: running only `uvicorn api.main:app --reload --port 8001` leaves `scheduler_worker` stopped (all 3 worker badges show `بدون چرخه تازه` and open positions past SL such as `XRPUSDT` do not auto-close locally). Always run `scripts/dev/start-local.ps1` or start `api`, `python -m api.scheduler_worker`, and `frontend` (`NEXT_PUBLIC_API_URL=http://127.0.0.1:8001`).
+- Exact CI on `cc613e7` (**8 / 8 passed**):
+  - `Trading bot foundation validation #6430` (Run ID `52405211290`, Success, `4m 52s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1551/0/6`, `shared-cache-postgres-integration` `6/0/0`, `frontend-build` Success (incl. Lighthouse), `deployment-audit-script` `11/0/0`.
+  - `Graphify project knowledge map #2738` (Run ID `52405213112`, Success, `37s`).
