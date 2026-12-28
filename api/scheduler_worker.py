@@ -326,7 +326,7 @@ def run_nightly_cache_maintenance():
         )
         return
     from sqlalchemy import delete
-    from sqlmodel import Session
+    from sqlmodel import Session, select
     from api.database import engine
     from api.models import TradingBotPaperEvent
     from services.cache import cleanup_expired_caches
@@ -343,13 +343,60 @@ def run_nightly_cache_maintenance():
                 )
             )
             bot_removed = int(bot_result.rowcount or 0)
+            from api.models import AppNotification, NotificationRead
+            alert_cutoff = current - timedelta(hours=24)
+            expired_alert_ids = list(
+                db.exec(
+                    select(AppNotification.id).where(
+                        AppNotification.kind == "price_alert",
+                        AppNotification.is_active.is_(True),
+                        AppNotification.created_at < alert_cutoff,
+                    )
+                ).all()
+            )
+            alert_reads_removed = 0
+            alerts_expired = 0
+            if expired_alert_ids:
+                read_del = db.execute(
+                    delete(NotificationRead).where(
+                        NotificationRead.notification_id.in_(expired_alert_ids)
+                    )
+                )
+                alert_reads_removed = int(read_del.rowcount or 0)
+                for alert_row in db.exec(
+                    select(AppNotification).where(AppNotification.id.in_(expired_alert_ids))
+                ).all():
+                    alert_row.is_active = False
+                    alert_row.expires_at = current
+                    db.add(alert_row)
+                    alerts_expired += 1
+            paper_scan_removed = int(
+                db.execute(
+                    delete(TradingBotPaperEvent).where(
+                        TradingBotPaperEvent.event_type == "paper_auto_entry_scan",
+                        TradingBotPaperEvent.created_at < current - timedelta(days=7),
+                    )
+                ).rowcount or 0
+            )
+            paper_disabled_removed = int(
+                db.execute(
+                    delete(TradingBotPaperEvent).where(
+                        TradingBotPaperEvent.event_type == "paper_auto_entry_disabled",
+                        TradingBotPaperEvent.created_at < current - timedelta(days=30),
+                    )
+                ).rowcount or 0
+            )
             db.commit()
         local_report = cleanup_expired_caches()
         logger.info(
-            "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s",
+            "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s alerts_expired=%s alert_reads_removed=%s paper_scan_removed=%s paper_disabled_removed=%s",
             shared_removed,
             bot_removed,
             local_report["total_removed"],
+            alerts_expired,
+            alert_reads_removed,
+            paper_scan_removed,
+            paper_disabled_removed,
         )
     except Exception as exc:
         logger.error(
