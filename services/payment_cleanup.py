@@ -38,7 +38,26 @@ def cleanup_stale_zibal_payments():
 
                 if pr.zibal_track_id:
                     result = verify_payment(pr.zibal_track_id)
+                    if result.get("transient"):
+                        logger.warning(
+                            f"[Cleanup] خطای موقت در تایید تراکنش {pr.id}؛ در وضعیت pending باقی می‌ماند: {result.get('error')}"
+                        )
+                        continue
                     if result["ok"]:
+                        gateway_amount = result.get("amount")
+                        if gateway_amount is None:
+                            pr.status = "needs_review"
+                            pr.admin_note = "مبلغ تاییدشده از درگاه نامشخص است؛ نیازمند بررسی ادمین"
+                            session.add(pr)
+                            cleaned += 1
+                            continue
+                        expected_toman = getattr(pr, "amount_toman", None)
+                        if expected_toman is not None and int(gateway_amount) not in (int(expected_toman) * 10, int(expected_toman)):
+                            pr.status = "needs_review"
+                            pr.admin_note = f"عدم تطابق مبلغ پرداخت (درگاه={gateway_amount})"
+                            session.add(pr)
+                            cleaned += 1
+                            continue
                         # 🔴 پرداخت واقعاً موفق بوده ولی کال‌بک نرسیده!
                         logger.warning(
                             f"[Cleanup] تراکنش {pr.id} واقعاً پرداخت شده ولی pending مونده. "
@@ -59,6 +78,8 @@ def cleanup_stale_zibal_payments():
                             logger.error(
                                 f"[Cleanup] فعال‌سازی ناموفق برای {pr.id}: {activation['error']}"
                             )
+                            pr.status = "needs_review"
+                            pr.admin_note = "پرداخت تایید شد اما فعال‌سازی اشتراک ناموفق بود؛ نیازمند بررسی ادمین"
                         session.add(pr)
                         cleaned += 1
                         continue
