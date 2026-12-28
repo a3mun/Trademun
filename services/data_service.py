@@ -626,16 +626,27 @@ def fetch_quote(ticker, source="nobitex"):
         cached = quote_cache.get(cache_key)
         if cached is not None:
             return cached
-        try:
-            from core.forex_fetcher import fetch_forex_ticker
+        if get_negative(cache_key) is not None:
+            return None
+        with key_lock(cache_key):
+            cached = quote_cache.get(cache_key)
+            if cached is not None:
+                return cached
+            if get_negative(cache_key) is not None:
+                return None
+            try:
+                from core.forex_fetcher import fetch_forex_ticker
 
-            t = fetch_forex_ticker(ticker)
-            if t and t.get("price"):
-                t = _stamp_rest_quote(t, "forex")
-                quote_cache.set(cache_key, t, 3)
-                return t
-        except Exception as e:
-            logger.debug(f"[Quote] REST forex: {e!r}")
+                t = fetch_forex_ticker(ticker)
+                if t and t.get("price"):
+                    t = _stamp_rest_quote(t, "forex")
+                    clear_negative(cache_key)
+                    quote_cache.set(cache_key, t, 3)
+                    return t
+            except Exception as e:
+                logger.debug(f"[Quote] REST forex: {e!r}")
+            set_negative(cache_key, ttl=10)
+            return None
 
     # ─── fallback به REST (برای بقیه صرافی‌ها) ───
     cache_key = f"quote:{ticker}:{source}"
