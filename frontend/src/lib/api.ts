@@ -103,5 +103,34 @@ api.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+const inFlightGets = new Map<string, Promise<unknown>>();
+const rawGet = api.get.bind(api);
+
+function stableParamsKey(params: unknown): string {
+  if (!params || typeof params !== "object") return "";
+  const entries = Object.entries(params as Record<string, unknown>)
+    .filter(([, value]) => value !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify(entries);
+}
+
+api.get = ((url: string, config?: Parameters<typeof rawGet>[1]) => {
+  const shouldDedupe = !config?.signal && (!config?.responseType || config.responseType === "json");
+  if (!shouldDedupe) {
+    return rawGet(url, config);
+  }
+  const tokenTag = getToken() ? "auth" : "anon";
+  const key = `${url}|${stableParamsKey(config?.params)}|${tokenTag}`;
+  const existing = inFlightGets.get(key);
+  if (existing) {
+    return existing as ReturnType<typeof rawGet>;
+  }
+  const promise = rawGet(url, config).finally(() => {
+    inFlightGets.delete(key);
+  });
+  inFlightGets.set(key, promise);
+  return promise;
+}) as typeof api.get;
+
 
 export default api;
