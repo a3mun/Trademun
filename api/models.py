@@ -226,6 +226,7 @@ class OTPCode(SQLModel, table=True):
     code: str
     expires_at: datetime
     used: bool = Field(default=False)
+    attempts: int = Field(default=0)
     created_at: datetime = Field(default_factory=_utcnow)
 
 
