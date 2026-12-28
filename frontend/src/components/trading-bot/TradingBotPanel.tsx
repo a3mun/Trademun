@@ -2997,9 +2997,9 @@ export function TradingBotPanel() {
                   {dashboardOpenPaperPositions.slice(0, 5).map((item) => {
                     const pnl = item.live_net_equity_pnl_estimate ?? item.net_equity_pnl;
                     const margin = item.initial_margin_usdt ?? item.margin_usdt;
-                    return <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-gradient-to-br from-[#132536] to-[#0b1823] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
+                    return <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-gradient-to-br from-[#132536] to-[#0b1823] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
                       <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${item.side === "long" ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}><span className={item.side === "long" ? "font-bold text-emerald-300" : "font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span></span></div>
-                      <div className="mt-1.5 flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{formatBotTimeframe(item.timeframe)} · {item.leverage ?? "—"}x</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-300" dir="ltr">وجه تضمین {margin ? displayUsdtAmount(margin) : "—"} USDT</p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayUsdtPnl(pnl)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
+                      <div className="mt-1.5 flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{formatBotTimeframe(item.timeframe)} · {item.leverage ?? "—"}x</p><p className="mt-1 text-[10px] leading-5 text-slate-300">وجه تضمین <span className="font-mono" dir="ltr">{margin ? displayUsdtAmount(margin) : "—"} USDT</span></p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayUsdtPnl(pnl)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
                     </div>;
                   })}
                 </div>
@@ -4000,7 +4000,7 @@ export function TradingBotPanel() {
                     <span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. ربات بازار را پایش و فرصت‌ها را رتبه‌بندی می‌کند؛ تغییر ناگهانی شرایط بازار، لغزش قیمت، کمبود نقدشوندگی یا خروج بازار از الگوی تحلیلی می‌تواند زیان سنگین یا از دست رفتن کل وجه تضمین ایجاد کند. سود تضمین نمی‌شود.</span>
                   </label>
                 )}
-                <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <label className="text-[11px] text-slate-400">پروفایل ریسک
@@ -4076,7 +4076,7 @@ export function TradingBotPanel() {
                 </div>
                 {paperExecutionCosts && <span className="text-[11px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="text-[11px] text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)
                   <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.13" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
@@ -4579,7 +4579,7 @@ export function TradingBotPanel() {
                         : event.event_type === "opportunity_scan_error" ? "خطا در بررسی فرصت‌ها"
                         : event.event_type === "opportunity_scan_toggled" ? "تغییر وضعیت اسکن پس‌زمینه" 
                         : event.event_type === "paper_entry_rejected" ? "ورود مسدودشده"
-                        : event.event_type === "quote_data_quality" ? "داده آخرین معامله تازه نبود"
+                        : event.event_type === "quote_data_quality" ? (event.payload?.issue === "executable_orderbook_unavailable" ? "دفتر سفارش لحظه‌ای در دسترس نبود" : "آخرین معامله قدیمی است (دفتر سفارش فعال)")
                         : event.event_type === "worker_error" ? "خطا در بررسی خودکار"
                         : event.event_type === "worker_blocked" ? "توقف ایمن بررسی"
                         : event.event_type === "risk_settings_updated" ? "تغییر تنظیمات ریسک"
@@ -4588,6 +4588,10 @@ export function TradingBotPanel() {
                         : event.event_type === "paper_kill_switch_toggled" ? "تغییر توقف ورودهای جدید"
                         : event.event_type === "paper_session_started" ? "شروع حساب دمو"
                         : event.event_type === "paper_session_stopped" ? "توقف حساب دمو"
+                        : event.event_type === "paper_execution_costs_updated" ? "به‌روزرسانی برآورد هزینه دمو"
+                        : event.event_type === "paper_auto_entry_disabled" ? "توقف موقت ورود خودکار دمو"
+                        : event.event_type === "paper_entry_blocked" ? "ورود دمو متوقف شد"
+                        : event.event_type === "paper_settings_updated" ? "به‌روزرسانی تنظیمات دمو"
                         : "رویداد ثبت‌شده";
                       return (
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
