@@ -28,8 +28,8 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -59,7 +59,7 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate local demo launcher syntax
         if: runner.os == 'Windows'
         shell: pwsh
@@ -71,7 +71,7 @@ jobs:
             $parseErrors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -94,7 +94,7 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate local demo launcher syntax
         shell: pwsh
         run: |
@@ -105,7 +105,7 @@ jobs:
             $parseErrors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -144,8 +144,8 @@ jobs:
       TRADING_BOT_PAPER_WORKER_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
       TRADING_BOT_PAYMENT_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -202,8 +202,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -240,7 +240,7 @@ jobs:
           NODE
       - name: Upload Lighthouse reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-public-page-report
           path: frontend/.lighthouseci
@@ -250,7 +250,7 @@ jobs:
   deployment-audit-script:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate guarded deployment and audit script syntax
         run: |
           bash -n scripts/safe_production_deploy.sh
