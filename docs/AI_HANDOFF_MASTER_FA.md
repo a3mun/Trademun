@@ -1,9 +1,41 @@
 # پرونده جامع تحویل به عامل هوش مصنوعی — Trademun
-آخرین بازبینی: 2026-12-27 | مخزن: https://github.com/a3mun/Trademun
+آخرین بازبینی: 2026-12-28 | مخزن: https://github.com/a3mun/Trademun
 
 این سند نقطه شروع عامل بعدی است: هدف، محدودیت‌ها، تاریخچه تصمیم‌ها، مسیر فایل‌ها و چک‌لیست‌های باز را یکجا نگه می‌دارد. وضعیت زنده را همیشه از GitHub بخوانید؛ این سند جایگزین بررسی کد و CI همان SHA نیست.
 
 ## 1. وضعیت جاری
+- آخرین بررسی زنده GitHub در 2026-12-28: HEAD شاخه مجاز 3037f4b47be195a91a0684fffe3ba72fe35ecffc؛ Commit «Capture informational OHLCV filter diagnostics in test».
+- GitHub Actions برای همین HEAD: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52189537213) و Graphify project knowledge map هر دو موفق‌اند. این موفقیت فقط کد/تست CI را تأیید می‌کند، نه Runtime.
+- PR #18: Open و Draft؛ head همان شاخه مجاز، base برابر feature/trading-bot-nobitex-v1؛ mergeable=false.
+- مقایسه زنده head/base: شاخه کاری ۵۳۷ commit جلو و ۵۸ commit عقب است (diverged). هیچ rebase، merge، retarget یا تغییر base انجام ندهید؛ این تعارض باید جداگانه تحلیل شود.
+- Branch protection شاخه کاری خاموش است؛ عامل حق تغییر تنظیمات مخزن را ندارد. مالک باید بعداً در GitHub Settings قواعد محافظت را فعال کند.
+- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: d6dec8f2e849dd35810f039cff6a2db5fd2de208؛ این SHA نام شاخه سرور را مشخص نمی‌کند.
+- در api/config.py و .env.example، فلگ سراسری Paper AutoEntry پیش‌فرض true است؛ ورود هر نشست همچنان به opt-in صریح کاربر و تمام guardهای ریسک/اشتراک/هزینه/Kill Switch نیاز دارد. یادداشت قدیمی AI_HANDOFF_CURRENT_FA.md درباره پیش‌فرض false تاریخی و منسوخ است.
+- Issue #17 همچنان Open است: crash/restart واقعی، recovery زنده WebSocket و اثبات end-to-end Stop Loss در Runtime هنوز اثبات نشده‌اند.
+- مسیر حساب اصلی فقط در سطح preparation/review/reconciliation خواندنی است؛ execution_authorized=false و live_orders_enabled=false حفظ شوند.
+
+### 1.1 مجوز اجرای مستقل مرحله بعد — 2026-12-28
+مالک اجازه داده است عامل هوش مصنوعی تمام موارد زیر را روی شاخه مجاز، بدون تأیید گام‌به‌گام، بررسی، اصلاح، تست، مستندسازی و Commit کند:
+1. رفتار تکراری دکمه خودکار و هماهنگی کامل UI تنظیمات دمو/اصلی.
+2. سلامت Worker، Scheduler، اسکن، ورود و خروج دمو، Quote Exit و اثبات کدی Stop Loss.
+3. گزارش وضعیت واقعی Worker و خطاهای اجرایی.
+4. مسیر حساب اصلی فقط در سطح کد و تست مستقل؛ ارسال سفارش واقعی همچنان ممنوع.
+5. Cloud cleanup: signals_log، اعلان‌های price_alert، اعلان مدیر و رویدادهای Paper با سیاست retention بخش 6-H.
+6. پرداخت: تطبیق مبلغ، پردازش اتمیک و idempotent، وضعیت نیازمند بررسی برای نتیجه مبهم، اعلان مدیر و عدم رد قطعی در خطای موقت درگاه.
+7. وابستگی‌ها: مهاجرت python-jose به PyJWT، بررسی/به‌روزرسانی Pillow و es-toolkit پس از تأیید مسیر مصرف و سازگاری.
+8. بک‌آپ، اعتبارسنجی آرشیو و تست Restore کنترل‌شده.
+
+عامل مجاز است کد، تست، migration و Workflow لازم را در شاخه بسازد/اصلاح کند و Commitهای منطقی ثبت کند. این مجوز شامل حذف داده زنده، اجرای migration روی Production، تراکنش واقعی، سفارش واقعی، برداشت/انتقال وجه، اجرای یا restart سرویس، Deploy، Merge، rebase، force-push، تغییر base/وضعیت PR یا تغییر main نیست. تست/Build فقط در GitHub Actions اجرا شود. برای موارد مستقل، در صورت مانع یک بخش، بقیه ادامه یابند.
+
+### 1.2 یافته‌های ممیزی اولیه Cloud روی HEAD فعلی
+- signals_log: در api/models.py مدل وجود دارد؛ در Scheduler فعلی retention سقف ۱۰۰۰ رکوردی مشاهده نشد. api/scheduler.py فقط تا ۳۰۰ سیگنال را در هر چرخه راستی‌آزمایی می‌کند.
+- price_alert: اعلان‌های فعال‌شده در notifications ثبت می‌شوند، اما مسیر ثبت فعلی expires_at را تنظیم نمی‌کند و پاک‌سازی شبانه ۲۴ ساعته برای آن دیده نشد.
+- اعلان مدیر: API فعلی لیست/ایجاد/فعال‌سازی/غیرفعال‌سازی پیام عمومی را دارد؛ مسیر حذف اختصاصی مدیر با تأیید در API/UI مشاهده نشد.
+- رویدادهای Paper: پاک‌سازی شبانه فعلی فقط cacheهای موقت و opportunity_shared_cache قدیمی‌تر از ۶ ساعت را حذف می‌کند؛ retention هفت‌روزه اسکن و ۳۰روزه خطاهای تکراری هنوز مشاهده نشد.
+- پرداخت زیبال: در api/routers/subscription.py خطای ساخت درخواست، خطای verify و مبلغ مفقود/مغایر در مسیرهایی به rejected می‌روند؛ در services/payment_cleanup.py نیز pendingهای بیش از ۱۵ دقیقه ممکن است بدون تطبیق مبلغ رد یا صرفاً بر اساس result.ok تأیید شوند. مسیر callback از قفل ردیف و state review مشخص استفاده نمی‌کند. تست مستقل جامع پرداخت در tree فعلی پیدا نشد.
+- وابستگی‌ها: requirements.txt هنوز python-jose را دارد و Pillow فقط با حداقل نسخه باز است؛ es-toolkit در frontend/package.json وابستگی مستقیم نیست و باید پیش از تغییر مشخص شود کجا و با چه نسخه‌ای مصرف می‌شود.
+- بک‌آپ: بک‌آپ دیتابیس روزانه ۰۴:۳۰ تهران با نگهداری ۶۰ روز وجود دارد؛ پاک‌سازی شبانه ۰۳:۲۰ اجرا می‌شود، پس تقدم بک‌آپ بر حذف در وضعیت فعلی برقرار نیست. تست Restore موجود فقط SQLite را پوشش می‌دهد؛ تست Restore مستقل PostgreSQL مشاهده نشد.
+
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
 - آخرین SHA کد/تست دارای CI کامل سبز: `e74ac2bd5202e898f39ca80dfac820fe96ac1f65`. [Run 52152297036](https://github.com/a3mun/Trademun/actions/runs/52152297036) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هرکدام ۱۴۷۱ passed، ۵ skipped و ۱۴ warnings. Job مستقل PostgreSQL پنج تست را در ۳٫۲۳ ثانیه اجرا کرد؛ شامل دو سناریوی رقابت دو process مستقل (duplicate-event و stale-write). Frontend، Signal Analytics و Deployment Audit نیز موفق‌اند.
 - مرجع آخرین CI سبز، Run `52152297036` روی SHA بالا است؛ Graphify آخرین نقشه مرتبط [Run 52152297028](https://github.com/a3mun/Trademun/actions/runs/52152297028) نیز موفق است. CI سبز اثبات Runtime نیست.
@@ -187,7 +219,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [ ] عمر Session احراز هویت و آزادسازی connection قبل از پردازش طولانی.
 - [ ] limiter مشترک تحلیل، single-flight قیمت ایران، رفتار اشباع pool.
 - [ ] timeout/retry بدون retry storm و logging کم‌حجم.
-- [ ] schema/migration در این فاز تغییر نکند؛ ابتدا تحلیل read-only و طرح جداگانه.
+- [ ] تغییر schema/migration فقط وقتی لازم و با دلیل مستند انجام شود؛ migration، تست upgrade/downgrade و سازگاری SQLite/PostgreSQL در GitHub Actions الزامی است. اجرای migration روی Production در این مجوز نیست.
 
 ### D) تحلیل و کش
 - [x] کارت سیگنال و جدول تایم‌فریم از مسیر داده/کش canonical مشترک استفاده می‌کنند.
@@ -224,6 +256,40 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [x] runbook detached `nohup` و توقف/rollback دستی با شرط سازگاری Schema در `docs/PRODUCTION_DEPLOYMENT_FA.md` ثبت شده؛ rollback خودکار عمداً وجود ندارد.
 - [ ] اجرای اولین `--check` روی سرور و هرگونه `--apply`/Deploy نیازمند مجوز مستقل مالک است و در این مرحله انجام نشده است.
 - [ ] هر release نیازمند مجوز جداگانه، SHA دقیق، CI سبز، طرح backup/rollback و بررسی API/Scheduler image ID مشترک است.
+
+### H) Cloud cleanup / payments / dependencies / backup — اولویت مرحله جدید
+
+#### پاک‌سازی داده‌ها
+- [ ] signals_log: پس از backup معتبر، فقط ۱۰۰۰ سیگنال آخر نگهداری شوند؛ سیگنال‌های pending/در انتظار راستی‌آزمایی هرگز حذف نشوند. حداقل ۵۰۰ سیگنال آخر باید برای راستی‌آزمایی/تحلیل قابل دسترس بمانند؛ سقف فعلی ۳۰۰ بررسی در backtest_all بررسی و در صورت سازگاری به ۵۰۰ افزایش یابد.
+- [ ] اعلان‌های price_alert پس از ۲۴ ساعت پاک شوند؛ ردیف‌های NotificationRead مربوط نیز پاک شوند. هشدارهای فعال‌نشده و سایر اعلان‌ها تحت تأثیر قرار نگیرند.
+- [ ] پاک‌سازی اعلان نباید باعث تولید مجدد اعلان تکراری شود؛ برای dedupe_key یک راهکار پایدار/tombstone یا معادل امن طراحی و تست شود.
+- [ ] پیام‌های عمومی مدیر قابلیت حذف با تأیید صریح در UI و کنترل دسترسی require_admin در Backend داشته باشند.
+- [ ] رویدادهای اسکن Paper پس از ۷ روز و خطاهای تکراری پس از ۳۰ روز پاک شوند؛ رویدادهای ورود/خروج، سود و زیان و دفتر مالی حفظ شوند.
+- [ ] پاک‌سازی شبانه، batch، idempotent و دارای گزارش تعداد رکوردهای مشمول/حذف‌شده باشد. قبل از هر حذف، backup معتبر باید با موفقیت ایجاد و اعتبارسنجی شده باشد؛ در صورت شکست backup، حذف انجام نشود.
+
+#### پرداخت
+- [ ] مبلغ سمت سرور در مسیر مشترک پرداخت و درگاه تطبیق داده شود؛ مبلغ ارسالی کاربر مرجع نباشد.
+- [ ] تغییر وضعیت پرداخت و فعال‌سازی اشتراک اتمیک و idempotent باشد؛ callback تکراری یا درخواست هم‌زمان نباید دوباره فعال‌سازی کند.
+- [ ] نتیجه مبهم، amount مفقود/مغایر و خطای موقت verify به وضعیت «نیازمند بررسی» برود و مدیر مطلع شود؛ نباید خودکار rejected شود.
+- [ ] خطای موقت ساخت/تأیید درگاه نباید به‌تنهایی پرداخت را رد قطعی کند؛ وضعیت pending/review و امکان reconcile امن حفظ شود.
+- [ ] cleanup پرداخت‌های stale باید قبل از رد/تأیید، وضعیت درگاه، مبلغ و قفل/وضعیت جاری را دوباره بررسی کند.
+- [ ] تست‌های مستقل برای amount match/mismatch/missing، timeout، verify error، callback duplicate، race، activation failure و admin review اضافه شوند.
+- [ ] هیچ تراکنش واقعی برای تست اجرا نشود.
+
+#### وابستگی‌ها
+- [ ] python-jose به PyJWT مهاجرت کند؛ تمام importها، الگوریتم، claim validation، expiry و تست‌های JWT بررسی شوند.
+- [ ] Pillow به نسخه امن و سازگار ارتقا یابد و تست‌های پردازش تصویر اجرا شوند.
+- [ ] es-toolkit فقط پس از اثبات وجود مصرف مستقیم/ترانزیتی و تعیین نسخه سازگار به‌روزرسانی شود؛ dependency بی‌استفاده اضافه نشود.
+- [ ] lockfile و CI هماهنگ شوند؛ تست امنیت/سازگاری اجرا شود.
+
+#### پشتیبان
+- [ ] بک‌آپ روزانه دیتابیس و نگهداری ۶۰ روز بررسی شود.
+- [ ] backup باید قبل از retention deletion اجرا و اعتبارسنجی شود؛ زمان‌بندی ۰۳:۲۰ پاک‌سازی و ۰۴:۳۰ backup فعلی با این الزام سازگار نیست.
+- [ ] تست Restore واقعیِ کنترل‌شده برای PostgreSQL در GitHub Actions یا محیط ایزوله CI اضافه شود؛ دیتابیس Production هرگز هدف Restore نباشد.
+- [ ] فایل‌های حساس، .env و runtime data فقط با سیاست امن، مجوز محدود و بدون انتشار secret پشتیبان‌گیری شوند.
+- [ ] آخرین backup موفق، checksum، حجم، زمان و نتیجه Restore قابل گزارش باشد.
+
+**معیار تکمیل H:** کد و تست هر سیاست، migration در صورت نیاز، CI سبز روی SHA نهایی و گزارش صریح مواردی که به Runtime/دسترسی بیرونی نیاز دارند. هیچ حذف زنده یا پرداخت واقعی در این فاز انجام نشود.
 
 ## 7. قوانین فنی غیرقابل نقض
 - signal reference، display quote، mark و fill یکی نیستند.

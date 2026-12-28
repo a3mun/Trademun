@@ -1,39 +1,52 @@
 # تحویل جاری پروژه Trademun
 
-> برای تحویل کامل، تاریخچه تصمیم‌ها، نقشه فایل‌ها و چک‌لیست‌ها ابتدا `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید. این سند snapshot جاری است و باید از GitHub به‌روز شود.
+> مرجع اصلی وضعیت و مجوز اجرا docs/AI_HANDOFF_MASTER_FA.md است. بخش‌های بعدی این فایل تاریخچه commitها و گزارش‌های تاریخی‌اند؛ در صورت اختلاف، وضعیت زنده GitHub و بخش جاری Master مقدم است.
 
-## وضعیت ثبت‌شده در 2026-12-27
+## آخرین وضعیت زنده GitHub — 2026-12-28
 
 - مخزن: https://github.com/a3mun/Trademun
-- شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد/تست دارای CI کامل سبز: `e74ac2bd5202e898f39ca80dfac820fe96ac1f65`.
-- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52152297036): **۶/۶ Job موفق**.
-  - Backend Ubuntu: ۱۴۷۱ passed، ۵ skipped، ۱۴ warnings.
-  - Backend Windows: ۱۴۷۱ passed، ۵ skipped، ۱۴ warnings.
-  - Job مستقل PostgreSQL: پنج تست موفق؛ شامل stale interleaving/replay و دو سناریوی رقابت دو process مستقل.
-  - Signal Analytics، Frontend Build و Deployment Audit (Bash syntax، ShellCheck و تست‌های guarded deploy): موفق.
-  - پنج تست در full backend suite به‌دلیل نبود URL اختصاصی PostgreSQL یا شرایط اختیاری skip شدند؛ Job مستقل PostgreSQL با URL اختصاصی اجرا شد.
-- آخرین [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52152297028) موفق است.
-- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
-- PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است؛ mergeable=false گزارش شده و هیچ rebase/merge/retarget انجام نشده است.
-- Issue #17 باز می‌ماند: تست stale Quote/Candle و replay، به‌علاوه رقابت دو process مستقل PostgreSQL برای duplicate-event و stale-write موفق‌اند؛ crash/restart واقعی و اثبات Runtime هنوز بازند.
-- تغییرات این مرحله:
-  - گزارش مستقل چرخه Quote Exit در status file و پنل مدیر.
-  - subscription چرخشی نمادها و تست reconnect نهایی.
-  - `populate_existing=True` برای refresh ردیف‌های قفل‌شده پیش از stale-write check؛ تست PostgreSQL برای Candle/Quote و replay، به‌علاوه دو process مستقل و connection مجزا برای duplicate-event و stale-write.
-  - shutdown graceful برای Scheduler و Paper Worker: drain jobها، توقف WebSocket thread، dispose Engine و مسیر cleanup برای SIGTERM.
-  - Scheduler ورود خودکار دمو به‌صورت پیش‌فرض زمان‌بندی می‌شود؛ فعال‌سازی هر نشست همچنان opt-in صریح است و اشتراک، ریسک، هزینه، Kill Switch و مدیریت موقعیت الزامی‌اند. مقدار صریح `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false` همچنان امکان خاموش‌کردن سراسری ورودهای جدید را می‌دهد.
-- CI سبز، اجرای Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند. هیچ Worker/API/Scheduler واقعی اجرا یا restart نشده و هیچ سفارش واقعی ارسال نشده است.
-- Guarded Deploy: syntax، ShellCheck و تست‌های ایزوله preflight/approval marker/lock/root/schema/image/PostgreSQL سبز هستند؛ اولین `--check` روی سرور و `--apply` اجرا نشده‌اند و نیازمند مجوز مستقل‌اند.
+- شاخه کاری مجاز: fix/paper-quote-exit-local-worker
+- HEAD زنده: 3037f4b47be195a91a0684fffe3ba72fe35ecffc (Capture informational OHLCV filter diagnostics in test).
+- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52189537213): موفق؛ [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52189537211): موفق.
+- PR #18: Open و Draft؛ base=feature/trading-bot-nobitex-v1؛ mergeable=false. مقایسه زنده: ۵۳۷ commit جلو و ۵۸ commit عقب (diverged). هیچ rebase/merge/retarget انجام نشود.
+- Branch protection شاخه کاری خاموش است. عامل اجازه تغییر تنظیمات محافظت مخزن را ندارد.
+- آخرین commit شناخته‌شده سرور برای مقایسه: d6dec8f2e849dd35810f039cff6a2db5fd2de208؛ شاخه سرور از این SHA قابل استنتاج نیست.
+- TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED در api/config.py و .env.example پیش‌فرض true است؛ ورود خودکار هر نشست همچنان به opt-in صریح کاربر و guardهای ریسک/اشتراک/هزینه/Kill Switch وابسته است. یادداشت قدیمی false در تاریخچه پایین‌تر، snapshot جاری نیست.
+- Issue #17 باز است: crash/restart واقعی، recovery زنده WebSocket و اثبات end-to-end Stop Loss در Runtime هنوز انجام نشده‌اند.
+- مسیر حساب اصلی فقط preparation/review و reconciliation خواندنی دارد؛ execution_authorized=false و live_orders_enabled=false باقی بمانند.
 
-## محدودیت‌های مالک
-- فقط GitHub و GitHub Actions؛ لوکال صرفاً مشاهده.
-- ممنوعیت ساخت/اجرای ابزار محلی، پروژه دوم، DB دوم/QA، فایل/پوشه موقت یا تستی.
-- هیچ Worker/API/Scheduler یا سرویس محلی/سرور اجرا، متوقف یا restart نشود.
-- هیچ تغییر در main، Production، سرور، دیتابیس واقعی، env یا سرویس‌ها.
-- هیچ merge/deploy، تغییر base/وضعیت PR، reset/rebase/force-push یا branch create/delete بدون مجوز جداگانه.
-- هیچ سفارش واقعی، برداشت یا انتقال Nobitex؛ `execution_authorized=false`.
-- شماره کارت `api/config.py` بنا بر تأیید مالک عمدی است؛ دست نزنید.
+## مجوز اجرای مستقل — 2026-12-28
+
+مالک اجازه داده است عامل هوش مصنوعی موارد مرحله بعد را روی شاخه مجاز بدون تأیید گام‌به‌گام اجرا، تست، مستندسازی و Commit کند: رفتار دکمه خودکار، parity تنظیمات دمو/اصلی، Worker و Stop Loss دمو، telemetry، مسیر آماده‌سازی حساب اصلی بدون سفارش واقعی، Cloud cleanup، اصلاح پرداخت، وابستگی‌ها و بک‌آپ.
+
+این اختیار شامل تغییر کد، تست، migration و GitHub Actions در همین شاخه است؛ اما شامل حذف داده زنده، اجرای migration روی Production، پرداخت/سفارش واقعی، برداشت/انتقال وجه، اجرای یا restart سرویس، Deploy، Merge، تغییر base/وضعیت PR، rebase، force-push، تغییر main یا branch protection نیست. تست/Build فقط در GitHub Actions اجرا شود. اگر یک بخش مسدود شد، بخش‌های مستقل ادامه یابند.
+
+## اولویت اجرا
+1. رفتار idempotent دکمه خودکار.
+2. هماهنگی کامل UI تنظیمات دمو و اصلی.
+3. سلامت Worker، اسکن، ورود و خروج دمو و اثبات کدی Stop Loss.
+4. گزارش واقعی وضعیت Worker و خطاهای اجرایی.
+5. تکمیل مستقل مسیرهای حساب اصلی با قفل کامل سفارش واقعی.
+6. Cloud: پاک‌سازی داده‌ها، پرداخت، کتابخانه‌ها و پشتیبان؛ هر مورد با شواهد کد، تست و CI.
+
+## یافته‌های اولیه Cloud در HEAD فعلی
+- signals_log: retention ۱۰۰۰ رکوردی مشاهده نشد؛ چرخه راستی‌آزمایی max_checks=300 دارد.
+- price_alert: expires_at برای اعلان‌های فعال‌شده تنظیم نمی‌شود و پاک‌سازی زمان‌بندی‌شده ۲۴ ساعته مشاهده نشد.
+- پیام مدیر: مسیر حذف با تأیید در API/UI مشاهده نشد؛ فقط فعال/غیرفعال‌سازی وجود دارد.
+- Paper events: پاک‌سازی فعلی فقط cacheهای موقت و opportunity_shared_cache شش‌ساعته است؛ retention هفت‌روزه اسکن و ۳۰روزه خطاهای تکراری مشاهده نشد.
+- پرداخت زیبال: برخی خطاهای verify و مبلغ مفقود/مغایر به rejected می‌روند؛ cleanup stale نیز نیازمند بازبینی مبلغ و قفل اتمیک است. تست جامع مستقل پرداخت در tree فعلی پیدا نشد.
+- وابستگی‌ها: python-jose هنوز در requirements است؛ Pillow حداقل نسخه دارد؛ es-toolkit dependency مستقیم package.json نیست و باید مسیر مصرف بررسی شود.
+- Backup: روزانه ۰۴:۳۰ و retention ۶۰ روز وجود دارد، اما cleanup در ۰۳:۲۰ پیش از backup اجرا می‌شود. تست Restore موجود SQLite است و PostgreSQL Restore test مشاهده نشد.
+
+## قواعد اعتبارسنجی
+- هیچ قابلیت را صرفاً به‌دلیل وجود کد تکمیل اعلام نکن؛ تست و CI همان SHA لازم است.
+- CI سبز اثبات Runtime نیست؛ Issue #17 و هر مورد نیازمند Runtime باز بمانند.
+- سیاست retention فقط مطابق Master اجرا شود؛ pending signals، ورود/خروج، PnL و ledger حذف نشوند.
+- قبل از هر پاک‌سازی کدی، backup معتبر لازم است؛ در صورت شکست backup حذف انجام نشود.
+
+---
+
+## تاریخچه اصلاحات و شواهد قبلی (برای زمینه؛ وضعیت زنده محسوب نشود)
 
 ## چک‌لیست نهایی کامیت‌های اصلاحی پس از `c6f04db` (19 کامیت)
 - [x] `87d72e9` — `fix(ws): lock quote cache, guard stale invalid books, isolate dynamic subscribes`
