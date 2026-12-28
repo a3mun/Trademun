@@ -2618,6 +2618,8 @@ def get_paper_positions(
         live_mark_source = None
         live_mark_at = None
         live_mark_timestamp_source = None
+        live_mark_status = "waiting"
+        live_mark_age_seconds = None
         live_unrealized_pnl_estimate = None
         live_net_equity_pnl_estimate = None
         live_exit_fee_estimate = None
@@ -2675,6 +2677,13 @@ def get_paper_positions(
                         quote_timestamp_source = mark_snapshot.get("price_timestamp_source") or mark_snapshot.get("timestamp_source")
                     observed_at = datetime.fromisoformat(str(quote_observed_raw).replace("Z", "+00:00"))
                     age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+                    live_mark_age_seconds = round(age_seconds, 1)
+                    if quote_timestamp_source != "exchange_last_update" or age_seconds < 0:
+                        live_mark_status = "invalid"
+                    elif age_seconds > 15:
+                        live_mark_status = "stale"
+                    elif mark is None:
+                        live_mark_status = "unavailable"
                     entry = Decimal(str(state["entry_price"]))
                     remaining = Decimal(str(state["remaining_quantity"]))
                     entry_fee_remaining = Decimal(str(state.get("entry_fee_remaining", "0")))
@@ -2708,6 +2717,7 @@ def get_paper_positions(
                         live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
                         live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
                         live_mark_price = format(mark, "f")
+                        live_mark_status = "fresh"
                         live_last_trade_price = None
                         if last_trade_price is not None:
                             try:
@@ -2732,7 +2742,7 @@ def get_paper_positions(
                         live_exit_slippage_estimate = format(estimated_exit_slippage, "f")
             except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
                 # Live marks are supplemental; persisted candle accounting remains authoritative.
-                pass
+                live_mark_status = "invalid"
         # Scenario estimates are independent of the live quote. They project the
         # net result if the remaining position were fully closed at each SL/TP
         # level, including already-realized PnL and snapshotted execution costs.
@@ -3033,6 +3043,8 @@ def get_paper_positions(
             "live_mark_source": live_mark_source,
             "live_mark_at": live_mark_at,
             "live_mark_timestamp_source": live_mark_timestamp_source,
+            "live_mark_status": live_mark_status,
+            "live_mark_age_seconds": live_mark_age_seconds,
             "live_exit_fee_estimate": live_exit_fee_estimate,
             "live_exit_slippage_estimate": live_exit_slippage_estimate,
             "live_unrealized_pnl_estimate": live_unrealized_pnl_estimate,
