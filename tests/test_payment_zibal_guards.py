@@ -290,3 +290,134 @@ def test_cleanup_flags_missing_expected_amount_as_needs_review(monkeypatch):
     assert pr.status == "needs_review"
     assert activation_called is False
     assert fake_session.committed is True
+
+class _CallbackResult:
+    def __init__(self, row):
+        self.row = row
+
+    def first(self):
+        return self.row
+
+
+class _CallbackSession:
+    def __init__(self, payment):
+        self.payment = payment
+        self.added = []
+        self.committed = False
+        self.statements = []
+
+    def exec(self, statement):
+        self.statements.append(statement)
+        return _CallbackResult(self.payment)
+
+    def add(self, obj):
+        self.added.append(obj)
+
+    def commit(self):
+        self.committed = True
+
+    def get(self, model, object_id):
+        return SimpleNamespace(phone="09120000000")
+
+
+def _make_callback_payment(status="pending"):
+    return SimpleNamespace(
+        id=9,
+        status=status,
+        zibal_track_id="123",
+        zibal_ref_id=None,
+        amount=100000,
+        user_id=1,
+        plan="pro",
+        admin_note=None,
+        reviewed_at=None,
+        reviewed_by=None,
+    )
+
+
+def test_zibal_callback_keeps_payment_pending_on_transient_verify(monkeypatch):
+    import asyncio
+    from api.routers import subscription as subscription_router
+
+    payment = _make_callback_payment()
+    session = _CallbackSession(payment)
+    monkeypatch.setattr(
+        subscription_router,
+        "zibal_verify_payment",
+        lambda _track_id: {"ok": False, "transient": True, "error": "timeout"},
+    )
+
+    response = asyncio.run(
+        subscription_router.verify_zibal_payment(
+            trackId="123", success="1", status="2", session=session
+        )
+    )
+
+    assert payment.status == "pending"
+    assert session.committed is True
+    assert "status=pending" in response.headers["location"]
+    assert session.statements[0]._for_update_arg is not None
+
+
+def test_zibal_callback_sends_unverifiable_amount_to_manual_review(monkeypatch):
+    import asyncio
+    from api.routers import subscription as subscription_router
+
+    payment = _make_callback_payment()
+    session = _CallbackSession(payment)
+    monkeypatch.setattr(
+        subscription_router,
+        "zibal_verify_payment",
+        lambda _track_id: {"ok": True, "amount": None, "ref_id": "R1", "duplicate": True},
+    )
+
+    response = asyncio.run(
+        subscription_router.verify_zibal_payment(
+            trackId="123", success="1", status="2", session=session
+        )
+    )
+
+    assert payment.status == "needs_review"
+    assert "status=review" in response.headers["location"]
+    assert session.committed is True
+
+
+def test_zibal_callback_success_is_idempotent(monkeypatch):
+    import asyncio
+    from api.routers import subscription as subscription_router
+
+    payment = _make_callback_payment()
+    session = _CallbackSession(payment)
+    verify_calls = []
+    activation_calls = []
+    monkeypatch.setattr(
+        subscription_router,
+        "zibal_verify_payment",
+        lambda _track_id: verify_calls.append(_track_id)
+        or {"ok": True, "amount": 1000000, "ref_id": "R1"},
+    )
+    monkeypatch.setattr(
+        subscription_router,
+        "activate_or_reserve_subscription",
+        lambda *_args: activation_calls.append(True)
+        or {"ok": True, "new_sub_end": None, "plan_info": {"title": "Pro"}},
+    )
+
+    first = asyncio.run(
+        subscription_router.verify_zibal_payment(
+            trackId="123", success="1", status="2", session=session
+        )
+    )
+    second = asyncio.run(
+        subscription_router.verify_zibal_payment(
+            trackId="123", success="1", status="2", session=session
+        )
+    )
+
+    assert payment.status == "approved"
+    assert payment.zibal_ref_id == "R1"
+    assert "status=success" in first.headers["location"]
+    assert "status=success" in second.headers["location"]
+    assert verify_calls == ["123"]
+    assert activation_calls == [True]
+
