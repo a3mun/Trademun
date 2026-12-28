@@ -56,6 +56,8 @@ function TrustBadges() {
         <img
           src="/logos/zibal-logo.png"
           alt="زیبال"
+          width={40}
+          height={40}
           className="max-h-7 max-w-full object-contain sm:max-h-10"
         />
       </a>

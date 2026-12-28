@@ -910,6 +910,28 @@ function screeningReasonLabel(reason: string): string {
   return labels[reason] || reason;
 }
 
+function autoEntryReasonLabel(reason: string): string {
+  const code = reason.trim();
+  if (!code) return "دلیل ورود خودکار ثبت نشده است.";
+  if (/[آ-ی]/.test(code)) return code;
+
+  const filterLabels: Record<string, string> = {
+    direction_not_selected: "جهت معامله در تنظیمات حساب مجاز نیست.",
+    symbol_not_selected: "نماد در فهرست نمادهای مجاز حساب انتخاب نشده است.",
+    timeframe_not_selected: "این تایم‌فریم در تنظیمات پایش بازار انتخاب نشده است.",
+    market_already_open: "برای این نماد موقعیت دمو باز دارید.",
+  };
+  if (filterLabels[code]) return filterLabels[code];
+
+  const screeningLabel = screeningReasonLabel(code);
+  if (screeningLabel !== code) return screeningLabel;
+
+  const analysisLabel = analysisReasonLabel(code);
+  if (analysisLabel !== code) return analysisLabel;
+
+  return errorText(code);
+}
+
 function displayAmount(value: string | null, maxFractionDigits = 3): string {
   if (value === null || value === undefined || value === "") return "—";
   const normalized = value.trim();
@@ -4571,7 +4593,7 @@ export function TradingBotPanel() {
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "خرید" : candidate.direction === "short" ? "فروش" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{longCandidates !== null || shortCandidates !== null ? ` · فرص رتبه‌بندی‌شده: ${longCandidates ?? 0} خرید / ${shortCandidates ?? 0} فروش` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{quoteLastTrade ? ` · آخرین معامله: ${quoteLastTrade}` : ""}{quoteBestBid ? ` · بهترین خرید: ${quoteBestBid}` : ""}{quoteBestAsk ? ` · بهترین فروش: ${quoteBestAsk}` : ""}{remainingQuantity ? ` · حجم باقی‌مانده: ${remainingQuantity}` : ""}{quoteTargetPrice ? ` · قیمت هدف: ${quoteTargetPrice}` : ""}{requestedQuantity ? ` · حجم هدف: ${requestedQuantity}` : ""}{availableQuantity ? ` · حجم قابل‌اجرا: ${availableQuantity}` : ""}{unfilledQuantity ? ` · حجم تأمین‌نشده: ${unfilledQuantity}` : ""}{quoteFillDetails ? ` · اجرای ثبت‌شده: ${quoteFillDetails}` : ""}{quoteTimestamp ? ` · زمان دفتر سفارش: ${new Date(quoteTimestamp).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}{quoteReason ? ` · علت: ${quoteReason}` : ""}{quoteDataQuality ? ` · سن معامله: ${tradeAgeSeconds !== null ? Math.round(tradeAgeSeconds)+" ثانیه" : "نامشخص"} · سن دفتر سفارش: ${bookAgeSeconds !== null ? bookAgeSeconds.toFixed(1)+" ثانیه" : "نامشخص"} · حد ضرر: ${stopLossWaitsForFreshTrade ? "منتظر داده تازه" : "بررسی شد"}` : ""}{ambiguousIntrabar ? " · ترتیب واقعی برخورد از OHLC مشخص نبود؛ هیچ Fill حدسی ثبت نشد" : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "خرید" : candidate.direction === "short" ? "فروش" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{longCandidates !== null || shortCandidates !== null ? ` · فرص رتبه‌بندی‌شده: ${longCandidates ?? 0} خرید / ${shortCandidates ?? 0} فروش` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{quoteLastTrade ? ` · آخرین معامله: ${quoteLastTrade}` : ""}{quoteBestBid ? ` · بهترین خرید: ${quoteBestBid}` : ""}{quoteBestAsk ? ` · بهترین فروش: ${quoteBestAsk}` : ""}{remainingQuantity ? ` · حجم باقی‌مانده: ${remainingQuantity}` : ""}{quoteTargetPrice ? ` · قیمت هدف: ${quoteTargetPrice}` : ""}{requestedQuantity ? ` · حجم هدف: ${requestedQuantity}` : ""}{availableQuantity ? ` · حجم قابل‌اجرا: ${availableQuantity}` : ""}{unfilledQuantity ? ` · حجم تأمین‌نشده: ${unfilledQuantity}` : ""}{quoteFillDetails ? ` · اجرای ثبت‌شده: ${quoteFillDetails}` : ""}{quoteTimestamp ? ` · زمان دفتر سفارش: ${new Date(quoteTimestamp).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}{quoteReason ? ` · علت: ${quoteReason}` : ""}{quoteDataQuality ? ` · سن معامله: ${tradeAgeSeconds !== null ? Math.round(tradeAgeSeconds)+" ثانیه" : "نامشخص"} · سن دفتر سفارش: ${bookAgeSeconds !== null ? bookAgeSeconds.toFixed(1)+" ثانیه" : "نامشخص"} · حد ضرر: ${stopLossWaitsForFreshTrade ? "منتظر داده تازه" : "بررسی شد"}` : ""}{ambiguousIntrabar ? " · ترتیب واقعی برخورد از OHLC مشخص نبود؛ هیچ Fill حدسی ثبت نشد" : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.map(autoEntryReasonLabel).join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[11px] text-slate-400" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR-u-nu-latn") : "—"}</time>
                         </div>
