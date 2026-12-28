@@ -258,7 +258,7 @@ def _can_final_tp_settle_remaining(
     pending = [i for i in range(index) if i not in executed_targets]
     if not pending:
         return True
-    if min_notional is None or len(pending) < 2:
+    if min_notional is None or not pending:
         return False
     for prior_index in pending:
         prior_target, prior_fraction = targets[prior_index]
@@ -413,9 +413,10 @@ def evaluate_nobitex_quote_exit(
         # Partial visible liquidity is a real partial fill. Persist its exact
         # residual per target and retry it against later exchange snapshots.
         if depth.filled_quantity <= ZERO:
-            return PaperQuoteExit(
+            blocked_decision = PaperQuoteExit(
                 None, index, depth, blocked=True,
                 blocked_reason="no_executable_target_depth",
             )
+            continue
         return PaperQuoteExit("take_profit", index, depth)
     return blocked_decision or PaperQuoteExit(None, None, None)
