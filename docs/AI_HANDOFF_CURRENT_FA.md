@@ -1,6 +1,28 @@
 # تحویل جاری پروژه Trademun
 
 > مرجع اصلی وضعیت و مجوز اجرا docs/AI_HANDOFF_MASTER_FA.md است. بخش‌های بعدی این فایل تاریخچه commitها و گزارش‌های تاریخی‌اند؛ در صورت اختلاف، وضعیت زنده GitHub و بخش جاری Master مقدم است.
+## آخرین وضعیت سبز CI و کامیت‌های جدید (2026-12-27)
+
+- آخرین SHA کد با CI سبز: `7e4398c`
+- شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
+- نتایج دقیق CI برای SHA `7e4398c`:
+  - `Trading bot foundation validation #6309` (Run ID `52197420028`): **Success** (6/6 jobs passed, `2m 43s`)
+  - `Graphify project knowledge map #2624` (Run ID `52197420048`): **Success** (`37s`)
+  - PR #18 checks: `7/7` passed
+- وضعیت قفل‌ها و محدودیت‌های مالک (بدون تغییر):
+  - `execution_authorized=false` و `live_orders_enabled=false`
+  - PR #18: **OPEN** و **DRAFT**، base: `feature/trading-bot-nobitex-v1`
+  - هیچ تغییری روی `main`، Production، سرور، دیتابیس واقعی یا `.env` اعمال نشده است.
+
+### چک‌لیست 8 کامیت جدید (`51fda06` تا `7e4398c`)
+- [x] `51fda06` — `chore(deps): migrate python-jose to PyJWT and bump Pillow floor to 11.0.0`
+- [x] `02d6e0e` — `refactor(auth): switch JWT encoding/decoding from python-jose to PyJWT`
+- [x] `f8e1b65` — `fix(scheduler): run auto_backup (03:00 Tehran) before nightly cleanup (04:00 Tehran)`
+- [x] `f68a392` — `fix(backtest): raise backtest_all cap to 500 and avoid leaking raw exception text`
+- [x] `7778004` — `feat(backup): write SHA-256 checksum file alongside verified compressed backup`
+- [x] `7c72824` — `fix(payment-zibal): distinguish transient verify errors and duplicate result 201`
+- [x] `00ebf36` — `fix(payment-cleanup): preserve pending on transient errors and flag mismatches as needs_review`
+- [x] `7e4398c` — `feat(notifications): add admin-only DELETE endpoint for broadcast announcements`
 
 ## آخرین وضعیت زنده GitHub — 2026-12-28
 
