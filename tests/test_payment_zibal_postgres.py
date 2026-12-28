@@ -19,7 +19,7 @@ def test_postgres_callback_and_cleanup_share_payment_row_lock():
     user_id = None
     payment_id = None
     track_id = f"ci-zibal-lock-{uuid4().hex}"
-    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=15)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
 
     try:
         with Session(engine) as seed:
