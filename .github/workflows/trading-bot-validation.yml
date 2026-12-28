@@ -112,6 +112,27 @@ jobs:
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
           pytest tests/test_trading_bot_shared_analysis_cache_postgres.py tests/test_trading_bot_paper_worker_postgres.py -q
+      - name: Verify isolated PostgreSQL dump, SHA-256, and restore
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          command -v pg_dump >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          DUMP_GZ="/tmp/trademun_ci_backup.sql.gz"
+          SHA_FILE="${DUMP_GZ}.sha256"
+          pg_dump -h localhost -U postgres -d trademun_test | gzip -c > "${DUMP_GZ}"
+          test -s "${DUMP_GZ}"
+          sha256sum "${DUMP_GZ}" > "${SHA_FILE}"
+          sha256sum -c "${SHA_FILE}"
+          dropdb -h localhost -U postgres --if-exists trademun_restore_test
+          createdb -h localhost -U postgres trademun_restore_test
+          gunzip -c "${DUMP_GZ}" | psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d trademun_restore_test >/dev/null
+          SRC_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_test)
+          DST_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_restore_test)
+          echo "Restored tables: ${DST_TABLES} (source: ${SRC_TABLES})"
+          test "${SRC_TABLES}" = "${DST_TABLES}"
+          dropdb -h localhost -U postgres --if-exists trademun_restore_test
+          rm -f "${DUMP_GZ}" "${SHA_FILE}"
 
   frontend-build:
     runs-on: ubuntu-latest
