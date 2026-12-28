@@ -1026,3 +1026,32 @@ def test_orderbook_and_trade_subscription_acknowledgements_are_tracked():
         await nobitex_ws._StatsHandler("public:trades-BTCUSDT").on_subscribed(SimpleNamespace())
     asyncio.run(ack())
     assert nobitex_ws.get_nobitex_ws_subscription_status(["BTC-USD"]) == {"active_symbols": 1, "orderbook_acknowledged": 1, "trade_acknowledged": 1}
+
+def test_rest_refresh_replaces_recent_receive_only_book_with_exchange_timestamp(monkeypatch):
+    from core import nobitex_ws
+
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {"bids": [["100", "2"]], "asks": [["101", "2"]]},
+    )
+    before = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert before["book_timestamp_source"] == "received_at"
+
+    response = SimpleNamespace(
+        raise_for_status=lambda: None,
+        json=lambda: {"status": "ok", "BTCUSDT": {
+            "lastUpdate": now_ms,
+            "bids": [["100", "2"], ["99", "3"]],
+            "asks": [["101", "2"], ["102", "3"]],
+        }},
+    )
+    monkeypatch.setattr("core.nobitex_ws.requests.get", lambda *args, **kwargs: response)
+
+    result = nobitex_ws.refresh_nobitex_orderbooks_rest(["BTCUSDT"], force=True)
+
+    after = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert result == {"status": "ok", "requested": 1, "updated": 1}
+    assert after["book_timestamp_source"] == "exchange_last_update"
+    assert after["book_transport_source"] == "rest_snapshot"
+

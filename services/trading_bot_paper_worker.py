@@ -319,6 +319,7 @@ def process_nobitex_quote_exits(
         get_nobitex_execution_snapshot,
         get_nobitex_execution_snapshot_diagnostic,
         get_nobitex_ws_subscription_status,
+        refresh_nobitex_orderbooks_rest,
         set_nobitex_ws_symbols,
     )
 
@@ -332,6 +333,7 @@ def process_nobitex_quote_exits(
         "stale_quote_missing_book": 0, "stale_quote_missing_timestamp": 0,
         "stale_quote_future_timestamp": 0, "stale_quote_stale_book": 0,
         "stale_quote_invalid_depth": 0, "stale_quote_invalid_book": 0,
+        "rest_orderbook_refresh_updated": 0, "rest_orderbook_refresh_failures": 0,
     }
     # A 2-second quote cycle must not update session.updated_at on every pass.
     # Use an in-process cursor to rotate through all active sessions without DB write amplification.
@@ -368,6 +370,19 @@ def process_nobitex_quote_exits(
     subscription_status = get_nobitex_ws_subscription_status(normalized_active_symbols)
     stats["orderbook_subscriptions_acknowledged"] = subscription_status["orderbook_acknowledged"]
     stats["trade_subscriptions_acknowledged"] = subscription_status["trade_acknowledged"]
+
+    # The Scheduler is a separate process from FastAPI. Keep quote exits usable
+    # during a WebSocket reconnect by refreshing stale books through Nobitex's
+    # timestamped public REST snapshot, with the WS module's shared 5s throttle.
+    # Explicit clocks are used by deterministic tests and must never trigger I/O.
+    if now is None and normalized_active_symbols:
+        rest_refresh = refresh_nobitex_orderbooks_rest()
+        stats["rest_orderbook_refresh_updated"] = max(
+            0, int(rest_refresh.get("updated") or 0)
+        )
+        stats["rest_orderbook_refresh_failures"] = int(
+            rest_refresh.get("status") in {"request_failed", "invalid_payload"}
+        )
 
     # Processing remains bounded to the selected round-robin session batch.
     positions_by_session = {}
@@ -457,6 +472,12 @@ def process_nobitex_quote_exits(
                 if book_at.tzinfo is None or book_at.utcoffset() is None:
                     raise PaperWorkerError("quote_book_timestamp_timezone_required")
                 book_at = book_at.astimezone(timezone.utc)
+                quote_at = book_at.isoformat()
+                if (
+                    not stats.get("last_quote_observed_at")
+                    or quote_at > stats["last_quote_observed_at"]
+                ):
+                    stats["last_quote_observed_at"] = quote_at
                 if book_at > current:
                     stats["stale_quotes"] += 1
                     stats["stale_quote_future_timestamp"] += 1

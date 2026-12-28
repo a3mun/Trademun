@@ -198,9 +198,14 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
             worker_status = "stale"
         else:
             worker_status = "healthy"
+        quote_at = recorded.get("last_quote_observed_at")
         workers[job_id] = {
             "status": worker_status,
             "last_completed_at": completed_at if isinstance(completed_at, str) else None,
+            "last_quote_observed_at": (
+                quote_at if job_id == "trading_bot_paper_quote_exit_manager"
+                and isinstance(quote_at, str) else None
+            ),
             "age_seconds": age_seconds,
         }
 
@@ -4237,6 +4242,8 @@ def get_paper_daily_risk_status(
             "paper_scheduler_runtime_status": worker_runtime["scheduler"]["status"],
             "paper_position_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_position_management"]["status"],
             "paper_quote_exit_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_quote_exit_manager"]["status"],
+            "paper_quote_exit_worker_last_completed_at": worker_runtime["workers"]["trading_bot_paper_quote_exit_manager"]["last_completed_at"],
+            "paper_last_quote_observed_at": worker_runtime["workers"]["trading_bot_paper_quote_exit_manager"]["last_quote_observed_at"],
             "paper_auto_entry_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_auto_entry"]["status"],
             "paper_auto_entry_worker_last_completed_at": worker_runtime["workers"]["trading_bot_paper_auto_entry"]["last_completed_at"],
         },

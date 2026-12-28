@@ -640,7 +640,18 @@ def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dic
         return {"status": "no_active_symbols", "requested": 0, "updated": 0}
     now = datetime.now(timezone.utc)
     with _nobitex_cache_lock:
-        stale = {symbol for symbol in selected if (observed := _nobitex_book_observed_at.get(_nobitex_to_standard(symbol))) is None or (now - observed).total_seconds() > 5.0 or (now - observed).total_seconds() < 0}
+        stale = set()
+        for symbol in selected:
+            ticker = _nobitex_to_standard(symbol)
+            observed = _nobitex_book_observed_at.get(ticker)
+            timestamp_source = _nobitex_book_timestamp_sources.get(ticker)
+            if (
+                timestamp_source != "exchange_last_update"
+                or observed is None
+                or (now - observed).total_seconds() > 5.0
+                or (now - observed).total_seconds() < 0
+            ):
+                stale.add(symbol)
     if not stale:
         return {"status": "books_fresh", "requested": len(selected), "updated": 0}
     with _nobitex_rest_refresh_lock:

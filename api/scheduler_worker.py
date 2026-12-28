@@ -569,6 +569,7 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
         "trade_subscriptions_acknowledged", "stale_quote_missing_book",
         "stale_quote_missing_timestamp", "stale_quote_future_timestamp",
         "stale_quote_stale_book", "stale_quote_invalid_depth", "stale_quote_invalid_book",
+        "rest_orderbook_refresh_updated", "rest_orderbook_refresh_failures",
     )
     safe_stats = {}
     for key in allowed_keys:
@@ -597,6 +598,14 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
         state["last_cycle_at"] = datetime.now(timezone.utc).isoformat()
         state["last_cycle_status"] = status if status in ("success", "error") else "unknown"
         state["last_cycle_stats"] = safe_stats
+        raw_quote_at = stats.get("last_quote_observed_at")
+        if isinstance(raw_quote_at, str):
+            try:
+                parsed_quote_at = datetime.fromisoformat(raw_quote_at.replace("Z", "+00:00"))
+                if parsed_quote_at.tzinfo is not None and parsed_quote_at.utcoffset() is not None:
+                    state["last_quote_observed_at"] = parsed_quote_at.astimezone(timezone.utc).isoformat()
+            except ValueError:
+                pass
         tmp_path = None
         try:
             with tempfile.NamedTemporaryFile(

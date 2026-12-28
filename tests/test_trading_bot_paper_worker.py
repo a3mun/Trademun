@@ -1551,3 +1551,36 @@ def test_bnb_is_in_static_nobitex_channels_for_api_live_position_prices():
     assert "public:orderbook-BNBUSDT" in SUBSCRIBE_ORDERBOOK_CHANNELS
     assert "public:trades-BNBUSDT" in SUBSCRIBE_TRADES_CHANNELS
     assert "public:market-stats-BNBUSDT" in SUBSCRIBE_STATS_CHANNELS
+
+def test_quote_worker_refreshes_stale_books_through_rest_when_using_runtime_clock(
+    paper_worker_db, monkeypatch,
+):
+    from core import nobitex_ws
+
+    _seed_open_position(paper_worker_db)
+    now = datetime.now(timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "99.9", "quantity": "2"}],
+        asks=[{"price": "100.1", "quantity": "2"}],
+        trade_price="100",
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=now - timedelta(milliseconds=300),
+    )
+    refresh_calls = []
+    monkeypatch.setattr(
+        nobitex_ws,
+        "refresh_nobitex_orderbooks_rest",
+        lambda: refresh_calls.append(True)
+        or {"status": "ok", "requested": 1, "updated": 1},
+    )
+    monkeypatch.setattr(
+        nobitex_ws, "get_nobitex_execution_snapshot", lambda *_args, **_kwargs: payload
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db)
+
+    assert refresh_calls == [True]
+    assert stats["rest_orderbook_refresh_updated"] == 1
+    assert stats["stale_quotes"] == 0
+    assert stats["fills"] == 0
+
