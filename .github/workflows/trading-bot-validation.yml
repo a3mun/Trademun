@@ -134,8 +134,26 @@ jobs:
           dropdb -h localhost -U postgres --if-exists trademun_restore_test
           rm -f "${DUMP_GZ}" "${SHA_FILE}"
 
+          # Also verify the custom-format archive used by safe_production_deploy.sh.
+          DUMP_CUSTOM="/tmp/trademun_ci_backup.dump"
+          SHA_CUSTOM="${DUMP_CUSTOM}.sha256"
+          pg_dump -Fc -h localhost -U postgres -d trademun_test -f "${DUMP_CUSTOM}"
+          test -s "${DUMP_CUSTOM}"
+          sha256sum "${DUMP_CUSTOM}" > "${SHA_CUSTOM}"
+          sha256sum -c "${SHA_CUSTOM}"
+          pg_restore --list "${DUMP_CUSTOM}" >/dev/null
+          dropdb -h localhost -U postgres --if-exists trademun_restore_custom
+          createdb -h localhost -U postgres trademun_restore_custom
+          pg_restore --exit-on-error --no-owner --no-privileges -h localhost -U postgres -d trademun_restore_custom "${DUMP_CUSTOM}"
+          DST_CUSTOM_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_restore_custom)
+          echo "Custom-format restored tables: ${DST_CUSTOM_TABLES} (source: ${SRC_TABLES})"
+          test "${SRC_TABLES}" = "${DST_CUSTOM_TABLES}"
+          dropdb -h localhost -U postgres --if-exists trademun_restore_custom
+          rm -f "${DUMP_CUSTOM}" "${SHA_CUSTOM}"
+
   frontend-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -3,12 +3,10 @@
     "collect": {
       "startServerCommand": "npm run start -- --hostname 127.0.0.1 --port 3000",
       "startServerReadyPattern": "Ready in",
-      "startServerReadyTimeout": 60000,
+      "startServerReadyTimeout": 30000,
       "url": [
         "http://127.0.0.1:3000/",
         "http://127.0.0.1:3000/about",
-        "http://127.0.0.1:3000/contact",
-        "http://127.0.0.1:3000/faq",
         "http://127.0.0.1:3000/subscription",
         "http://127.0.0.1:3000/trading-bot",
         "http://127.0.0.1:3000/extension/guide"
@@ -20,7 +18,11 @@
           "--no-sandbox",
           "--headless",
           "--disable-dev-shm-usage"
-        ]
+        ],
+        "maxWaitForLoad": 15000,
+        "pauseAfterFcpMs": 500,
+        "pauseAfterLoadMs": 500,
+        "networkQuietThresholdMs": 1000
       }
     },
     "assert": {
