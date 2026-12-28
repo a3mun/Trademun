@@ -30,11 +30,12 @@ _biquote_local = threading.local()
 
 
 def _get_biquote_client():
-    client = getattr(_biquote_local, "client", None)
-    if client is None:
+    cached = getattr(_biquote_local, "entry", None)
+    if cached is None or cached[0] is not Biquote:
         client = Biquote()
-        _biquote_local.client = client
-    return client
+        _biquote_local.entry = (Biquote, client)
+        return client
+    return cached[1]
 
 # 🔴 نقشه‌ی TF (نام فارسی → interval Biquote)
 _TF_TO_BIQUOTE = {
