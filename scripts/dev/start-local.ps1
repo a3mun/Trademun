@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 [CmdletBinding()]
 param()
 
@@ -116,12 +116,38 @@ function Start-ConsoleWindow {
 
 $pythonQuoted = $python.Replace("'", "''")
 
+function Test-ApiHealthy {
+    try {
+        $response = Invoke-WebRequest -Uri "http://127.0.0.1:8001/openapi.json" -UseBasicParsing -TimeoutSec 3
+        return $response.StatusCode -eq 200
+    }
+    catch {
+        return $false
+    }
+}
+
 if (Test-ListeningPort -Port 8001) {
-    Write-Host "API: پورت 8001 در حال استفاده است؛ برای جلوگیری از اجرای تکراری رد شد."
+    if (Test-ApiHealthy) {
+        Write-Host "API: از قبل سالم و در حال اجراست؛ نمونه تکراری ساخته نشد."
+    }
+    else {
+        throw "پورت 8001 اشغال است اما API سالم پاسخ نمی‌دهد؛ پنجره قدیمی Uvicorn را با Ctrl+C متوقف کنید و دوباره اجرا کنید."
+    }
 }
 else {
     Start-ConsoleWindow -Title "Trademun API" -WorkingDirectory $root -Command "& '$pythonQuoted' -m uvicorn api.main:app --host 127.0.0.1 --port 8001"
-    Write-Host "API: پنجره اجرا باز شد."
+    $apiReady = $false
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        Start-Sleep -Seconds 1
+        if (Test-ApiHealthy) {
+            $apiReady = $true
+            break
+        }
+    }
+    if (-not $apiReady) {
+        throw "API در ۲۰ ثانیه آماده نشد؛ خطای پنجره Trademun API را بررسی کنید. Scheduler شروع نشد."
+    }
+    Write-Host "API: اجرا شد و پاسخ سلامت معتبر است."
 }
 
 $existingScheduler = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -136,7 +162,16 @@ else {
 }
 
 if (Test-ListeningPort -Port 3000) {
-    Write-Host "Frontend: پورت 3000 در حال استفاده است؛ اجرای تکراری رد شد."
+    try {
+        $frontendHealth = Invoke-WebRequest -Uri "http://127.0.0.1:3000/trading-bot" -UseBasicParsing -TimeoutSec 3
+        if ($frontendHealth.StatusCode -ne 200) {
+            throw "Frontend health check returned $($frontendHealth.StatusCode)"
+        }
+        Write-Host "Frontend: از قبل سالم و در حال اجراست؛ نمونه تکراری ساخته نشد."
+    }
+    catch {
+        throw "پورت 3000 اشغال است اما فرانت‌اند سالم پاسخ نمی‌دهد؛ پنجره قدیمی Next.js را با Ctrl+C متوقف کنید و دوباره اجرا کنید."
+    }
 }
 else {
     Start-ConsoleWindow -Title "Trademun Frontend" -WorkingDirectory $frontend -Command "npm run dev"
