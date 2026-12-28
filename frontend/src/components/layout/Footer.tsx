@@ -43,6 +43,7 @@ const socialLinks = [
 
 
 function TrustBadges() {
+  const [enamadFailed, setEnamadFailed] = useState(false);
   return (
     <div className="flex flex-row items-center justify-center gap-3">
       {/* زیبال */}
@@ -71,6 +72,9 @@ function TrustBadges() {
         title="نماد اعتماد الکترونیکی"
         className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white p-1.5 transition-transform hover:scale-105 sm:h-14 sm:w-24 sm:rounded-xl sm:p-2"
       >
+        {enamadFailed ? (
+          <span className="text-[10px] font-bold text-slate-700">اینماد</span>
+        ) : (
         <img
           referrerPolicy="origin"
           src="https://trustseal.enamad.ir/logo.aspx?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
@@ -78,7 +82,9 @@ function TrustBadges() {
           style={{ cursor: "pointer" }}
           className="max-h-7 max-w-full object-contain sm:max-h-10"
           {...{ code: "jUOINjWjTAjOBPnz52mIxW9RrL578POs" }}
+            onError={() => setEnamadFailed(true)}
         />
+        )}
       </a>
 
     </div>
