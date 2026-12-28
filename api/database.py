@@ -121,6 +121,14 @@ except Exception as e:
 def _add_missing_columns_sqlite(inspector, conn):
     """migration برای SQLite — ستون‌های کاربران و signallog."""
     existing_tables = set(inspector.get_table_names())
+    if "otp_codes" in existing_tables:
+        otp_columns = {col["name"] for col in inspector.get_columns("otp_codes")}
+        if "attempts" not in otp_columns:
+            conn.execute(
+                text("ALTER TABLE otp_codes ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+            )
+            logger.info("  + ستون otp_codes.attempts اضافه شد")
+
     if "users" in existing_tables:
         user_columns = {col["name"] for col in inspector.get_columns("users")}
         if "last_seen_at" not in user_columns:
@@ -226,6 +234,16 @@ def _add_missing_columns_postgres(inspector, conn):
     except Exception as exc:
         logger.warning("postgres_migration_step_failed: %s", exc)
     existing_tables = set(inspector.get_table_names())
+
+    if "otp_codes" in existing_tables:
+        otp_columns = {col["name"] for col in inspector.get_columns("otp_codes")}
+        if "attempts" not in otp_columns:
+            conn.execute(
+                text(
+                    "ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS "
+                    "attempts INTEGER NOT NULL DEFAULT 0"
+                )
+            )
 
     if "signals_log" in existing_tables:
         cols = {col["name"] for col in inspector.get_columns("signals_log")}
