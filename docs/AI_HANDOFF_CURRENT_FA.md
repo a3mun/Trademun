@@ -490,4 +490,21 @@
   - `Trading bot foundation validation #6422` (Run ID `52395285852`, Success, `4m 14s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1549/0/6`, `shared-cache-postgres-integration` Success, `frontend-build` Success (incl. Lighthouse audit), `deployment-audit-script` Success.
   - `Graphify project knowledge map #2730` (Run ID `52395285874`, Success, `39s`).
   - Exact 6 skipped tests in `full-backend-tests`: PostgreSQL integration URL not configured (`tests/test_payment_zibal_postgres.py:15` [1], `tests/test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `tests/test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]).
+
+## Live Log Diagnostics & Frontend GET Dedupe Batch (`8dbe0f0` -> `c148a92`)
+
+- Starting HEAD: `8dbe0f0`; latest green CI code SHA: `c148a92` (PR #18 OPEN & DRAFT against `feature/trading-bot-nobitex-v1`).
+- Confirmed live wins from user's local log on `8dbe0f02`: Forex loaded all 6 timeframes in ~0.8s (`01:49:45.346`–`01:49:46.167`), and DB pool stayed clean (`size=5 checked_in=5 checked_out=0 overflow=0`).
+- Root cause #1 (`Nobitex WS quote rejected as stale/invalid (ticker=BTC-USD, age_seconds=0.096)` -> `53.956`):
+  - `core/nobitex_ws.py` `get_nobitex_price_snapshot()` sets `observed_at` from `book_observed_at` when no trade arrived yet, leaving `price=None`, `price_observed_at=None`, and `timestamp_source="exchange_last_update"`.
+  - `services/data_service.py` fell back to book timestamp/source so it logged the book's fresh `0.096s` age while rejecting on `price <= 0` and `price_timestamp_source != "exchange_trade_time"`.
+  - Note: `services/trading_bot_paper_worker.py` uses `get_nobitex_execution_snapshot()` (orderbook timestamp), so this display-quote trade-time check does not block Demo SL/TP quote exits.
+  - Fix (`4a9d019` + `c148a92`): classified exact `reason=` (`missing_price`, `missing_trade_timestamp`, `wrong_timestamp_source`, `future_timestamp`, `stale_trade`) and added 30s per-`(ticker, reason)` log rate-limiting via `_log_nobitex_ws_reject()`. Valid-quote contract untouched.
+- Root cause #2 (duplicate frontend GET bursts on `/trading-bot` and home load):
+  - `frontend/src/lib/api.ts` had no in-flight GET request deduplication.
+  - Fix (`98e8a07`): wrapped `api.get` with an in-flight `Promise` deduplicator (`inFlightGets`, skipping calls with custom `signal` or non-JSON `responseType`), cleaning up immediately in `finally`.
+- New tests (`bfb527a`, `tests/test_nobitex_ws_reject_logging.py`): 2 unit tests verifying rate-limiting per `(ticker, reason)` and `reason=missing_price` classification.
+- Exact CI on `c148a92` (**8 / 8 passed**):
+  - `Trading bot foundation validation #6427` (Run ID `52400579977`, Success, `4m 10s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1551/0/6`, `shared-cache-postgres-integration` Success, `frontend-build` Success (incl. lint, build & Lighthouse), `deployment-audit-script` Success.
+  - `Graphify project knowledge map #2735` (Run ID `52400580037`, Success, `32s`).
 - Honest open items: `Issue #17` (live runtime SL proof), live `pg_stat_activity` check, per-user Main admin-approval DB schema design, and PR #18 merge conflicts.
