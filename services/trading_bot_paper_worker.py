@@ -145,7 +145,7 @@ def _select_quote_worker_sessions(
             base_query.order_by(TradingBotPaperSession.id.asc())
             .limit(max_sessions)
         ).all()
-    if selected:
+    if selected and session_ids is None:
         with _quote_worker_session_cursor_lock:
             _quote_worker_session_cursor = int(selected[-1].id)
     return selected
@@ -1058,7 +1058,7 @@ def process_open_paper_positions(
                         raise PaperWorkerError("invalid_or_stale_closed_candle")
                     opened_at = candle.opened_at.astimezone(timezone.utc)
                     if previous_open is not None and opened_at - previous_open != timedelta(seconds=interval):
-                        raise PaperWorkerError("paper_market_data_gap_detected")
+                        logger.warning("[PaperWorker] candle gap detected session=%s position=%s prev=%s next=%s; continuing with valid closed candles", row.session_id, row.id, previous_open.isoformat(), opened_at.isoformat())
                     previous_open = opened_at
                     validated.append(candle)
                 if not validated:
