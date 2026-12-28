@@ -2,15 +2,14 @@
 
 > این سند نقشه فنی لایه‌ها، APIها، سرویس‌ها، Workerها و تست‌هاست. برای وضعیت جاری، محدودیت‌های مالک، شاخه مجاز، تاریخچه چت‌ها و چک‌لیست‌های باز، ابتدا `docs/AI_HANDOFF_MASTER_FA.md` و سپس `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید. هر snapshot قدیمی در این سند صرفاً تاریخی است و بر handoff جاری مقدم نیست.
 
-## وضعیت مرجع در 2026-12-27
+## وضعیت مرجع در 2026-12-28
 
-- مخزن: `a3mun/Trademun`
-- شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`؛ HEAD را در لحظه کار از GitHub بخوانید.
-- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`؛ نام شاخه سرور از SHA قابل استنتاج نیست.
-- PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ هیچ merge، retarget یا deploy مجاز نیست.
-- Issue #17 پیگیری Stop Loss است؛ Runtime هنوز اثبات نشده است.
-- فقط GitHub/GitHub Actions مجاز است. هیچ تست، ابزار، Graphify یا دیتابیس محلی اجرا/ساخته نشود.
-- آخرین CI کامل سبز برای کد/تست SHA `e74ac2bd5202e898f39ca80dfac820fe96ac1f65` است: Run `52152297036` با ۶/۶ Job؛ Backend Ubuntu و Windows هرکدام ۱۴۷۱ passed، ۵ skipped و ۱۴ warnings. Job مستقل PostgreSQL پنج تست موفق شامل رقابت چندپردازه‌ای را اجرا کرد؛ Graphify Run `52152297028` موفق است. CI سبز اثبات Runtime نیست.
+- مخزن: `a3mun/Trademun`; شاخه مجاز `fix/paper-quote-exit-local-worker`; آخرین کد تأییدشده `a97194159eddd31c173d53a9e33dc478a00b9605`.
+- PR #18 همچنان OPEN و DRAFT روی base فعلی `feature/trading-bot-nobitex-v1` است؛ اختلاف base دست‌نخورده مانده است.
+- CI #6340 با ۶/۶ Job سبز: Backend Ubuntu/Windows هرکدام 1508 passed و 5 skipped؛ PostgreSQL integration پنج تست + Restore 29/29؛ Frontend Lint/Build و npm audit صفر آسیب‌پذیری؛ Deployment Audit. Graphify #2653 نیز موفق است.
+- Issue #17 همچنان باز است؛ CI و تست‌های Integration جایگزین اثبات Runtime واقعی Stop Loss نیستند.
+- `uvicorn api.main` فقط HTTP API را اجرا می‌کند؛ `api.scheduler_worker` پردازش جداگانه Scheduler است. طبق `AGENTS.md` عامل نباید پردازش محلی API/Worker/Scheduler را اجرا کند.
+- هیچ merge، rebase، retarget، تغییر main، اجرای سفارش واقعی یا deploy مجاز نیست.
 - این سند برای نقشه فایل و معماری است؛ اولویت کار و وضعیت تکمیل در Master Handoff نگهداری می‌شود.
 
 
@@ -287,7 +286,9 @@ GitHub Actions روی commit کد e1b05dc موفق شد: 765 تست Backend در
 
 
 ## بازیابی و تشخیص Quote Exit نوبیتکس — 2026-12-28
-- در نبود دفتر سفارش تازه، Worker از یک درخواست عمومی تجمیعی `GET /v3/orderbook/all` برای نمادهای دارای موقعیت باز استفاده می‌کند.
-- درخواست REST در هر پردازه حداقل پنج ثانیه فاصله دارد، timeout کوتاه دارد و فقط snapshot دارای `lastUpdate` صرافی را وارد کش می‌کند.
+- WebSocket منبع اصلی است؛ خود `PaperQuoteWorker` نیز در ابتدای چرخه، اگر با ساعت Runtime اجرا شده و نماد فعال داشته باشد، در صورت دفتر سفارش stale/missing یک refresh تجمیعی REST را درخواست می‌کند؛ این مسیر در قطع/بازیابی WebSocket به اتصال فعال WS وابسته نیست.
+- REST از endpoint عمومی `GET /v3/orderbook/all` استفاده می‌کند؛ محدودیت پنج‌ثانیه‌ای مشترک هر پردازه و timeout کوتاه حفظ شده و فقط snapshot دارای `lastUpdate` معتبر صرافی پذیرفته می‌شود. timestamp صرفاً `received_at` برای خروج کافی نیست.
 - `book_transport_source` منبع WS یا REST را مشخص می‌کند؛ timestamp آخرین معامله مستقل است و تازه‌بودن معامله شرط اجباری خروج نیست.
+- آخرین timestamp معتبر دفتر سفارش در `scheduler_status.json` ذخیره و از API به کارت «خروج لحظه‌ای» فرستاده می‌شود.
 - ack اشتراک OrderBook و Trades جدا از تعداد نمادهای انتخاب‌شده گزارش می‌شود؛ علت stale/missing/invalid quote در رویدادهای کیفیت داده ثبت می‌شود.
+- اجرای `uvicorn api.main` به‌تنهایی Scheduler را بالا نمی‌آورد؛ Scheduler باید در پردازش مستقل `api.scheduler_worker` باشد.
