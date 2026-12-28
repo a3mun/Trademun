@@ -1,32 +1,31 @@
 # تحویل جاری پروژه Trademun
+## آخرین وضعیت سبز CI و کامیت‌های جدید (2026-12-28)
 
-## آخرین وضعیت سبز CI و تست بازیابی ایزوله PostgreSQL (2026-12-28)
-
-- آخرین SHA کد با CI سبز: `ea5da54`
+- آخرین SHA کد با CI سبز: `02d22a9`
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- نتایج دقیق CI (`Trading bot foundation validation #6314`, Run ID `52259785528`): **Success** (6/6 jobs passed, `2m 17s`)
-  - `signal-analytics-tests`: `732 passed` + `8 passed` (paper cost ledger)
-  - `full-backend-tests (ubuntu-latest)`: `1485 passed, 0 failed, 5 skipped` (`59.43s` — دلیل skip: تنظیم نبودن URL تست Postgres در این job)
-  - `full-backend-tests (windows-latest)`: `1485 passed, 0 failed, 5 skipped` (`61.23s`)
-  - `shared-cache-postgres-integration`: **Success** (`57s`, `5 passed` + بازیابی ایزوله `Restored tables: 29 (source: 29)` و تأیید SHA-256)
-  - `frontend-build`: **Success** (`40s`)
-  - `deployment-audit-script`: **Success** (`10s`)
+- `Trading bot foundation validation #6317` (Run ID `52264867643`): **Success** (6/6 jobs passed)
+  - `signal-analytics-tests`: `732 passed, 0 failed, 0 skipped` + `8 passed` (paper cost ledger)
+  - `full-backend-tests (ubuntu-latest)`: `1487 passed, 0 failed, 5 skipped` (`46.48s`)
+  - `full-backend-tests (windows-latest)`: `1487 passed, 0 failed, 5 skipped` (`59.09s`)
+  - `shared-cache-postgres-integration`: `5 passed` (`4.60s`) + isolated `pg_dump` / `sha256sum -c` / `pg_restore` verified (`29/29` tables)
+  - `frontend-build`: **Success**
+  - `deployment-audit-script`: **Success**
+- `Graphify project knowledge map #2630` (Run ID `52264867400`): **Success** (`33s`)
+- PR #18 checks: `7/7` passed
 - وضعیت قفل‌ها و محدودیت‌های مالک (بدون تغییر):
   - `execution_authorized=false` و `live_orders_enabled=false`
   - PR #18: **OPEN** و **DRAFT**، base: `feature/trading-bot-nobitex-v1`
   - هیچ تغییری روی `main`، Production، سرور، دیتابیس واقعی یا `.env` اعمال نشده است.
 
 ### کامیت‌های جدید این دور
-- `88ecd70` — `fix(scheduler): track backup status, prune .sha256 sidecars, and guard nightly cleanup`
-- `ci(postgres): add isolated pg_dump, SHA-256, and restore verification step` (`.github/workflows/trading-bot-validation.yml`)
-- `6cab21e` — `test(scheduler): verify nightly cleanup aborts when latest backup failed`
-- `ea5da54` — `ci(postgres): strip pg17 transaction_timeout header when restoring into pg16`
+- `8ef6276` — `feat(scheduler): expire 24h price_alerts with dedupe tombstone and prune disposable paper events`
+- `02d22a9` — `test(notifications): verify admin-only DELETE broadcast and NotificationRead cleanup`
 
 ### موارد باز باقی‌مانده
 - `Issue #17`: اثبات زنده runtime زنجیره کامل Stop Loss روی سرور/لوکال
-- سیاست پاک‌سازی 24ساعته `price_alert` با tombstone و سیاست 7روزه scan / 30روزه خطای تکراری Paper
-- نگهداری جدول/ساختار تأیید ادمین Main (بدون اجرای live) و تست‌های واحد تکمیلی برای callback همزمان/مبلغ اشتباه زیبال و `DELETE` کاربر عادی روی broadcast
-- تعارض ادغام PR #18 با `feature/trading-bot-nobitex-v1` (فقط با تأیید جداگانه)
+- بررسی واقعی `pg_stat_activity` پس از استقرار روی سرور ضعیف
+- تست‌های واحد تکمیلی برای callback همزمان/مبلغ نامطابق زیبال و پایه جدول تأیید ادمین Main (بدون اجرای live)
+- حل تعارض ادغام PR #18 با `feature/trading-bot-nobitex-v1` (فقط با تأیید جداگانه)
 
 
 > مرجع اصلی وضعیت و مجوز اجرا docs/AI_HANDOFF_MASTER_FA.md است. بخش‌های بعدی این فایل تاریخچه commitها و گزارش‌های تاریخی‌اند؛ در صورت اختلاف، وضعیت زنده GitHub و بخش جاری Master مقدم است.
