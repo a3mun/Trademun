@@ -27,7 +27,7 @@ from services.signal_entry_basis import has_verified_signal_entry_basis
 
 logger = logging.getLogger(__name__)
 
-BACKTEST_MAX_SIGNALS = 300
+BACKTEST_MAX_SIGNALS = 500
 
 
 def _utcnow() -> datetime:

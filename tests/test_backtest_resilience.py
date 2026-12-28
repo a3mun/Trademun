@@ -531,3 +531,27 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+
+
+def test_backtest_batch_limit_keeps_at_least_500_recent_signals():
+    import services.backtest_service as backtest_service
+
+    assert backtest_service.BACKTEST_MAX_SIGNALS == 500
+
+
+def test_pending_signal_scheduler_uses_shared_500_signal_limit(monkeypatch):
+    import api.scheduler as scheduler_module
+
+    captured = {}
+
+    def fake_backtest_all(**kwargs):
+        captured.update(kwargs)
+        return {"checked": 0, "updated": 0, "errors": 0, "skipped": 0}
+
+    monkeypatch.setattr(scheduler_module, "backtest_all", fake_backtest_all)
+    result = scheduler_module.check_pending_signals(trigger="test")
+
+    assert result["ok"] is True
+    assert captured["max_checks"] == 500
+    assert captured["only_due"] is True
