@@ -1538,3 +1538,16 @@ def test_quote_exit_cannot_overwrite_position_changed_by_concurrent_close(paper_
     paper_worker_db.refresh(row)
     assert row.updated_at == stale_updated_at + timedelta(seconds=1)
     assert row.status == "open"
+
+
+def test_bnb_is_in_static_nobitex_channels_for_api_live_position_prices():
+    """The API process needs its own BNB subscriptions; scheduler dynamics are process-local."""
+    from core.nobitex_ws import (
+        SUBSCRIBE_ORDERBOOK_CHANNELS,
+        SUBSCRIBE_STATS_CHANNELS,
+        SUBSCRIBE_TRADES_CHANNELS,
+    )
+
+    assert "public:orderbook-BNBUSDT" in SUBSCRIBE_ORDERBOOK_CHANNELS
+    assert "public:trades-BNBUSDT" in SUBSCRIBE_TRADES_CHANNELS
+    assert "public:market-stats-BNBUSDT" in SUBSCRIBE_STATS_CHANNELS
