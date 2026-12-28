@@ -2618,7 +2618,7 @@ def get_paper_positions(
         live_mark_source = None
         live_mark_at = None
         live_mark_timestamp_source = None
-        live_mark_status = "waiting"
+        live_mark_status = "unavailable"
         live_mark_age_seconds = None
         live_unrealized_pnl_estimate = None
         live_net_equity_pnl_estimate = None
