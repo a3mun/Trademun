@@ -29,23 +29,18 @@ def test_nobitex_orderbook_uses_official_v3_endpoint_first(monkeypatch):
     assert result["last_trade_price"] == 100.5
 
 
-def test_nobitex_orderbook_falls_back_to_v2_when_v3_is_unavailable(monkeypatch):
+def test_nobitex_orderbook_fails_closed_when_v3_is_unavailable(monkeypatch):
     calls = []
 
     def fake_get(url):
         calls.append(url)
-        return None if "/v3/" in url else payload()
+        return None
 
     monkeypatch.setattr(nobitex_fetcher, "_get", fake_get)
     result = nobitex_fetcher.fetch_nobitex_orderbook("BTCUSDT")
 
-    assert calls == [
-        f"{nobitex_fetcher.NOBITEX_BASE}/v3/orderbook/BTCUSDT",
-        f"{nobitex_fetcher.NOBITEX_BASE}/v2/orderbook/BTCUSDT",
-    ]
-    assert result is not None
-    assert result["best_bid"] == 100
-    assert result["best_ask"] == 101
+    assert calls == [f"{nobitex_fetcher.NOBITEX_BASE}/v3/orderbook/BTCUSDT"]
+    assert result is None
 
 
 def test_nobitex_orderbook_retains_twenty_validated_levels(monkeypatch):

@@ -766,13 +766,8 @@ def filter_liquid_symbols(
 # ۵. Order Book
 # ═══════════════════════════════════════════════════════════
 def fetch_nobitex_orderbook(symbol: str) -> Optional[dict]:
-    """Order book نوبیتکس؛ V3 مسیر اصلی و V2 مسیر سازگاری موقت."""
-    # Current official API documentation specifies V3 for public order-book
-    # snapshots. Keep V2 as a temporary fallback for regional/API edge cases.
+    """Public V3 order book. V2 is no longer supported and is not retried."""
     data = _get(f"{NOBITEX_BASE}/v3/orderbook/{symbol}")
-    if not data or data.get("status") != "ok":
-        data = _get(f"{NOBITEX_BASE}/v2/orderbook/{symbol}")
-
     if not data or data.get("status") != "ok":
         return None
 

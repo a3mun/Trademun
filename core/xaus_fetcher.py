@@ -2,16 +2,17 @@
 core/xaus_fetcher.py
 منبع قیمت و کندل طلا/نقره — XAUS.com (فاز ۱۶.۴)
 ============================================================
-🔴 مزایا:
-  • رایگان
-  • بدون API Key
-  • قیمت لحظه‌ای (تأخیر ~۲۰ ثانیه)
-  • کندل OHLCV با حجم
-  • پشتیبانی از interval مستقیم (1m تا 1h)
+🔴 قابلیت‌ها:
+  • endpoint عمومی بدون API Key
+  • /spot برای قیمت لحظه‌ای
+  • /chart برای کندل‌های OHLC
+  • وضعیت تازگی از data_state و updated_at بررسی می‌شود
 
-🔴 نکته مهم:
-  • برای interval=1d، باید range بزرگ (3mo یا 1y) استفاده کنیم.
-  • 4h پشتیبانی نمی‌شه (باید 1h استفاده کنیم).
+🔴 محدودیت سازگاری:
+  • کندل‌های طلا/نقره در /chart مربوط به قراردادهای آتی COMEX هستند، نه بازار نقدی XAU/USD.
+  • بنابراین این کندل‌ها نباید به‌عنوان جایگزین کندل Biquote برای تحلیل XAU-USD استفاده شوند.
+  • /spot فقط snapshot قیمت می‌دهد و جایگزین OHLC کامل نیست.
+  • 4h پشتیبانی نمی‌شود.
 """
 
 import logging
@@ -97,7 +98,7 @@ def fetch_xaus_candles(
     ticker: str,
     tf_name: str = "۱ ساعت",
 ) -> Optional[pd.DataFrame]:
-    """Fetch fresh, complete XAUS chart candles without treating futures as spot."""
+    """Fetch fresh XAUS COMEX futures candles; never treat them as spot XAU-USD."""
     symbol = SYMBOL_MAP.get((ticker or "").upper())
     if not symbol:
         logger.debug("[XAUS] symbol_unsupported ticker=%s", ticker)

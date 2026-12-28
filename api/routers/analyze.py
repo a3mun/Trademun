@@ -27,6 +27,7 @@ from api.deps import (
     require_access_detached,
 )
 from api.analysis_limiter import run_analysis
+from core.data_diagnostics import begin_data_diagnostics, get_data_diagnostics, forex_data_error_message
 from core.contracts import is_source_analysis_tf_supported
 from api.schemas import (
     AnalyzeRequest,
@@ -100,6 +101,9 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل کامل یک نماد (شامل پاراگراف، چک‌لیست، AI export)"""
     rate_limit_for(request, "analyze", limit=60, window_sec=60)
 
+    if req.source == "forex":
+        begin_data_diagnostics()
+
     result = await run_analysis(request, analyze,
         ticker=req.ticker,
         source=req.source,
@@ -112,10 +116,12 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     )
 
     if result is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"تحلیل برای {req.ticker} امکان‌پذیر نبود — دیتا کافی نیست",
+        detail = (
+            forex_data_error_message(get_data_diagnostics())
+            if req.source == "forex"
+            else f"تحلیل برای {req.ticker} امکان‌پذیر نبود — دیتا کافی نیست"
         )
+        raise HTTPException(status_code=404, detail=detail)
 
     return AnalyzeResponse(**result)
 

@@ -26,6 +26,7 @@ from core.contracts import (
     is_ohlcv_supported,
     source_lacks_ohlcv,
 )
+from core.data_diagnostics import record_data_diagnostic
 from core.data_fetcher import (
     fetch_history_by_source,
     fetch_iran_prices,
@@ -231,6 +232,8 @@ def fetch_ohlcv(
 
         # ─── ۲. کش منفی ───
         if get_negative(cache_key):
+            if source == "forex":
+                record_data_diagnostic("forex", "negative_cache", ticker=ticker, timeframe=tf_name)
             logger.debug(f"[DataService] کش منفی: {cache_key}")
             return None
 
@@ -241,6 +244,8 @@ def fetch_ohlcv(
             if cached is not None:
                 return cached.copy(deep=True)
             if get_negative(cache_key):
+                if source == "forex":
+                    record_data_diagnostic("forex", "negative_cache", ticker=ticker, timeframe=tf_name)
                 return None
 
         return _fetch_ohlcv_uncached(
@@ -315,11 +320,17 @@ def _fetch_ohlcv_uncached(
 
         # ─── ۱. دیتا خالی ───
         if df is None or df.empty:
+            if candidate == "forex":
+                record_data_diagnostic(
+                    "forex", "no_usable_candles", ticker=ticker, timeframe=tf_name, only_if_unset=True
+                )
             logger.debug(f"[DataService] {candidate} دیتا نداد — بعدی")
             continue
 
         # ─── ۲. بازه‌ی اشتباه → رد کن ───
         if not interval_matches_tf(df, tf_name):
+            if candidate == "forex":
+                record_data_diagnostic("forex", "timeframe_mismatch", ticker=ticker, timeframe=tf_name)
             detail = interval_mismatch_detail(df, tf_name)
             mismatched.append(candidate)
             logger.warning(
@@ -331,6 +342,8 @@ def _fetch_ohlcv_uncached(
         # ─── ۳. اعتبارسنجی دیتا (🔴 فاز ۱۰.۸) ───
         df = _validate_ohlcv(df, tf_name, candidate)
         if df is None:
+            if candidate == "forex":
+                record_data_diagnostic("forex", "invalid_ohlc", ticker=ticker, timeframe=tf_name)
             logger.warning(
                 f"[DataService] ⚠️ {candidate} دیتای نامعتبر داد — صرافی بعدی"
             )

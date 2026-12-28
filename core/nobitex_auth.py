@@ -162,27 +162,19 @@ def authenticated_post(url_path: str, body: dict = None) -> Optional[dict]:
 # دریافت داده‌های اضافی
 # ═══════════════════════════════════════════════════════════
 def fetch_full_orderbook(symbol: str) -> Optional[dict]:
-    """
-    دریافت Order Book کامل (۱۰۰ سطح) — فقط با API اختصاصی
-    """
-    if has_api_keys():
-        # اندپوینت خصوصی
-        result = authenticated_get(f"/v2/orderbook/{symbol}")
-        if result and result.get("status") == "ok":
-            return result
-
-    # fallback به عمومی
+    """دریافت اردربوک عمومی V3؛ برای این endpoint نیازی به API key نیست."""
     try:
         r = requests.get(
-            f"{NOBITEX_BASE}/v2/orderbook/{symbol}",
-            headers={"User-Agent": "Mozilla/5.0"},
+            f"{NOBITEX_BASE}/v3/orderbook/{symbol}",
+            headers={"User-Agent": "TraderBot/Trademun"},
             timeout=TIMEOUT,
         )
-        if r.status_code == 200:
-            return r.json()
+        r.raise_for_status()
+        data = r.json()
+        return data if isinstance(data, dict) and data.get("status") == "ok" else None
     except Exception:
-        pass
-    return None
+        logger.exception("[Nobitex] public V3 orderbook failed for %s", symbol)
+        return None
 
 
 def fetch_user_profile() -> Optional[dict]:

@@ -220,7 +220,7 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         env:
-          NEXT_PUBLIC_API_URL: https://api.example.invalid
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3000/__lighthouse_api
         run: npm run build
       - name: Lighthouse public-page audit
         working-directory: frontend

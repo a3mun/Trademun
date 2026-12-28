@@ -13,6 +13,7 @@ from typing import Optional
 
 import pandas as pd
 from core.utils import parse_number
+from core.data_diagnostics import record_data_diagnostic
 
 from core.tz import ensure_utc_index
 from core.forex_symbols import get_global_symbol_map
@@ -51,11 +52,13 @@ def fetch_forex_candles(
 ) -> Optional[pd.DataFrame]:
     """دریافت کندل‌های کامل Biquote؛ حجم صفر به معنی کندل نامعتبر نیست."""
     if Biquote is None:
+        record_data_diagnostic("forex", "provider_unavailable", ticker=ticker, timeframe=tf_name)
         logger.warning("[Forex] provider_unavailable ticker=%s reason=biquote_not_installed", ticker)
         return None
 
     symbol = _to_biquote(ticker)
     if not symbol:
+        record_data_diagnostic("forex", "unsupported_symbol", ticker=ticker, timeframe=tf_name)
         logger.warning("[Forex] symbol_unsupported ticker=%s", ticker)
         return None
 
@@ -65,16 +68,19 @@ def fetch_forex_candles(
         "۳۰ دقیقه": 1800, "۱ ساعت": 3600, "روزانه": 86400,
     }.get(tf_name)
     if not interval or not interval_seconds:
+        record_data_diagnostic("forex", "unsupported_timeframe", ticker=ticker, timeframe=tf_name)
         logger.warning("[Forex] timeframe_unsupported ticker=%s timeframe=%s", ticker, tf_name)
         return None
 
     try:
         bars = Biquote().ohlc(symbol, interval=interval, limit=limit)
     except Exception:
+        record_data_diagnostic("forex", "provider_request_failed", ticker=ticker, timeframe=tf_name)
         logger.exception("[Forex] provider_request_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
         return None
 
     if not bars:
+        record_data_diagnostic("forex", "no_candles", ticker=ticker, timeframe=tf_name, received=0)
         logger.warning("[Forex] no_candles ticker=%s timeframe=%s received=0", ticker, tf_name)
         return None
 
@@ -82,6 +88,7 @@ def fetch_forex_candles(
     try:
         df = pd.DataFrame(bars)
         if "openTime" not in df.columns:
+            record_data_diagnostic("forex", "invalid_payload", ticker=ticker, timeframe=tf_name, missing="openTime")
             logger.error("[Forex] invalid_payload ticker=%s missing=openTime received=%s", ticker, received)
             return None
 
@@ -112,6 +119,7 @@ def fetch_forex_candles(
         required = ["open", "high", "low", "close", "volume"]
         missing = [column for column in required if column not in df.columns]
         if missing:
+            record_data_diagnostic("forex", "invalid_payload", ticker=ticker, timeframe=tf_name, missing=missing)
             logger.error("[Forex] invalid_payload ticker=%s missing=%s received=%s", ticker, ",".join(missing), received)
             return None
 
@@ -146,6 +154,10 @@ def fetch_forex_candles(
             candle_age = max(0.0, (now - last_close_time).total_seconds())
             max_candle_age = max(120, interval_seconds * 2)
             if candle_age > max_candle_age:
+                record_data_diagnostic(
+                    "forex", "stale_candles", ticker=ticker, timeframe=tf_name,
+                    last_candle=df.index[-1].isoformat(), age_seconds=candle_age,
+                )
                 logger.warning(
                     "[Forex] stale_candles ticker=%s timeframe=%s provider=biquote "
                     "received=%s invalid_removed=%s duplicate_removed=%s incomplete_removed=%s "
@@ -157,6 +169,10 @@ def fetch_forex_candles(
                 return None
 
         if df is None or df.empty or len(df) < 20:
+            record_data_diagnostic(
+                "forex", "insufficient_candles", ticker=ticker, timeframe=tf_name,
+                retained=0 if df is None else len(df),
+            )
             logger.warning(
                 "[Forex] insufficient_candles ticker=%s timeframe=%s provider=biquote "
                 "received=%s invalid_removed=%s duplicate_removed=%s incomplete_removed=%s "
@@ -168,6 +184,10 @@ def fetch_forex_candles(
             return None
 
         df.attrs["data_provider"] = "biquote"
+        record_data_diagnostic(
+            "forex", "ready", ticker=ticker, timeframe=tf_name,
+            retained=len(df), last_candle=df.index[-1].isoformat(),
+        )
         logger.info(
             "[Forex] candles_ready ticker=%s timeframe=%s provider=biquote "
             "received=%s invalid_removed=%s duplicate_removed=%s incomplete_removed=%s "
@@ -177,6 +197,7 @@ def fetch_forex_candles(
         )
         return df
     except Exception:
+        record_data_diagnostic("forex", "candle_parse_failed", ticker=ticker, timeframe=tf_name)
         logger.exception("[Forex] candle_parse_failed ticker=%s timeframe=%s provider=biquote received=%s", ticker, tf_name, received)
         return None
 
