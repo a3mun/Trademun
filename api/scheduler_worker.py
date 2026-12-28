@@ -274,6 +274,7 @@ _last_maintenance_status: dict[str, Any] = {
     "alert_reads_removed": 0,
     "paper_scan_removed": 0,
     "paper_disabled_removed": 0,
+    "signals_pruned": 0,
 }
 
 def auto_backup():
@@ -332,10 +333,10 @@ def run_nightly_cache_maintenance():
             _last_backup_status.get("error"),
         )
         return
-    from sqlalchemy import delete
+    from sqlalchemy import and_, delete, or_
     from sqlmodel import Session, select
     from api.database import engine
-    from api.models import TradingBotPaperEvent
+    from api.models import SignalLog, TradingBotPaperEvent
     from services.cache import cleanup_expired_caches
     from services.shared_analysis_cache import cleanup_expired_shared_analysis_cache
 
@@ -393,6 +394,42 @@ def run_nightly_cache_maintenance():
                     )
                 ).rowcount or 0
             )
+            # Keep at least the latest 1000 SignalLog records; never delete pending signals (result is None).
+            signal_retention_max = 1000
+            signal_batch_size = 200
+            signals_pruned = 0
+            cutoff_row = db.exec(
+                select(SignalLog.timestamp, SignalLog.id)
+                .order_by(SignalLog.timestamp.desc(), SignalLog.id.desc())
+                .offset(signal_retention_max - 1)
+                .limit(1)
+            ).first()
+            if cutoff_row is not None:
+                cutoff_ts, cutoff_id = cutoff_row
+                while True:
+                    prunable_ids = list(
+                        db.exec(
+                            select(SignalLog.id)
+                            .where(
+                                SignalLog.result.is_not(None),
+                                or_(
+                                    SignalLog.timestamp < cutoff_ts,
+                                    and_(
+                                        SignalLog.timestamp == cutoff_ts,
+                                        SignalLog.id < cutoff_id,
+                                    ),
+                                ),
+                            )
+                            .order_by(SignalLog.timestamp.asc(), SignalLog.id.asc())
+                            .limit(signal_batch_size)
+                        ).all()
+                    )
+                    if not prunable_ids:
+                        break
+                    batch_result = db.execute(
+                        delete(SignalLog).where(SignalLog.id.in_(prunable_ids))
+                    )
+                    signals_pruned += int(batch_result.rowcount or 0)
             db.commit()
             _last_maintenance_status.update(
                 {
@@ -401,11 +438,12 @@ def run_nightly_cache_maintenance():
                     "alert_reads_removed": alert_reads_removed,
                     "paper_scan_removed": paper_scan_removed,
                     "paper_disabled_removed": paper_disabled_removed,
+                    "signals_pruned": signals_pruned,
                 }
             )
         local_report = cleanup_expired_caches()
         logger.info(
-            "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s alerts_expired=%s alert_reads_removed=%s paper_scan_removed=%s paper_disabled_removed=%s",
+            "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s alerts_expired=%s alert_reads_removed=%s paper_scan_removed=%s paper_disabled_removed=%s signals_pruned=%s",
             shared_removed,
             bot_removed,
             local_report["total_removed"],
@@ -413,6 +451,7 @@ def run_nightly_cache_maintenance():
             alert_reads_removed,
             paper_scan_removed,
             paper_disabled_removed,
+            signals_pruned,
         )
     except Exception as exc:
         logger.error(
