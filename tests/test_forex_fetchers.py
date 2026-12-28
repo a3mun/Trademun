@@ -57,7 +57,11 @@ def test_xaus_valid_ohlc_without_volume_is_retained_and_fresh(monkeypatch):
             return None
 
         def json(self):
-            return {"points": points}
+            return {
+                "points": points,
+                "updated_at": now.isoformat(),
+                "data_state": {"status": "fresh", "as_of": now.isoformat(), "age_seconds": 0},
+            }
 
     monkeypatch.setattr(xaus_fetcher.requests, "get", lambda *_args, **_kwargs: FakeResponse())
     frame = xaus_fetcher.fetch_xaus_candles("XAU-USD", "۱ دقیقه")
@@ -77,25 +81,24 @@ def test_xaus_stale_candles_are_rejected(monkeypatch):
             return None
 
         def json(self):
-            return {"points": points}
+            return {
+                "points": points,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "data_state": {"status": "stale", "as_of": last_open, "age_seconds": 1200},
+            }
 
     monkeypatch.setattr(xaus_fetcher.requests, "get", lambda *_args, **_kwargs: FakeResponse())
     assert xaus_fetcher.fetch_xaus_candles("XAU-USD", "۱ دقیقه") is None
 
 
-def test_xau_fallback_uses_one_provider_dataset_without_mixing(monkeypatch):
-    fallback = pd.DataFrame(
-        {"open": [2000.0] * 25, "high": [2010.0] * 25, "low": [1990.0] * 25,
-         "close": [2005.0] * 25, "volume": [0.0] * 25},
-        index=pd.date_range(end=datetime.now(timezone.utc) - timedelta(minutes=1), periods=25, freq="min"),
-    )
+def test_xau_does_not_use_comex_futures_as_spot_fallback(monkeypatch):
+    called = []
     monkeypatch.setattr(data_fetcher, "is_ohlcv_supported", lambda *_args: True)
     monkeypatch.setattr(forex_fetcher, "fetch_forex_candles", lambda *_args: None)
-    monkeypatch.setattr(xaus_fetcher, "fetch_xaus_candles", lambda *_args: fallback)
+    monkeypatch.setattr(xaus_fetcher, "fetch_xaus_candles", lambda *_args: called.append(True))
     result = data_fetcher.fetch_history_by_source("XAU-USD", "1m", "5d", "forex", tf_name="۱ دقیقه")
-    assert result is fallback
-    assert data_fetcher.get_data_source(result) == "forex"
-    assert result.attrs["data_provider"] == "xaus"
+    assert result is None
+    assert called == []
 
 
 def test_xau_primary_biquote_prevents_xaus_fallback(monkeypatch):

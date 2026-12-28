@@ -97,7 +97,7 @@ def fetch_xaus_candles(
     ticker: str,
     tf_name: str = "۱ ساعت",
 ) -> Optional[pd.DataFrame]:
-    """کندل‌های کامل XAUS را فقط در صورت تازگی و سازگاری تایم‌فریم برمی‌گرداند."""
+    """Fetch fresh, complete XAUS chart candles without treating futures as spot."""
     symbol = SYMBOL_MAP.get((ticker or "").upper())
     if not symbol:
         logger.debug("[XAUS] symbol_unsupported ticker=%s", ticker)
@@ -112,8 +112,16 @@ def fetch_xaus_candles(
         logger.warning("[XAUS] timeframe_unsupported ticker=%s timeframe=%s", ticker, tf_name)
         return None
 
-    range_val = "1y" if interval == "1d" else "1mo" if interval == "1h" else "5d"
-    params = {"symbol": symbol, "range": range_val, "interval": interval}
+    # XAUS documents the maximum range for each intraday interval.
+    range_by_timeframe = {
+        "۱ دقیقه": "1d",
+        "۵ دقیقه": "5d",
+        "۱۵ دقیقه": "5d",
+        "۳۰ دقیقه": "1mo",
+        "۱ ساعت": "3mo",
+        "روزانه": "1y",
+    }
+    params = {"symbol": symbol, "range": range_by_timeframe[tf_name], "interval": interval}
     try:
         response = requests.get(f"{BASE_URL}/chart", params=params, timeout=TIMEOUT)
         response.raise_for_status()
@@ -124,6 +132,36 @@ def fetch_xaus_candles(
 
     if not isinstance(data, dict) or not isinstance(data.get("points"), list):
         logger.error("[XAUS] invalid_payload ticker=%s timeframe=%s", ticker, tf_name)
+        return None
+
+    # XAUS v1 chart responses expose both updated_at and data_state.
+    state = data.get("data_state")
+    updated_at_value = data.get("updated_at")
+    if not isinstance(state, dict) or state.get("status") != "fresh" or not updated_at_value:
+        logger.warning(
+            "[XAUS] source_not_fresh ticker=%s timeframe=%s state=%s updated_at=%s",
+            ticker, tf_name, state.get("status") if isinstance(state, dict) else None, updated_at_value,
+        )
+        return None
+
+    try:
+        updated_at = pd.Timestamp(updated_at_value)
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.tz_localize("UTC")
+        else:
+            updated_at = updated_at.tz_convert("UTC")
+    except (TypeError, ValueError):
+        logger.warning("[XAUS] invalid_updated_at ticker=%s timeframe=%s value=%s", ticker, tf_name, updated_at_value)
+        return None
+
+    now = pd.Timestamp.now(tz="UTC")
+    response_age = (now - updated_at).total_seconds()
+    max_response_age = max(180, interval_seconds * 2)
+    if response_age < -5 or response_age > max_response_age:
+        logger.warning(
+            "[XAUS] stale_response ticker=%s timeframe=%s response_age_seconds=%.1f max_age_seconds=%s",
+            ticker, tf_name, response_age, max_response_age,
+        )
         return None
 
     points = data["points"]
@@ -164,7 +202,6 @@ def fetch_xaus_candles(
         df = df[~df.index.duplicated(keep="last")].sort_index()
         duplicate_removed = before_dedupe - len(df)
 
-        now = pd.Timestamp.now(tz="UTC")
         closed = (df.index + pd.to_timedelta(interval_seconds, unit="s")) <= now
         incomplete_removed = int((~closed).sum())
         df = df.loc[closed]
@@ -173,14 +210,14 @@ def fetch_xaus_candles(
             return None
 
         last_close_time = df.index[-1] + pd.to_timedelta(interval_seconds, unit="s")
-        age_seconds = max(0.0, (now - last_close_time).total_seconds())
-        max_age_seconds = max(120, interval_seconds * 2)
-        if age_seconds > max_age_seconds:
+        candle_age = max(0.0, (now - last_close_time).total_seconds())
+        max_candle_age = max(120, interval_seconds * 2)
+        if candle_age > max_candle_age:
             logger.warning(
                 "[XAUS] stale_candles ticker=%s timeframe=%s received=%s invalid_removed=%s "
-                "duplicate_removed=%s incomplete_removed=%s retained=%s last_candle=%s age_seconds=%.1f max_age_seconds=%s",
+                "duplicate_removed=%s incomplete_removed=%s retained=%s last_candle=%s age_seconds=%.1f",
                 ticker, tf_name, received, invalid_removed, duplicate_removed,
-                incomplete_removed, len(df), df.index[-1].isoformat(), age_seconds, max_age_seconds,
+                incomplete_removed, len(df), df.index[-1].isoformat(), candle_age,
             )
             return None
 
@@ -201,12 +238,13 @@ def fetch_xaus_candles(
             )
             return None
 
-        df.attrs["data_provider"] = "xaus"
+        df.attrs["data_provider"] = "xaus_comex_futures"
         logger.info(
             "[XAUS] candles_ready ticker=%s timeframe=%s received=%s invalid_removed=%s "
-            "duplicate_removed=%s incomplete_removed=%s retained=%s last_candle=%s age_seconds=%.1f",
+            "duplicate_removed=%s incomplete_removed=%s retained=%s last_candle=%s "
+            "candle_age_seconds=%.1f response_age_seconds=%.1f",
             ticker, tf_name, received, invalid_removed, duplicate_removed,
-            incomplete_removed, len(df), df.index[-1].isoformat(), age_seconds,
+            incomplete_removed, len(df), df.index[-1].isoformat(), candle_age, response_age,
         )
         return df
     except Exception:

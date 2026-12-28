@@ -426,34 +426,17 @@ def fetch_history_by_source(
         )
         return _next("nobitex", "bitpin", "wallex")
 
-    # ═══ فارکس: Biquote primary, XAUS whole-dataset fallback for gold ═══
+    # ═══ فارکس (Biquote) ═══
     if source == "forex":
         try:
             from core.forex_fetcher import fetch_forex_candles
 
             df = fetch_forex_candles(ticker, tf_name)
             if df is not None and not df.empty:
-                df.attrs["data_provider"] = "biquote"
                 return _tag_source(df, "forex")
         except Exception:
-            logger.exception("[Fetcher] forex_primary_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
-
-        if ticker.upper() == "XAU-USD":
-            try:
-                from core.xaus_fetcher import fetch_xaus_candles
-
-                fallback_df = fetch_xaus_candles(ticker, tf_name)
-                if fallback_df is not None and not fallback_df.empty:
-                    # XAUS is used as a complete replacement dataset, never merged with Biquote bars.
-                    fallback_df.attrs["data_provider"] = "xaus"
-                    return _tag_source(fallback_df, "forex")
-            except Exception:
-                logger.exception("[Fetcher] forex_fallback_failed ticker=%s timeframe=%s provider=xaus", ticker, tf_name)
-
-        logger.warning(
-            "[Fetcher] no_usable_forex_candles ticker=%s timeframe=%s providers=biquote%s",
-            ticker, tf_name, "+xaus" if ticker.upper() == "XAU-USD" else "",
-        )
+            logger.exception("[Fetcher] forex_provider_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
+        logger.warning("[Fetcher] no_usable_forex_candles ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
         return None
 
     # ═══ نوبیتکس ═══
