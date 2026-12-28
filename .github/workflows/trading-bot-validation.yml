@@ -178,12 +178,26 @@ jobs:
       - name: Lighthouse public-page audit
         working-directory: frontend
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./.lighthouserc.json
+      - name: Summarize Lighthouse scores
+        working-directory: frontend
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const files = fs.readdirSync(".lighthouseci").filter((name) => /^lhr-.*\\.json$/.test(name));
+          if (!files.length) throw new Error("No Lighthouse reports found");
+          for (const name of files) {
+            const report = JSON.parse(fs.readFileSync(`.lighthouseci/${name}`, "utf8"));
+            const score = (key) => Math.round((report.categories?.[key]?.score ?? 0) * 100);
+            console.log(`${report.requestedUrl} | performance=${score("performance")} | accessibility=${score("accessibility")} | best-practices=${score("best-practices")} | seo=${score("seo")}`);
+          }
+          NODE
       - name: Upload Lighthouse reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lighthouse-public-page-report
           path: frontend/.lighthouseci
+          include-hidden-files: true
           if-no-files-found: ignore
 
   deployment-audit-script:
