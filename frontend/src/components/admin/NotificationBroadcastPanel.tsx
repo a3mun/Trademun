@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, Megaphone, RefreshCw, Send, Power, PowerOff } from "lucide-react";
+import { Bell, Megaphone, RefreshCw, Send, Power, PowerOff, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ export function NotificationBroadcastPanel() {
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -80,6 +81,23 @@ export function NotificationBroadcastPanel() {
       await load();
     } catch {
       setError("تغییر وضعیت پیام انجام نشد.");
+    }
+  };
+
+  const remove = async (item: Broadcast) => {
+    if (!window.confirm(`پیام «${item.title}» حذف شود؟ این کار قابل بازگشت نیست.`)) return;
+    setError("");
+    setMessage("");
+    setDeletingId(item.id);
+    try {
+      await api.delete("/admin/notifications/broadcasts/" + item.id);
+      window.dispatchEvent(new Event("trademun-notifications-updated"));
+      setMessage("پیام عمومی حذف شد.");
+      await load();
+    } catch {
+      setError("حذف پیام عمومی انجام نشد.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -157,10 +175,16 @@ export function NotificationBroadcastPanel() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[10px] text-gray-500">
               <span>{date(item.created_at)} · مشاهده‌شده توسط {item.read_count.toLocaleString("fa-IR")} از {item.recipients_count.toLocaleString("fa-IR")} کاربر</span>
-              <Button type="button" size="sm" variant="outline" onClick={() => void toggle(item)} className="h-8 gap-1 border-white/10 text-xs text-gray-300">
-                {item.is_active ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}
-                {item.is_active ? "غیرفعال‌کردن" : "فعال‌کردن"}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={deletingId === item.id} onClick={() => void toggle(item)} className="h-8 gap-1 border-white/10 text-xs text-gray-300">
+                  {item.is_active ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}
+                  {item.is_active ? "غیرفعال‌کردن" : "فعال‌کردن"}
+                </Button>
+                <Button type="button" size="sm" variant="outline" disabled={deletingId === item.id} onClick={() => void remove(item)} className="h-8 gap-1 border-red-500/25 text-xs text-red-300 hover:bg-red-500/10">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deletingId === item.id ? "در حال حذف..." : "حذف"}
+                </Button>
+              </div>
             </div>
           </article>
         ))}

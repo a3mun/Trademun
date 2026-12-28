@@ -1388,7 +1388,7 @@ async def list_payments(
 ):
     payments = session.exec(
         select(PaymentRequest)
-        .where(PaymentRequest.status == "pending")
+        .where(PaymentRequest.status.in_(["pending", "needs_review"]))
         .order_by(PaymentRequest.created_at.desc())
     ).all()
     payment_user_ids = list({p.user_id for p in payments if p.user_id is not None})
@@ -1417,6 +1417,9 @@ async def list_payments(
                 ),
                 "plan": p.plan,
                 "amount": p.amount or 0,
+                "status": p.status,
+                "admin_note": p.admin_note,
+                "zibal_track_id": p.zibal_track_id,
                 "payment_method": p.payment_method or "card",
                 "receipt_note": p.receipt_note,
                 "created_at": p.created_at.isoformat(),

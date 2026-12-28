@@ -421,3 +421,52 @@ def test_zibal_callback_success_is_idempotent(monkeypatch):
     assert verify_calls == ["123"]
     assert activation_calls == [True]
 
+def test_admin_payment_queue_includes_needs_review_with_reason():
+    import asyncio
+    from api.routers import admin as admin_router
+
+    created_at = datetime.now(timezone.utc)
+    payment = SimpleNamespace(
+        id=77,
+        user_id=9,
+        plan="pro",
+        amount=250000,
+        status="needs_review",
+        admin_note="Amount does not match",
+        zibal_track_id="987654",
+        payment_method="zibal",
+        receipt_note=None,
+        created_at=created_at,
+        ip_address=None,
+        user_agent=None,
+        full_name=None,
+        payment_time=None,
+    )
+    user = SimpleNamespace(id=9, phone="09120000000", created_at=None, last_login=None)
+
+    class _Result:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def all(self):
+            return self.rows
+
+    class _Session:
+        def __init__(self):
+            self.calls = 0
+
+        def exec(self, _statement):
+            self.calls += 1
+            return _Result([payment] if self.calls == 1 else [user])
+
+    result = asyncio.run(
+        admin_router.list_payments(
+            admin=SimpleNamespace(is_admin=True),
+            session=_Session(),
+        )
+    )
+
+    assert result["items"][0]["status"] == "needs_review"
+    assert result["items"][0]["admin_note"] == "Amount does not match"
+    assert result["items"][0]["zibal_track_id"] == "987654"
+

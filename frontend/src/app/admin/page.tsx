@@ -150,6 +150,11 @@ const paymentStatusBadge = (s: string) => {
         text: "در حال بررسی",
         color: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30",
       };
+    case "needs_review":
+      return {
+        text: "نیازمند بررسی دستی",
+        color: "text-orange-300 bg-orange-500/10 border-orange-500/30",
+      };
     case "rejected":
       return {
         text: "رد شده",
@@ -2140,6 +2145,11 @@ const handleDeleteSub = async (subId: number) => {
                       <span className="rounded-full bg-[#d6ad60]/10 px-3 py-1 text-xs font-bold text-[#d6ad60]">
                         {getPlanNameFa(p.plan)}
                       </span>
+                      {p.status === "needs_review" && (
+                        <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-1 text-[10px] font-bold text-orange-300">
+                          نیازمند بررسی دستی
+                        </span>
+                      )}
                       <span className="flex items-center gap-1 text-xs text-gray-400">
                         <Clock className="h-3 w-3" />{" "}
                         {new Date(p.created_at).toLocaleString("fa-IR")}
@@ -2170,30 +2180,41 @@ const handleDeleteSub = async (subId: number) => {
                         <strong>توضیحات کاربر:</strong> {p.receipt_note}
                       </div>
                     )}
+                    {p.status === "needs_review" && p.admin_note && (
+                      <div className="rounded-lg border border-orange-500/20 bg-orange-500/10 p-2 text-xs leading-5 text-orange-200">
+                        <strong>علت بررسی دستی:</strong> {p.admin_note}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex w-full shrink-0 gap-2 border-t border-white/10 pt-2 md:w-auto md:border-r md:border-t-0 md:pl-4 md:pt-0">
-                    <Button
-                      size="sm"
-                      className="flex-1 gap-1 bg-green-600 text-white hover:bg-green-700 md:flex-none"
-                      onClick={() => {
-                        setNoteAction({ type: "approve", id: p.id });
-                        setIsNoteModalOpen(true);
-                      }}
-                    >
-                      <CheckCircle2 className="h-4 w-4" /> تایید
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="flex-1 gap-1 md:flex-none"
-                      onClick={() => {
-                        setNoteAction({ type: "reject", id: p.id });
-                        setIsNoteModalOpen(true);
-                      }}
-                    >
-                      <XCircle className="h-4 w-4" /> رد
-                    </Button>
-                  </div>
+                  {p.status === "needs_review" ? (
+                    <div className="w-full shrink-0 rounded-lg border border-orange-500/20 bg-orange-500/5 p-3 text-xs leading-5 text-orange-200 md:w-64">
+                      تا زمان تطبیق مبلغ با سابقه درگاه، تأیید یا رد خودکار از این بخش غیرفعال است. جزئیات در تاریخچه تراکنش‌ها قابل مشاهده است.
+                    </div>
+                  ) : (
+                    <div className="flex w-full shrink-0 gap-2 border-t border-white/10 pt-2 md:w-auto md:border-r md:border-t-0 md:pl-4 md:pt-0">
+                      <Button
+                        size="sm"
+                        className="flex-1 gap-1 bg-green-600 text-white hover:bg-green-700 md:flex-none"
+                        onClick={() => {
+                          setNoteAction({ type: "approve", id: p.id });
+                          setIsNoteModalOpen(true);
+                        }}
+                      >
+                        <CheckCircle2 className="h-4 w-4" /> تایید
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="flex-1 gap-1 md:flex-none"
+                        onClick={() => {
+                          setNoteAction({ type: "reject", id: p.id });
+                          setIsNoteModalOpen(true);
+                        }}
+                      >
+                        <XCircle className="h-4 w-4" /> رد
+                      </Button>
+                    </div>
+                  )}
                 </motion.div>
               ))
             )}
