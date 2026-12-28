@@ -108,6 +108,9 @@ class NobitexApiKeyClient:
         body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         method = method.upper()
+        dynamic_position_close = method == "POST" and re.fullmatch(r"/positions/\d+/close", path)
+        if (method, path) in _TRADE_ALLOWLIST or dynamic_position_close:
+            raise NobitexApiKeyError("live_order_execution_disabled_pending_owner_approval")
         raw_body = json.dumps(body, separators=(",", ":"), ensure_ascii=True) if body is not None else ""
         query = urlencode(sorted((params or {}).items()), doseq=True)
         full_path = path + (f"?{query}" if query else "")
@@ -161,7 +164,7 @@ class NobitexApiKeyClient:
         return self._send(key[0], key[1], params=params, body=body)
 
     def trade(self, method: str, path: str, *, params=None, body=None) -> dict[str, Any]:
-        """Send one explicitly allowlisted trade mutation; never retries writes."""
+        """Validate a future trade request, but never send live writes before owner approval."""
         key = (str(method).upper(), str(path))
         dynamic_position_close = key[0] == "POST" and re.fullmatch(r"/positions/\d+/close", key[1])
         if "TRADE" not in self._granted_permissions:

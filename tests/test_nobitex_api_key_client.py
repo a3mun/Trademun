@@ -258,47 +258,25 @@ def test_trade_permission_is_required_before_any_write_request(key_material):
     assert session.calls == []
 
 
-def test_margin_order_is_signed_and_uses_the_allowlisted_trade_endpoint(key_material):
+def test_margin_order_write_is_blocked_before_network_pending_owner_approval(key_material):
     session = FakeSession(Response({"status": "ok", "order": {"id": 17}}))
     client = make_client(key_material, session, permissions=("READ", "TRADE"))
-    result = client.add_margin_order(
-        src_currency="BTC", dst_currency="USDT", side="buy",
-        amount="0.01000000", price="50000.00", leverage="2.5", execution="market",
-    )
-    args, kwargs = session.calls[0]
-    method, url = args
-    raw_body = kwargs["data"]
-    path = urlparse(url).path
-    timestamp = kwargs["headers"]["Nobitex-Timestamp"]
-    signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
-    key_material[1].verify(signature, f"{timestamp}{method}{path}{raw_body}".encode())
-    assert result["order"]["id"] == 17
-    assert method == "POST"
-    assert path == "/margin/orders/add"
-    assert json.loads(raw_body) == {
-        "srcCurrency": "btc", "dstCurrency": "usdt", "type": "buy",
-        "amount": "0.01000000", "price": "50000.00", "leverage": "2.5",
-        "execution": "market",
-    }
+    with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
+        client.add_margin_order(
+            src_currency="BTC", dst_currency="USDT", side="buy",
+            amount="0.01000000", price="50000.00", leverage="2.5", execution="market",
+        )
+    assert session.calls == []
 
-
-def test_close_position_supports_partial_oco_with_exact_decimal_strings(key_material):
+def test_close_position_write_is_blocked_before_network_pending_owner_approval(key_material):
     session = FakeSession(Response({"status": "ok", "orders": [{"id": 21}, {"id": 22}]}))
     client = make_client(key_material, session, permissions=("READ", "TRADE"))
-    result = client.close_position(
-        123, amount="0.00500000", price="52000.00",
-        mode="oco", stop_price="48000.00", stop_limit_price="47950.00",
-    )
-    method, url = session.calls[0][0]
-    body = json.loads(session.calls[0][1]["data"])
-    assert result["orders"][0]["id"] == 21
-    assert method == "POST"
-    assert urlparse(url).path == "/positions/123/close"
-    assert body == {
-        "amount": "0.00500000", "price": "52000.00", "mode": "oco",
-        "stopPrice": "48000.00", "stopLimitPrice": "47950.00",
-    }
-
+    with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
+        client.close_position(
+            123, amount="0.00500000", price="52000.00",
+            mode="oco", stop_price="48000.00", stop_limit_price="47950.00",
+        )
+    assert session.calls == []
 
 def test_trade_allowlist_does_not_allow_withdrawal_or_transfer(key_material):
     session = FakeSession()
@@ -334,16 +312,15 @@ def test_position_status_and_order_list_are_read_only(key_material):
     }
 
 
-def test_trade_writes_are_not_retried_after_ambiguous_response(key_material):
+def test_trade_writes_never_reach_network_pending_owner_approval(key_material):
     session = FakeSession(Response({"status": "failed", "code": "DuplicateOrder"}, status_code=400))
     client = make_client(key_material, session, permissions=("READ", "TRADE"))
-    with pytest.raises(NobitexApiKeyError, match="DuplicateOrder"):
+    with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
         client.add_margin_order(
             src_currency="btc", dst_currency="usdt", side="buy",
             amount="0.01", price="50000", leverage="1",
         )
-    assert len(session.calls) == 1
-
+    assert session.calls == []
 
 def test_order_list_rejects_obsolete_active_status(key_material):
     client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
@@ -351,12 +328,16 @@ def test_order_list_rejects_obsolete_active_status(key_material):
         client.list_orders(status="active")
 
 
-def test_trade_client_only_cancels_specific_orders(key_material):
-    client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
+def test_trade_client_validates_cancellation_but_never_sends_it(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
     with pytest.raises(NobitexApiKeyError, match="only_specific_order_cancellation_is_allowed"):
         client.trade("POST", "/market/orders/update-status", body={"order": 12, "status": "active"})
     with pytest.raises(NobitexApiKeyError, match="invalid_margin_order_payload"):
         client.trade("POST", "/margin/orders/add", body={"withdraw": "1"})
+    with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
+        client.cancel_order(12)
+    assert session.calls == []
 
 
 

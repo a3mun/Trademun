@@ -13,7 +13,7 @@ core/nobitex_fetcher.py
 API عمومی نوبیتکس (بدون نیاز به توکن):
   - /market/stats?srcCurrency=...&dstCurrency=...
   - /market/udf/history?symbol=...&resolution=...
-  - /v2/orderbook/{symbol}
+  - /v3/orderbook/{symbol}
 """
 
 import json

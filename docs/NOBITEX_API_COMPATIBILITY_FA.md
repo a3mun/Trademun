@@ -51,3 +51,7 @@
 - [راهنمای API Key نوبیتکس](https://apidocs.nobitex.ir/api_key/api-key-guide)
 - [Issue رسمی درباره عدم پشتیبانی مسیر قدیمی V2 اردربوک](https://github.com/nobitex/docs-api/issues/324)
 - [مخزن مستندات رسمی API](https://github.com/nobitex/docs-api)
+
+## Live trading
+- All write methods in `NobitexApiKeyClient` are hard-disabled in code until explicit owner approval. Even with READ+TRADE permissions, no order, close, or cancel request is sent.
+- The official public API reference currently does not confirm Ed25519 authentication for the write endpoints; the related documentation question remains unanswered. Read-only compatibility must be validated separately.
