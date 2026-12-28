@@ -106,7 +106,8 @@ def test_xau_primary_biquote_prevents_xaus_fallback(monkeypatch):
         {"open": [2000.0], "high": [2010.0], "low": [1990.0], "close": [2005.0], "volume": [1.0]},
         index=pd.date_range(end=datetime.now(timezone.utc), periods=1, freq="min"),
     )
-    primary.attrs["data_provider"] = "biquote"\n    called = []
+    primary.attrs["data_provider"] = "biquote"
+    called = []
     monkeypatch.setattr(data_fetcher, "is_ohlcv_supported", lambda *_args: True)
     monkeypatch.setattr(forex_fetcher, "fetch_forex_candles", lambda *_args: primary)
     monkeypatch.setattr(xaus_fetcher, "fetch_xaus_candles", lambda *_args: called.append(True))
