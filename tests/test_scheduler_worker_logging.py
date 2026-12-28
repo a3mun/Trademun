@@ -488,3 +488,63 @@ def test_nightly_cache_maintenance_tombstones_alerts_and_prunes_disposable_event
         assert "disabled-old" not in event_keys
         assert "scan-fresh" in event_keys
         assert "entry-old" in event_keys
+
+def test_nightly_cache_maintenance_prunes_resolved_signals_beyond_1000(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlmodel import SQLModel, Session, create_engine, select
+    import api.database as api_database
+    from api.models import SignalLog
+    import services.cache as cache_service
+    import services.shared_analysis_cache as shared_cache_service
+
+    test_engine = create_engine("sqlite://")
+    SQLModel.metadata.create_all(test_engine)
+
+    base_time = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+    with Session(test_engine) as db:
+        for i in range(2):
+            db.add(
+                SignalLog(
+                    ticker="BTC",
+                    signal="BUY",
+                    result=None,
+                    timestamp=base_time + timedelta(minutes=i),
+                )
+            )
+        for i in range(1005):
+            db.add(
+                SignalLog(
+                    ticker="BTC",
+                    signal="BUY",
+                    result="win",
+                    timestamp=base_time + timedelta(days=1, minutes=i),
+                )
+            )
+        db.commit()
+
+    monkeypatch.setattr(api_database, "engine", test_engine)
+    monkeypatch.setattr(
+        shared_cache_service,
+        "cleanup_expired_shared_analysis_cache",
+        lambda db, now=None: 0,
+    )
+    monkeypatch.setattr(
+        cache_service,
+        "cleanup_expired_caches",
+        lambda: {"total_removed": 0},
+    )
+    monkeypatch.setattr(
+        scheduler_worker,
+        "_last_backup_status",
+        {"ok": True, "timestamp": None, "archive": None, "error": None},
+    )
+
+    scheduler_worker.run_nightly_cache_maintenance()
+
+    with Session(test_engine) as db:
+        remaining = db.exec(select(SignalLog)).all()
+        assert len(remaining) == 1002
+        assert sum(1 for row in remaining if row.result is None) == 2
+        assert sum(1 for row in remaining if row.result == "win") == 1000
+
+    assert scheduler_worker._last_maintenance_status["signals_pruned"] == 5
