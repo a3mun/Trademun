@@ -626,13 +626,13 @@ def fetch_quote(ticker, source="nobitex"):
         cached = quote_cache.get(cache_key)
         if cached is not None:
             return cached
-        if get_negative(cache_key) is not None:
+        if get_negative(cache_key):
             return None
         with key_lock(cache_key):
             cached = quote_cache.get(cache_key)
             if cached is not None:
                 return cached
-            if get_negative(cache_key) is not None:
+            if get_negative(cache_key):
                 return None
             try:
                 from core.forex_fetcher import fetch_forex_ticker
