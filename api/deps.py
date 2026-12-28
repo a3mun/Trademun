@@ -169,14 +169,15 @@ def rate_limit_for(request: Request, scope: str, limit: int, window_sec: int = 6
 # ۳. 🔴 فاز ۱۶.۲ — بررسی اشتراک فعال (Pro)
 # ═══════════════════════════════════════════════════════════
 async def require_active_subscription(
-    user: User = Depends(get_current_user_detached),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
 ) -> User:
     """فقط کاربران با پلن Pro فعال یا ادمین."""
-    if user.is_admin:
-        return user
-
     with Session(engine) as session:
-          sub = session.exec(
+        user = get_current_user(credentials, session)
+        if user.is_admin:
+            return user
+
+        sub = session.exec(
             select(Subscription)
             .where(Subscription.user_id == user.id)
             .order_by(Subscription.created_at.desc())
