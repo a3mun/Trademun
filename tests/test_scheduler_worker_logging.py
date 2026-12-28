@@ -351,3 +351,140 @@ def test_nightly_cache_maintenance_skips_when_latest_backup_failed(monkeypatch):
     scheduler_worker.run_nightly_cache_maintenance()
 
     assert any("skipped: latest auto_backup failed" in w for w in warnings)
+
+
+def test_nightly_cache_maintenance_tombstones_alerts_and_prunes_disposable_events(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from sqlmodel import SQLModel, Session, create_engine, select
+    import api.database as api_database
+    from api.models import AppNotification, NotificationRead, TradingBotPaperEvent
+    import services.cache as cache_service
+    import services.shared_analysis_cache as shared_cache_service
+
+    sw = scheduler_worker
+    test_engine = create_engine("sqlite://")
+    SQLModel.metadata.create_all(test_engine)
+
+    now = datetime.now(timezone.utc)
+    with Session(test_engine) as db:
+        old_alert = AppNotification(
+            user_id=1,
+            title="Old alert",
+            body="old",
+            kind="price_alert",
+            is_active=True,
+            dedupe_key="price-alert:1:old",
+            created_at=now - timedelta(hours=30),
+        )
+        fresh_alert = AppNotification(
+            user_id=1,
+            title="Fresh alert",
+            body="fresh",
+            kind="price_alert",
+            is_active=True,
+            dedupe_key="price-alert:1:fresh",
+            created_at=now - timedelta(hours=2),
+        )
+        old_broadcast = AppNotification(
+            user_id=None,
+            title="Old broadcast",
+            body="broadcast",
+            kind="broadcast",
+            is_active=True,
+            created_at=now - timedelta(hours=48),
+        )
+        db.add(old_alert)
+        db.add(fresh_alert)
+        db.add(old_broadcast)
+        db.commit()
+        db.refresh(old_alert)
+
+        db.add(NotificationRead(notification_id=old_alert.id, user_id=1))
+        db.add(
+            TradingBotPaperEvent(
+                user_id=1,
+                session_id=1,
+                event_key="scan-old",
+                event_type="paper_auto_entry_scan",
+                payload_json="{}",
+                created_at=now - timedelta(days=10),
+            )
+        )
+        db.add(
+            TradingBotPaperEvent(
+                user_id=1,
+                session_id=1,
+                event_key="scan-fresh",
+                event_type="paper_auto_entry_scan",
+                payload_json="{}",
+                created_at=now - timedelta(days=2),
+            )
+        )
+        db.add(
+            TradingBotPaperEvent(
+                user_id=1,
+                session_id=1,
+                event_key="disabled-old",
+                event_type="paper_auto_entry_disabled",
+                payload_json="{}",
+                created_at=now - timedelta(days=40),
+            )
+        )
+        db.add(
+            TradingBotPaperEvent(
+                user_id=1,
+                session_id=1,
+                event_key="entry-old",
+                event_type="paper_entry",
+                payload_json="{}",
+                created_at=now - timedelta(days=40),
+            )
+        )
+        db.commit()
+        old_alert_id = old_alert.id
+
+    monkeypatch.setattr(api_database, "engine", test_engine)
+    monkeypatch.setitem(sw._last_backup_status, "ok", True)
+    monkeypatch.setitem(sw._last_backup_status, "timestamp", "20260101_030000")
+    monkeypatch.setitem(sw._last_backup_status, "archive", "backup.sql.gz")
+    monkeypatch.setitem(sw._last_backup_status, "error", None)
+    monkeypatch.setattr(
+        shared_cache_service,
+        "cleanup_expired_shared_analysis_cache",
+        lambda db, now=None: 0,
+    )
+    monkeypatch.setattr(
+        cache_service,
+        "cleanup_expired_caches",
+        lambda: {"total_removed": 0},
+    )
+
+    sw.run_nightly_cache_maintenance()
+
+    with Session(test_engine) as db:
+        tombstoned = db.exec(
+            select(AppNotification).where(AppNotification.dedupe_key == "price-alert:1:old")
+        ).one()
+        assert tombstoned.is_active is False
+        assert tombstoned.dedupe_key == "price-alert:1:old"
+
+        old_reads = db.exec(
+            select(NotificationRead).where(NotificationRead.notification_id == old_alert_id)
+        ).all()
+        assert old_reads == []
+
+        kept_alert = db.exec(
+            select(AppNotification).where(AppNotification.dedupe_key == "price-alert:1:fresh")
+        ).one()
+        assert kept_alert.is_active is True
+
+        kept_broadcast = db.exec(
+            select(AppNotification).where(AppNotification.kind == "broadcast")
+        ).one()
+        assert kept_broadcast.is_active is True
+
+        event_keys = set(db.exec(select(TradingBotPaperEvent.event_key)).all())
+        assert "scan-old" not in event_keys
+        assert "disabled-old" not in event_keys
+        assert "scan-fresh" in event_keys
+        assert "entry-old" in event_keys
