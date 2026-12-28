@@ -1058,7 +1058,7 @@ def process_open_paper_positions(
                         raise PaperWorkerError("invalid_or_stale_closed_candle")
                     opened_at = candle.opened_at.astimezone(timezone.utc)
                     if previous_open is not None and opened_at - previous_open != timedelta(seconds=interval):
-                        logger.warning("[PaperWorker] candle gap detected session=%s position=%s prev=%s next=%s; continuing with valid closed candles", row.session_id, row.id, previous_open.isoformat(), opened_at.isoformat())
+                        raise PaperWorkerError("paper_market_data_gap_detected")
                     previous_open = opened_at
                     validated.append(candle)
                 if not validated:
