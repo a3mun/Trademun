@@ -140,10 +140,10 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
     if removed_count > 0:
         logger.info(
             "[DataService] %s %s: candle filters duplicate=%d invalid_ohlc=%d "
-            "nonpositive_or_missing_volume=%d invalid_volume_removed=%d "
-            "forex_zero_or_missing_volume_retained=%d remaining=%d",
+            "nonpositive_or_missing_volume=%d remaining=%d invalid_volume_removed=%d "
+            "forex_zero_or_missing_volume_retained=%d",
             source, tf_name, duplicate_count, invalid_ohlc_count,
-            volume_filtered_count, volume_filtered_count, forex_zero_or_missing_volume, len(df),
+            volume_filtered_count, len(df), volume_filtered_count, forex_zero_or_missing_volume,
         )
 
     # 🔴 فاز ۱۰.۸ — اگه دیتا خیلی کم بود، به تحلیل‌گر واگذار کن (نه اینکه None برگردونی)
