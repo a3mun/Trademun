@@ -20,6 +20,7 @@ import threading
 import signal
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from typing import Any
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -260,6 +261,12 @@ def run_position_scan():
             except Exception as e:
                 logger.debug(f"[Scan:Position] {sym['ticker']} {tf}: {e!r}")
     logger.info(f"[Scan:Position] ✅ {count} تحلیل انجام شد.")
+_last_backup_status: dict[str, Any] = {
+    "ok": None,
+    "timestamp": None,
+    "archive": None,
+    "error": None,
+}
 
 
 def auto_backup():
@@ -283,6 +290,9 @@ def auto_backup():
             try:
                 if old_backup.stat().st_mtime < cutoff:
                     old_backup.unlink()
+                    sidecar = old_backup.with_name(old_backup.name + ".sha256")
+                    if sidecar.exists():
+                        sidecar.unlink()
                     removed += 1
             except OSError as cleanup_error:
                 logger.warning("[AutoBackup] Could not remove old backup %s: %s",
@@ -293,8 +303,14 @@ def auto_backup():
             "[AutoBackup] Backup created: %s | size_mb=%.2f | disk_free_gb=%.2f | old_backups_removed=%s",
             archive_path.name, archive_size_mb, disk_free_gb, removed,
         )
+        _last_backup_status.update(
+            ok=True, timestamp=timestamp, archive=archive_path.name, error=None
+        )
     except Exception as exc:
         logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
+        _last_backup_status.update(
+            ok=False, timestamp=timestamp, archive=None, error=type(exc).__name__
+        )
 
 
 
@@ -303,6 +319,12 @@ def auto_backup():
 
 def run_nightly_cache_maintenance():
     """Purge expired disposable caches during the Tehran low-traffic window."""
+    if _last_backup_status.get("ok") is False:
+        logger.warning(
+            "[NightlyCacheMaintenance] skipped: latest auto_backup failed (error=%s)",
+            _last_backup_status.get("error"),
+        )
+        return
     from sqlalchemy import delete
     from sqlmodel import Session
     from api.database import engine
