@@ -111,9 +111,27 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         )
         df = df.sort_index()
 
-    # ─── ۴. قرارداد سازگار با main: فقط کندل‌های دارای حجم مثبت وارد تحلیل شوند ───
+    # ─── ۴. حجم: در فارکس حجم صفر/ناموجود معتبر است؛ سایر منابع قرارداد قبلی را حفظ می‌کنند ───
     volume_filtered_count = 0
-    if "volume" in df.columns:
+    forex_zero_or_missing_volume = 0
+    if source == "forex":
+        if "volume" not in df.columns:
+            df["volume"] = 0.0
+        else:
+            df["volume"] = pd.to_numeric(df["volume"], errors="coerce")
+        missing_volume_mask = df["volume"].isna()
+        forex_zero_or_missing_volume = int((missing_volume_mask | (df["volume"] == 0)).sum())
+        df["volume"] = df["volume"].fillna(0)
+        invalid_volume_mask = df["volume"] < 0
+        volume_filtered_count = int(invalid_volume_mask.sum())
+        if volume_filtered_count:
+            df = df[~invalid_volume_mask]
+        if forex_zero_or_missing_volume:
+            logger.info(
+                "[DataService] %s %s: forex_zero_or_missing_volume_retained=%d",
+                source, tf_name, forex_zero_or_missing_volume,
+            )
+    elif "volume" in df.columns:
         positive_volume_mask = df["volume"] > 0
         volume_filtered_count = len(df) - int(positive_volume_mask.sum())
         df = df[positive_volume_mask]
@@ -122,9 +140,9 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
     if removed_count > 0:
         logger.info(
             "[DataService] %s %s: candle filters duplicate=%d invalid_ohlc=%d "
-            "nonpositive_or_missing_volume=%d remaining=%d",
+            "invalid_volume_removed=%d forex_zero_or_missing_volume_retained=%d remaining=%d",
             source, tf_name, duplicate_count, invalid_ohlc_count,
-            volume_filtered_count, len(df),
+            volume_filtered_count, forex_zero_or_missing_volume, len(df),
         )
 
     # 🔴 فاز ۱۰.۸ — اگه دیتا خیلی کم بود، به تحلیل‌گر واگذار کن (نه اینکه None برگردونی)
