@@ -927,7 +927,10 @@ def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
     session.close()
     engine.dispose()
 
-def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
+@pytest.mark.parametrize(("quote_age_seconds", "expected_status"), [(0, "fresh"), (16, "stale")])
+def test_live_paper_pnl_requires_fresh_exchange_quote_and_uses_entry_cost_snapshot(
+    monkeypatch, quote_age_seconds, expected_status,
+):
     from core import nobitex_ws
 
     client, session, engine, user = build_test_client(monkeypatch)
@@ -988,9 +991,9 @@ def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
         "get_nobitex_price_snapshot",
         lambda ticker: {
             "price": "110",
-            "observed_at": now.isoformat(),
+            "observed_at": (now - timedelta(seconds=quote_age_seconds)).isoformat(),
             "timestamp_source": "exchange_last_update",
-            "price_observed_at": now.isoformat(),
+            "price_observed_at": (now - timedelta(seconds=quote_age_seconds)).isoformat(),
             "price_timestamp_source": "exchange_last_update",
         },
     )
@@ -1001,8 +1004,16 @@ def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
 
     assert response.status_code == 200
     position = response.json()["positions"][0]
-    assert Decimal(position["live_unrealized_pnl_estimate"]) == Decimal("9.7020715")
-    assert Decimal(position["live_net_equity_pnl_estimate"]) == Decimal("11.7020715")
+    assert position["live_mark_status"] == expected_status
+    if expected_status == "fresh":
+        assert Decimal(position["live_unrealized_pnl_estimate"]) == Decimal("9.7020715")
+        assert Decimal(position["live_net_equity_pnl_estimate"]) == Decimal("11.7020715")
+        assert Decimal(position["live_mark_age_seconds"]) >= 0
+    else:
+        assert position["live_mark_price"] is None
+        assert position["live_unrealized_pnl_estimate"] is None
+        assert position["live_net_equity_pnl_estimate"] is None
+        assert position["live_mark_age_seconds"] > 15
     assert position["paper_fee_rate"] == "0.0013"
     assert position["paper_exit_slippage_rate"] == "0.0005"
     session.close()
