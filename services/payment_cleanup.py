@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 
 from api.database import engine
 from api.models import PaymentRequest
+from services.payment_locking import lock_stale_zibal_payments
 
 logger = logging.getLogger(__name__)
 
@@ -22,13 +23,7 @@ def cleanup_stale_zibal_payments():
         # Lock only stale rows so the callback and cleanup cannot both
         # activate the same payment. New pending payments remain unblocked.
         cutoff_naive = cutoff.replace(tzinfo=None)
-        stale = session.exec(
-            select(PaymentRequest)
-            .where(PaymentRequest.payment_method == "zibal")
-            .where(PaymentRequest.status == "pending")
-            .where(PaymentRequest.created_at < cutoff_naive)
-            .with_for_update(skip_locked=True)
-        ).all()
+        stale = lock_stale_zibal_payments(session, cutoff_naive)
 
         cleaned = 0
         for pr in stale:

@@ -21,6 +21,7 @@ from api.models import (
 from api.schemas import PaymentRequestCreate
 from api.config import settings
 from services.sms import send_subscription_activated_sms
+from services.payment_locking import lock_zibal_payment
 from services.payment_zibal import (
     create_payment_request as zibal_create_request,
     verify_payment as zibal_verify_payment,
@@ -599,11 +600,7 @@ async def verify_zibal_payment(
 ):
     """کال‌بک زیبال: بعد از پرداخت کاربر برمی‌گردد."""
     # Serialize callbacks for the same payment; only one request may activate it.
-    pr = session.exec(
-        select(PaymentRequest)
-        .where(PaymentRequest.zibal_track_id == trackId)
-        .with_for_update()
-    ).first()
+    pr = lock_zibal_payment(session, trackId)
 
     if not pr:
         return RedirectResponse(
