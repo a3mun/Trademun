@@ -26,6 +26,7 @@ export function NotificationBroadcastPanel() {
   const [publishing, setPublishing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -85,13 +86,13 @@ export function NotificationBroadcastPanel() {
   };
 
   const remove = async (item: Broadcast) => {
-    if (!window.confirm(`پیام «${item.title}» حذف شود؟ این کار قابل بازگشت نیست.`)) return;
     setError("");
     setMessage("");
     setDeletingId(item.id);
     try {
       await api.delete("/admin/notifications/broadcasts/" + item.id);
       window.dispatchEvent(new Event("trademun-notifications-updated"));
+      setDeleteConfirmId(null);
       setMessage("پیام عمومی حذف شد.");
       await load();
     } catch {
@@ -173,14 +174,47 @@ export function NotificationBroadcastPanel() {
               </div>
               <span className={"rounded-md border px-2 py-1 text-[10px] " + (item.is_active ? "border-emerald-500/20 text-emerald-400" : "border-white/10 text-gray-500")}>{item.is_active ? "منتشرشده" : "غیرفعال"}</span>
             </div>
+            {deleteConfirmId === item.id && (
+              <div
+                role="group"
+                aria-labelledby={`broadcast-delete-confirm-${item.id}`}
+                className="rounded-lg border border-red-500/25 bg-red-500/5 p-3"
+              >
+                <p id={`broadcast-delete-confirm-${item.id}`} className="text-xs leading-6 text-red-200">
+                  پیام «{item.title}» حذف شود؟ این کار قابل بازگشت نیست.
+                </p>
+                <div className="mt-2 flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={deletingId === item.id}
+                    onClick={() => setDeleteConfirmId(null)}
+                    className="h-8 text-xs text-gray-300"
+                  >
+                    انصراف
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={deletingId === item.id}
+                    onClick={() => void remove(item)}
+                    className="h-8 border-red-500/30 text-xs text-red-300 hover:bg-red-500/10"
+                  >
+                    {deletingId === item.id ? "در حال حذف..." : "تأیید حذف"}
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[10px] text-gray-500">
               <span>{date(item.created_at)} · مشاهده‌شده توسط {item.read_count.toLocaleString("fa-IR")} از {item.recipients_count.toLocaleString("fa-IR")} کاربر</span>
               <div className="flex items-center gap-2">
-                <Button type="button" size="sm" variant="outline" disabled={deletingId === item.id} onClick={() => void toggle(item)} className="h-8 gap-1 border-white/10 text-xs text-gray-300">
+                <Button type="button" size="sm" variant="outline" disabled={deletingId === item.id || deleteConfirmId === item.id} onClick={() => void toggle(item)} className="h-8 gap-1 border-white/10 text-xs text-gray-300">
                   {item.is_active ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}
                   {item.is_active ? "غیرفعال‌کردن" : "فعال‌کردن"}
                 </Button>
-                <Button type="button" size="sm" variant="outline" disabled={deletingId === item.id} onClick={() => void remove(item)} className="h-8 gap-1 border-red-500/25 text-xs text-red-300 hover:bg-red-500/10">
+                <Button type="button" size="sm" variant="outline" disabled={deletingId === item.id || deleteConfirmId === item.id} onClick={() => { setError(""); setMessage(""); setDeleteConfirmId(item.id); }} className="h-8 gap-1 border-red-500/25 text-xs text-red-300 hover:bg-red-500/10">
                   <Trash2 className="h-3.5 w-3.5" />
                   {deletingId === item.id ? "در حال حذف..." : "حذف"}
                 </Button>
