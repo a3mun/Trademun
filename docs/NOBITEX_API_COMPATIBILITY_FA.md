@@ -23,9 +23,9 @@
 | بازارهای تعهدی | `GET /margin/markets/list` | مسیر با مستندات رسمی هم‌خوان است |
 | فهرست موقعیت‌ها | `GET /positions/list` | مسیر با مستندات رسمی هم‌خوان است |
 | وضعیت موقعیت | `GET /positions/{id}/status` | مسیر با مستندات رسمی هم‌خوان است |
-| ثبت سفارش تعهدی | `POST /margin/orders/add` | مسیر رسمی؛ فقط در allowlist Trade کلاینت |
-| بستن موقعیت | `POST /positions/{id}/close` | مسیر رسمی؛ فقط در allowlist Trade کلاینت |
-| لغو سفارش | `POST /market/orders/update-status` | در allowlist Trade کلاینت |
+| ثبت سفارش تعهدی | `POST /margin/orders/add` | مسیر رسمی؛ در کد قفل سخت است و هیچ درخواست نوشتنی ارسال نمی‌شود |
+| بستن موقعیت | `POST /positions/{id}/close` | مسیر رسمی؛ در کد قفل سخت است و هیچ درخواست نوشتنی ارسال نمی‌شود |
+| لغو سفارش | `POST /market/orders/update-status` | در کد قفل سخت است و هیچ درخواست نوشتنی ارسال نمی‌شود |
 | سفارش Spot | `POST /market/orders/add` | عمداً در کلاینت فعال نشده است |
 | برداشت و انتقال وجه | endpointهای برداشت/انتقال | در allowlist وجود ندارند و در محصول ممنوع‌اند |
 
@@ -49,9 +49,11 @@
 - [مستندات اطلاعات بازار و اردربوک V3](https://github.com/nobitex/docs-api/blob/master/source/includes/_market_data.md)
 - [مستندات بازار تعهدی و موقعیت‌ها](https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md)
 - [راهنمای API Key نوبیتکس](https://apidocs.nobitex.ir/api_key/api-key-guide)
+- [پرسش باز درباره تأیید Ed25519 و قرارداد endpointهای معامله](https://github.com/nobitex/docs-api/issues/344)
 - [Issue رسمی درباره عدم پشتیبانی مسیر قدیمی V2 اردربوک](https://github.com/nobitex/docs-api/issues/324)
 - [مخزن مستندات رسمی API](https://github.com/nobitex/docs-api)
 
-## Live trading
-- All write methods in `NobitexApiKeyClient` are hard-disabled in code until explicit owner approval. Even with READ+TRADE permissions, no order, close, or cancel request is sent.
-- The official public API reference currently does not confirm Ed25519 authentication for the write endpoints; the related documentation question remains unanswered. Read-only compatibility must be validated separately.
+## وضعیت اجرای معامله
+- تمام مسیرهای نوشتنی در `NobitexApiKeyClient` تا دریافت تأیید صریح مالک، با قفل سخت در کد مسدود هستند. حتی با مجوزهای READ و TRADE هیچ درخواست ثبت سفارش، بستن موقعیت یا لغو سفارش ارسال نمی‌شود.
+- مستندات عمومی رسمی هنوز سازگاری امضای Ed25519 را برای endpointهای نوشتنی تأیید نمی‌کند؛ پرسش رسمی مربوط به این موضوع هنوز پاسخ نگرفته است.
+- این شاخه فقط زیرساخت خواندنی و بررسی قرارداد API را نگه می‌دارد؛ پیاده‌سازی معامله دستی واقعی تا تأیید جداگانه انجام نمی‌شود.

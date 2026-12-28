@@ -1,4 +1,4 @@
-"""Nobitex Ed25519 API-key transport with narrow READ and TRADE allowlists."""
+"""Nobitex Ed25519 read transport; all live trading writes are hard-disabled."""
 from __future__ import annotations
 
 import base64
@@ -54,7 +54,7 @@ def _decode_private_key(value: str) -> bytes:
 
 
 class NobitexApiKeyClient:
-    """Per-request Ed25519 signer with narrow, server-side permission gates."""
+    """Per-request Ed25519 signer with a read allowlist and disabled write path."""
 
     def __init__(
         self,
