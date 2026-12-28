@@ -9,6 +9,7 @@ OHLCV فارکس/کالا/شاخص از Biquote — نسخه ۲.۰
 """
 
 import logging
+import threading
 from typing import Optional
 
 import pandas as pd
@@ -24,6 +25,16 @@ except ImportError:
     Biquote = None
 
 logger = logging.getLogger(__name__)
+
+_biquote_local = threading.local()
+
+
+def _get_biquote_client():
+    client = getattr(_biquote_local, "client", None)
+    if client is None:
+        client = Biquote()
+        _biquote_local.client = client
+    return client
 
 # 🔴 نقشه‌ی TF (نام فارسی → interval Biquote)
 _TF_TO_BIQUOTE = {
@@ -73,7 +84,7 @@ def fetch_forex_candles(
         return None
 
     try:
-        bars = Biquote().ohlc(symbol, interval=interval, limit=limit)
+        bars = _get_biquote_client().ohlc(symbol, interval=interval, limit=limit)
     except Exception:
         record_data_diagnostic("forex", "provider_request_failed", ticker=ticker, timeframe=tf_name)
         logger.exception("[Forex] provider_request_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
@@ -124,7 +135,10 @@ def fetch_forex_candles(
             return None
 
         for col in ("open", "high", "low", "close"):
-            df[col] = df[col].apply(lambda value: parse_number(value) if value is not None else None)
+            if pd.api.types.is_numeric_dtype(df[col]):
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+            else:
+                df[col] = df[col].apply(lambda value: parse_number(value) if value is not None else None)
         df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0)
 
         ohlc = df[["open", "high", "low", "close"]]
@@ -212,7 +226,7 @@ def fetch_forex_ticker(ticker: str) -> Optional[dict]:
         return None
 
     try:
-        bq = Biquote()
+        bq = _get_biquote_client()
         tick = bq.tick(symbol)
     except Exception as e:
         logger.debug(f"[Forex] tick {ticker}: {e!r}")
