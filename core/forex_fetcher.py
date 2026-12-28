@@ -37,6 +37,11 @@ def _get_biquote_client():
         return client
     return cached[1]
 
+
+def _reset_biquote_client() -> None:
+    if hasattr(_biquote_local, "entry"):
+        delattr(_biquote_local, "entry")
+
 # 🔴 نقشه‌ی TF (نام فارسی → interval Biquote)
 _TF_TO_BIQUOTE = {
     "۱ دقیقه": "1m",
@@ -87,6 +92,7 @@ def fetch_forex_candles(
     try:
         bars = _get_biquote_client().ohlc(symbol, interval=interval, limit=limit)
     except Exception:
+        _reset_biquote_client()
         record_data_diagnostic("forex", "provider_request_failed", ticker=ticker, timeframe=tf_name)
         logger.exception("[Forex] provider_request_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
         return None
@@ -230,6 +236,7 @@ def fetch_forex_ticker(ticker: str) -> Optional[dict]:
         bq = _get_biquote_client()
         tick = bq.tick(symbol)
     except Exception as e:
+        _reset_biquote_client()
         logger.debug(f"[Forex] tick {ticker}: {e!r}")
         return None
 
