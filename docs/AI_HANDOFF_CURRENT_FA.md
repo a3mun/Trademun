@@ -468,3 +468,16 @@
   - `Graphify project knowledge map #2725` (Run ID `52382594066`, Success, `41s`).
   - Exact 6 skipped tests in `full-backend-tests`: PostgreSQL integration URL not configured (`test_payment_zibal_postgres.py:15` [1], `test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]).
 - `Issue #17` remains honestly marked **`نیازمند Runtime`** until confirmed on live Demo.
+## Local Startup, Fee-Trap Guard & Main/Live Readiness Batch (`7089489` -> `508a571`)
+
+- Starting HEAD: `7089489`; latest green CI code SHA: `508a571` (PR #18 OPEN & DRAFT against `feature/trading-bot-nobitex-v1`).
+- Commits in this batch:
+  - `84dc8a5` (`services/trading_bot_paper_auto_worker.py`): added `"paper_tp_ladder_net_reward_not_positive"` to `candidate_specific_blocks` so fee-trapped candidates are skipped cleanly instead of aborting the entire scan loop.
+  - `53e2618` (`scripts/dev/start-local.ps1`): switched `Start-ConsoleWindow` to `-EncodedCommand` (UTF-16LE Base64) for safe handling of Windows paths with spaces (e.g. `C:\Users\asemu\Desktop\TradeYar Asemun`) and set `$env:NEXT_PUBLIC_API_URL='http://127.0.0.1:8001'` before `npm run dev` (matching the API port `8001` instead of `useDataLoop.ts` default `8000`).
+  - `508a571` (`tests/test_paper_fee_trap_guard.py`): 3 unit tests verifying `weighted_net_rr()` positive vs fee-trap (`0.13%` round-trip) rejection and auto-worker `candidate_specific_blocks` inclusion.
+- Local API/Worker startup note: `api/main.py` does NOT start `scheduler_worker` in `lifespan`; running only `uvicorn` leaves `paper_quote_exit_manager` and `paper_position_manager` stopped locally. Always run `scripts/dev/start-local.ps1` (or start API on `8001`, `.venv\Scripts\python.exe -m api.scheduler_worker`, and frontend with `NEXT_PUBLIC_API_URL=http://127.0.0.1:8001`).
+- Main/Live hard locks verified unchanged in `services/trading_bot_main_settings.py` and `services/trading_bot_main_preflight.py`: `mode="semi_auto"`, `manual_approval_required=True`, `live_orders_enabled=False`, `withdrawals_enabled=False`, `execution_authorized=False`.
+- Exact CI on `508a571` (**8 / 8 passed**):
+  - `Trading bot foundation validation #6420` (Run ID `52391574922`, Success, `5m 1s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1543/0/6`, `shared-cache-postgres-integration` `6/0/0`, `frontend-build` Success, `deployment-audit-script` `11/0/0`.
+  - `Graphify project knowledge map #2728` (Run ID `52391574833`, Success, `33s`).
+  - Exact 6 skipped tests in `full-backend-tests`: PostgreSQL integration URL not configured (`tests/test_payment_zibal_postgres.py:15` [1], `tests/test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `tests/test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]).
