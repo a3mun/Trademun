@@ -367,7 +367,7 @@ def _fetch_ohlcv_uncached(
 
     # ═══ همه‌ی صرافی‌ها امتحان شدند ═══
     if use_cache:
-        structural = bool(mismatched) or not is_valid_nobitex_symbol(ticker)
+        structural = bool(mismatched) if effective_source == "forex" else (bool(mismatched) or not is_valid_nobitex_symbol(ticker))
         ttl = NEGATIVE_TTL_STATIC if structural else NEGATIVE_TTL_TRANSIENT
         set_negative(cache_key, ttl=ttl, permanent=structural)
         logger.info(
