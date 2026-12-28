@@ -29,17 +29,6 @@ jobs:
       DISABLE_NOTIFICATIONS: "true"
     steps:
       - uses: actions/checkout@v4
-      - name: Validate local demo launcher syntax
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $tokens = $null
-          $parseErrors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/dev/start-local.ps1").Path, [ref]$tokens, [ref]$parseErrors) | Out-Null
-          if ($parseErrors.Count -gt 0) {
-            $parseErrors | ForEach-Object { Write-Error $_.Message }
-            exit 1
-          }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -71,6 +60,17 @@ jobs:
       DISABLE_NOTIFICATIONS: "true"
     steps:
       - uses: actions/checkout@v4
+      - name: Validate local demo launcher syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/dev/start-local.ps1").Path, [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -81,6 +81,40 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run complete tracked backend test suite
+        run: |
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
+          pytest tests/ -q -rs
+
+  full-backend-tests-python314:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate local demo launcher syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/dev/start-local.ps1").Path, [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run complete backend suite on Python 3.14
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
           pytest tests/ -q -rs

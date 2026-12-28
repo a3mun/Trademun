@@ -27,7 +27,11 @@
 نمونه زیر فقط برای یک مقصد ایزوله است. نام دیتابیس مقصد را با یک دیتابیس موقتِ مخصوص بازیابی جایگزین کنید؛ هرگز نام دیتابیس Production را وارد نکنید.
 
 ```bash
+export PGHOST="<isolated-postgres-host>"
+export PGPORT="5432"
+export PGUSER="<restore-user>"
 export PGPASSFILE="/secure/path/pgpass"
+chmod 600 "$PGPASSFILE"
 DUMP_GZ="/secure/backup/trademun.sql.gz"
 SHA_FILE="${DUMP_GZ}.sha256"
 RESTORE_DB="trademun_restore_verify"
@@ -42,7 +46,11 @@ psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='pu
 ## بازیابی آرشیو custom
 
 ```bash
+export PGHOST="<isolated-postgres-host>"
+export PGPORT="5432"
+export PGUSER="<restore-user>"
 export PGPASSFILE="/secure/path/pgpass"
+chmod 600 "$PGPASSFILE"
 DUMP_CUSTOM="/secure/backup/postgres.dump"
 SHA_FILE="${DUMP_CUSTOM}.sha256"
 RESTORE_DB="trademun_restore_verify"
