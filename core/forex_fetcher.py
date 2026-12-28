@@ -4,7 +4,7 @@ OHLCV فارکس/کالا/شاخص از Biquote — نسخه ۲.۰
 ============================================================
 🔴 تغییرات نسخه ۲.۰:
   • ۱۱ نماد (طلا، نقره، نفت، شاخص‌ها، یورو، بیت‌کوین)
-  • حذف کندل فعلی (volume=0) برای جلوگیری از باگ analyzer
+  • نگه‌داری کندل OHLC معتبر حتی با حجم صفر/ناموجود؛ حذف کندل باز بر اساس زمان
   • User-Agent از TraderBot (طبق مستندات)
 """
 
@@ -140,6 +140,21 @@ def fetch_forex_candles(
         incomplete_removed = int((~closed).sum())
         df = df.loc[closed]
         df = ensure_utc_index(df)
+
+        if df is not None and not df.empty:
+            last_close_time = df.index[-1] + pd.to_timedelta(interval_seconds, unit="s")
+            candle_age = max(0.0, (now - last_close_time).total_seconds())
+            max_candle_age = max(120, interval_seconds * 2)
+            if candle_age > max_candle_age:
+                logger.warning(
+                    "[Forex] stale_candles ticker=%s timeframe=%s provider=biquote "
+                    "received=%s invalid_removed=%s duplicate_removed=%s incomplete_removed=%s "
+                    "retained=%s last_candle=%s age_seconds=%.1f max_age_seconds=%s",
+                    ticker, tf_name, received, invalid_removed, duplicate_removed,
+                    incomplete_removed, len(df), df.index[-1].isoformat(),
+                    candle_age, max_candle_age,
+                )
+                return None
 
         if df is None or df.empty or len(df) < 20:
             logger.warning(

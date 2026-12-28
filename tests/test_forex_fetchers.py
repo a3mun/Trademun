@@ -115,3 +115,16 @@ def test_xau_primary_biquote_prevents_xaus_fallback(monkeypatch):
     assert data_fetcher.get_data_source(result) == "forex"
     assert result.attrs["data_provider"] == "biquote"
     assert called == []
+
+
+
+def test_biquote_stale_candles_are_rejected(monkeypatch):
+    class FakeBiquote:
+        def ohlc(self, *_args, **_kwargs):
+            old = _biquote_bars()
+            for row in old:
+                row["openTime"] -= 20 * 60 * 1000
+            return old
+
+    monkeypatch.setattr(forex_fetcher, "Biquote", FakeBiquote)
+    assert forex_fetcher.fetch_forex_candles("XAU-USD", "۱ دقیقه") is None
