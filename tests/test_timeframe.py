@@ -12,6 +12,7 @@ tests/test_timeframe.py
 """
 
 import inspect
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd

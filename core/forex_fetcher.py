@@ -49,72 +49,120 @@ def fetch_forex_candles(
     tf_name: str = "۱ ساعت",
     limit: int = 500,
 ) -> Optional[pd.DataFrame]:
-    """
-    دریافت OHLCV از Biquote.
-
-    ⚠️ کندل فعلی (ناقص) حذف می‌شه (volume=0) تا analyzer خراب نشه.
-    """
+    """دریافت کندل‌های کامل Biquote؛ حجم صفر به معنی کندل نامعتبر نیست."""
     if Biquote is None:
-        logger.debug("[Forex] biquote نصب نیست")
+        logger.warning("[Forex] provider_unavailable ticker=%s reason=biquote_not_installed", ticker)
         return None
 
     symbol = _to_biquote(ticker)
     if not symbol:
-        logger.debug(f"[Forex] {ticker}: نماد در Biquote نیست")
+        logger.warning("[Forex] symbol_unsupported ticker=%s", ticker)
         return None
 
     interval = _TF_TO_BIQUOTE.get(tf_name)
-    if not interval:
-        logger.debug(f"[Forex] {tf_name}: TF در Biquote نیست")
+    interval_seconds = {
+        "۱ دقیقه": 60, "۵ دقیقه": 300, "۱۵ دقیقه": 900,
+        "۳۰ دقیقه": 1800, "۱ ساعت": 3600, "روزانه": 86400,
+    }.get(tf_name)
+    if not interval or not interval_seconds:
+        logger.warning("[Forex] timeframe_unsupported ticker=%s timeframe=%s", ticker, tf_name)
         return None
 
     try:
-        bq = Biquote()
-        bars = bq.ohlc(symbol, interval=interval, limit=limit)
-    except Exception as e:
-        logger.warning(f"[Forex] ohlc {ticker}/{tf_name}: {e!r}")
+        bars = Biquote().ohlc(symbol, interval=interval, limit=limit)
+    except Exception:
+        logger.exception("[Forex] provider_request_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
         return None
 
     if not bars:
+        logger.warning("[Forex] no_candles ticker=%s timeframe=%s received=0", ticker, tf_name)
         return None
 
+    received = len(bars)
     try:
         df = pd.DataFrame(bars)
-        # Biquote: openTime, open, high, low, close, volume
-        df["time"] = pd.to_datetime(df["openTime"], utc=True)
-        df.set_index("time", inplace=True)
-        df = df[["open", "high", "low", "close", "volume"]].copy()
-
-        for col in ["open", "high", "low", "close", "volume"]:
-            df[col] = df[col].apply(
-                lambda x: parse_number(x) if x is not None else None
-            )
-
-        # 🔴 فاز ۱۶.۵ — اگه volume صفره (فارکس/CFD)، از tickVolume یا range استفاده کن
-        if df["volume"].sum() == 0:
-            if "tickVolume" in df.columns:
-                df["volume"] = pd.to_numeric(df["tickVolume"], errors="coerce").fillna(
-                    0
-                )
-            if df["volume"].sum() == 0:
-                # fallback: از range کندل به عنوان حجم ساختگی
-                df["volume"] = (df["high"] - df["low"]) / df["close"] * 1000
-
-        df.dropna(inplace=True)
-        df = df[~df.index.duplicated(keep="last")]
-        df.sort_index(inplace=True)
-
-        # 🔴 حذف کندل فعلی (volume=0) — جلوگیری از باگ analyzer
-        if len(df) > 30 and df["volume"].iloc[-1] == 0:
-            df = df.iloc[:-1]
-
-        df = ensure_utc_index(df)
-        if df is None or df.empty or len(df) < 20:
+        if "openTime" not in df.columns:
+            logger.error("[Forex] invalid_payload ticker=%s missing=openTime received=%s", ticker, received)
             return None
 
+        volume_source = "volume"
+        if "volume" not in df.columns and "tickVolume" in df.columns:
+            df["volume"] = df["tickVolume"]
+            volume_source = "tickVolume"
+        elif "volume" in df.columns and "tickVolume" in df.columns:
+            volume_values = pd.to_numeric(df["volume"], errors="coerce")
+            tick_values = pd.to_numeric(df["tickVolume"], errors="coerce")
+            if volume_values.fillna(0).sum() == 0 and tick_values.fillna(0).sum() > 0:
+                df["volume"] = df["tickVolume"]
+                volume_source = "tickVolume"
+        elif "volume" not in df.columns:
+            df["volume"] = 0
+            volume_source = "unavailable"
+
+        raw_time = df["openTime"]
+        numeric_time = pd.to_numeric(raw_time, errors="coerce")
+        if numeric_time.notna().all():
+            median_time = float(numeric_time.abs().median())
+            time_unit = "ms" if median_time >= 100_000_000_000 else "s"
+            df["time"] = pd.to_datetime(numeric_time, unit=time_unit, utc=True, errors="coerce")
+        else:
+            df["time"] = pd.to_datetime(raw_time, utc=True, errors="coerce")
+        df.set_index("time", inplace=True)
+
+        required = ["open", "high", "low", "close", "volume"]
+        missing = [column for column in required if column not in df.columns]
+        if missing:
+            logger.error("[Forex] invalid_payload ticker=%s missing=%s received=%s", ticker, ",".join(missing), received)
+            return None
+
+        for col in ("open", "high", "low", "close"):
+            df[col] = df[col].apply(lambda value: parse_number(value) if value is not None else None)
+        df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0)
+
+        ohlc = df[["open", "high", "low", "close"]]
+        valid = (
+            df.index.notna()
+            & ohlc.notna().all(axis=1)
+            & (ohlc > 0).all(axis=1)
+            & (df["high"] >= ohlc.max(axis=1))
+            & (df["low"] <= ohlc.min(axis=1))
+            & (df["volume"] >= 0)
+        )
+        invalid_removed = int((~valid).sum())
+        df = df.loc[valid, required].copy()
+
+        before_dedupe = len(df)
+        df = df[~df.index.duplicated(keep="last")].sort_index()
+        duplicate_removed = before_dedupe - len(df)
+
+        now = pd.Timestamp.now(tz="UTC")
+        closed = (df.index + pd.to_timedelta(interval_seconds, unit="s")) <= now
+        incomplete_removed = int((~closed).sum())
+        df = df.loc[closed]
+        df = ensure_utc_index(df)
+
+        if df is None or df.empty or len(df) < 20:
+            logger.warning(
+                "[Forex] insufficient_candles ticker=%s timeframe=%s provider=biquote "
+                "received=%s invalid_removed=%s duplicate_removed=%s incomplete_removed=%s "
+                "retained=%s volume_source=%s last_candle=%s",
+                ticker, tf_name, received, invalid_removed, duplicate_removed,
+                incomplete_removed, 0 if df is None else len(df), volume_source,
+                None if df is None or df.empty else df.index[-1].isoformat(),
+            )
+            return None
+
+        df.attrs["data_provider"] = "biquote"
+        logger.info(
+            "[Forex] candles_ready ticker=%s timeframe=%s provider=biquote "
+            "received=%s invalid_removed=%s duplicate_removed=%s incomplete_removed=%s "
+            "retained=%s volume_source=%s last_candle=%s",
+            ticker, tf_name, received, invalid_removed, duplicate_removed,
+            incomplete_removed, len(df), volume_source, df.index[-1].isoformat(),
+        )
         return df
-    except Exception as e:
-        logger.warning(f"[Forex] parse ohlc {ticker}: {e!r}")
+    except Exception:
+        logger.exception("[Forex] candle_parse_failed ticker=%s timeframe=%s provider=biquote received=%s", ticker, tf_name, received)
         return None
 
 
