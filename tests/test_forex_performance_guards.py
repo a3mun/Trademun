@@ -4,7 +4,7 @@ import core.forex_fetcher as forex_fetcher
 import core.forex_symbols as forex_symbols
 import core.forex_ws as forex_ws
 import services.data_service as data_service
-from core.cache import clear_negative, quote_cache
+from services.cache import clear_negative, quote_cache
 
 
 def test_fetch_quote_forex_no_double_fallback_and_negative_cache(monkeypatch):
