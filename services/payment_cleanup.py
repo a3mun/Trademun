@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 def cleanup_stale_zibal_payments():
-    """تراکنش‌های pending زیبال که بیش از ۱۵ دقیقه ازشون گذشته رو rejected کن"""
+    """Reconcile stale Zibal payments without approving an unverified amount."""
     with Session(engine) as session:
         now = datetime.now(timezone.utc)
         cutoff = now - timedelta(minutes=15)
@@ -51,10 +51,19 @@ def cleanup_stale_zibal_payments():
                             session.add(pr)
                             cleaned += 1
                             continue
-                        expected_toman = getattr(pr, "amount_toman", None)
-                        if expected_toman is not None and int(gateway_amount) not in (int(expected_toman) * 10, int(expected_toman)):
+                        try:
+                            expected_toman = int(pr.amount or 0)
+                            paid_rial = int(gateway_amount)
+                        except (TypeError, ValueError, OverflowError):
+                            expected_toman = 0
+                            paid_rial = 0
+                        expected_rial = expected_toman * 10
+                        if expected_rial <= 0 or paid_rial != expected_rial:
                             pr.status = "needs_review"
-                            pr.admin_note = f"عدم تطابق مبلغ پرداخت (درگاه={gateway_amount})"
+                            pr.admin_note = (
+                                "عدم تطابق مبلغ پرداخت؛ "
+                                f"مبلغ مورد انتظار={expected_rial} ریال، مبلغ درگاه={gateway_amount!r} ریال"
+                            )
                             session.add(pr)
                             cleaned += 1
                             continue
