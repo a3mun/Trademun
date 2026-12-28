@@ -335,3 +335,19 @@ def test_scheduler_status_records_missed_worker_run_without_claiming_completion(
     assert payload["last_job_skip_reason"] == "misfire"
     assert worker["last_skipped_reason"] == "misfire"
     assert "last_completed_at" not in worker
+
+def test_nightly_cache_maintenance_skips_when_latest_backup_failed(monkeypatch):
+    warnings = []
+    monkeypatch.setattr(
+        scheduler_worker.logger,
+        "warning",
+        lambda msg, *args, **kwargs: warnings.append(msg % args if args else msg),
+    )
+    monkeypatch.setitem(scheduler_worker._last_backup_status, "ok", False)
+    monkeypatch.setitem(scheduler_worker._last_backup_status, "timestamp", "20260101_030000")
+    monkeypatch.setitem(scheduler_worker._last_backup_status, "archive", None)
+    monkeypatch.setitem(scheduler_worker._last_backup_status, "error", "RuntimeError")
+
+    scheduler_worker.run_nightly_cache_maintenance()
+
+    assert any("skipped: latest auto_backup failed" in w for w in warnings)
