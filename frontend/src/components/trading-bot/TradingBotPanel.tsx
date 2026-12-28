@@ -141,6 +141,8 @@ type PaperPositionRow = {
   live_last_trade_price?: string | null;
   live_mark_at?: string | null;
   live_mark_timestamp_source?: "exchange_last_update" | "received_at" | null;
+  live_mark_status?: "fresh" | "stale" | "waiting" | "unavailable" | "invalid";
+  live_mark_age_seconds?: number | null;
   live_mark_source?: "best_bid" | "best_ask" | "last_trade_fallback" | null;
   live_exit_fee_estimate?: string | null;
   live_exit_slippage_estimate?: string | null;
@@ -2072,6 +2074,20 @@ export function TradingBotPanel() {
         });
       }
     } catch (err) {
+      setPaperPositions((current) => current.map((item) => item.status === "open" ? {
+        ...item,
+        live_mark_price: null,
+        live_last_trade_price: null,
+        live_mark_at: null,
+        live_mark_source: null,
+        live_mark_timestamp_source: null,
+        live_mark_status: "waiting",
+        live_mark_age_seconds: null,
+        live_exit_fee_estimate: null,
+        live_exit_slippage_estimate: null,
+        live_unrealized_pnl_estimate: null,
+        live_net_equity_pnl_estimate: null,
+      } : item));
       setError(networkAwareError(err, "دریافت موقعیت‌های دمو انجام نشد."));
     } finally {
       paperPositionsRequestInFlight.current = false;
@@ -4257,7 +4273,7 @@ export function TradingBotPanel() {
                               <td className="whitespace-nowrap px-3 py-3 font-mono">{formatBotTimeframe(item.timeframe)}</td>
                               <td className="whitespace-nowrap px-3 py-3"><span className={item.side === "long" ? "font-bold text-emerald-300" : "font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span></td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
-                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span></td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : item.live_mark_status === "stale" || item.live_mark_status === "waiting" ? "در حال به‌روزرسانی قیمت" : "قیمت فعلاً در دسترس نیست"}</span></td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.initial_margin_usdt ? displayUsdtAmount(item.initial_margin_usdt) : item.margin_usdt ? displayUsdtAmount(item.margin_usdt) : "—"} USDT</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span>{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</span><span className={`mt-0.5 block ${pnlToneClass(item.level_estimates?.find((level) => level.kind === "stop_loss")?.net_pnl)}`}>{item.level_estimates?.find((level) => level.kind === "stop_loss") ? `${displayPnl(item.level_estimates.find((level) => level.kind === "stop_loss")!.net_pnl, 3)} · ${displayAmount(item.level_estimates.find((level) => level.kind === "stop_loss")!.pnl_pct, 2)}%` : "—"}</span></td>
@@ -4265,7 +4281,7 @@ export function TradingBotPanel() {
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 2) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.pnl_pct, 2)}%</span></> : item.take_profit_progress?.find((level) => level.index === 2)?.status === "complete" ? <span className="text-emerald-300">تکمیل شد</span> : "—"}{item.take_profit_progress?.find((level) => level.index === 2)?.status === "partial" && <span className="mt-0.5 block text-[10px] text-amber-300">بسته‌شده {displayAmount(item.take_profit_progress.find((level) => level.index === 2)!.filled_quantity, 6)} / {displayAmount(item.take_profit_progress.find((level) => level.index === 2)!.target_quantity, 6)}</span>}</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 3) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 3)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 3)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 3)!.pnl_pct, 2)}%</span></> : item.take_profit_progress?.find((level) => level.index === 3)?.status === "complete" ? <span className="text-emerald-300">تکمیل شد</span> : "—"}{item.take_profit_progress?.find((level) => level.index === 3)?.status === "partial" && <span className="mt-0.5 block text-[10px] text-amber-300">بسته‌شده {displayAmount(item.take_profit_progress.find((level) => level.index === 3)!.filled_quantity, 6)} / {displayAmount(item.take_profit_progress.find((level) => level.index === 3)!.target_quantity, 6)}</span>}</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">
-                                {item.live_net_equity_pnl_estimate != null ? <><span className={pnlToneClass(item.live_net_equity_pnl_estimate)}>{displayUsdtPnl(item.live_net_equity_pnl_estimate)} USDT</span><span className="mt-0.5 block text-[9px] text-slate-400">{displayPnlPercent(item.live_net_equity_pnl_estimate, item.initial_margin_usdt ?? item.margin_usdt)}</span></> : <span className="text-[9px] text-amber-300">قیمت تازه در دسترس نیست</span>}
+                                {item.live_net_equity_pnl_estimate != null ? <><span className={pnlToneClass(item.live_net_equity_pnl_estimate)}>{displayUsdtPnl(item.live_net_equity_pnl_estimate)} USDT</span><span className="mt-0.5 block text-[9px] text-slate-400">{displayPnlPercent(item.live_net_equity_pnl_estimate, item.initial_margin_usdt ?? item.margin_usdt)}</span></> : <span className="text-[9px] text-amber-300">{item.live_mark_status === "stale" || item.live_mark_status === "waiting" ? "در حال به‌روزرسانی قیمت" : "قیمت فعلاً در دسترس نیست"}</span>}
                               </td>
                               <td className="whitespace-nowrap px-3 py-3">
                                 <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[10px]">
@@ -4305,7 +4321,7 @@ export function TradingBotPanel() {
                         </div>
                         <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.045] px-3 py-2">
                           <p className="text-[10px] text-slate-500">قیمت خروج لحظه‌ای</p>
-                          <p className="mt-1 truncate font-mono text-xs font-semibold text-sky-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 5) : "داده تازه موجود نیست"}</p>
+                          <p className="mt-1 truncate font-mono text-xs font-semibold text-sky-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 5) : item.live_mark_status === "stale" || item.live_mark_status === "waiting" ? "در حال به‌روزرسانی قیمت" : "قیمت فعلاً در دسترس نیست"}</p>
                         </div>
                       </div>
                       <div className="mt-3 rounded-xl border border-slate-500/15 bg-[#091722]/75 p-3">
@@ -4360,7 +4376,7 @@ export function TradingBotPanel() {
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت ورود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت آخرین معامله</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_last_trade_price ? displayAmount(item.live_last_trade_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت خروج تخمینی</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "—"}</p></div>
-                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">آخرین به‌روزرسانی قیمت</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn") : "داده تازه موجود نیست"}</p></div>
+                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">آخرین به‌روزرسانی قیمت</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn") : item.live_mark_status === "stale" || item.live_mark_status === "waiting" ? "در حال به‌روزرسانی" : "قیمت فعلاً در دسترس نیست"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">حد ضرر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">اهداف سود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">وجه تضمین پایه درگیر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.margin_usdt ? displayUsdtAmount(item.margin_usdt) : "—"} USDT</p></div>
