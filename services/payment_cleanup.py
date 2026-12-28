@@ -5,10 +5,9 @@ services/payment_cleanup.py
 
 import logging
 from datetime import datetime, timezone, timedelta
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from api.database import engine
-from api.models import PaymentRequest
 from services.payment_locking import lock_stale_zibal_payments
 
 logger = logging.getLogger(__name__)
@@ -22,8 +21,9 @@ def cleanup_stale_zibal_payments():
 
         # Lock only stale rows so the callback and cleanup cannot both
         # activate the same payment. New pending payments remain unblocked.
-        cutoff_naive = cutoff.replace(tzinfo=None)
-        stale = lock_stale_zibal_payments(session, cutoff_naive)
+        # PaymentRequest.created_at is timezone-aware in PostgreSQL.
+        # SQLite rows are normalized to UTC below after they are fetched.
+        stale = lock_stale_zibal_payments(session, cutoff)
 
         cleaned = 0
         for pr in stale:
