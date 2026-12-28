@@ -425,3 +425,14 @@ def test_list_positions_rejects_unsupported_status_without_network_call(key_mate
     with pytest.raises(NobitexApiKeyError, match="invalid_position_status"):
         client.list_positions(status="closed")
     assert session.calls == []
+
+
+def test_internal_send_cannot_bypass_read_allowlist_for_withdraw_or_transfer(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    for path in ("/users/wallets/withdraw", "/users/wallets/transfer"):
+        with pytest.raises(NobitexApiKeyError, match="endpoint_not_allowed_for_read_access"):
+            client._send("POST", path, body={"amount": "1"})
+    with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
+        client._send("POST", "/margin/orders/add", body={"amount": "1"})
+    assert session.calls == []

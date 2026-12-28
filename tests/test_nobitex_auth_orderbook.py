@@ -1,3 +1,5 @@
+import requests
+
 from core import nobitex_auth
 
 

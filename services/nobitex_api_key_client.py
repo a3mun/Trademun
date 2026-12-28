@@ -109,8 +109,11 @@ class NobitexApiKeyClient:
     ) -> dict[str, Any]:
         method = method.upper()
         dynamic_position_close = method == "POST" and re.fullmatch(r"/positions/\d+/close", path)
+        dynamic_position_status = method == "GET" and re.fullmatch(r"/positions/\d+/status", path)
         if (method, path) in _TRADE_ALLOWLIST or dynamic_position_close:
             raise NobitexApiKeyError("live_order_execution_disabled_pending_owner_approval")
+        if (method, path) not in _READ_ALLOWLIST and not dynamic_position_status:
+            raise NobitexApiKeyError("endpoint_not_allowed_for_read_access")
         raw_body = json.dumps(body, separators=(",", ":"), ensure_ascii=True) if body is not None else ""
         query = urlencode(sorted((params or {}).items()), doseq=True)
         full_path = path + (f"?{query}" if query else "")
