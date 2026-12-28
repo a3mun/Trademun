@@ -1,6 +1,35 @@
 # تحویل جاری پروژه Trademun
 
 ## آخرین وضعیت سبز CI و کامیت‌های جدید (2026-12-28)
+### Forex Performance & Local Runtime Audit Batch (`94a65ed` -> `657cdbb`, 2026-12-28)
+
+- Starting live HEAD: `94a65eda2586075ec5f39d02a2ae4401840cdb14` (`94a65ed`)
+- Latest green CI code SHA: `657cdbb` (PR #18 remains **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`, base merge conflicts untouched)
+- Commits in this batch:
+  - `4886f02` + `59e59fa` (`services/data_service.py`): fixed double sequential Forex REST fallback in `fetch_quote`, added `key_lock` single-flight and 10s negative cache (`if get_negative(cache_key):` boolean truthiness fix in `59e59fa` after `6bbdef2` caught `is not None` bug).
+  - `ab7e5cb` (`core/forex_symbols.py`): added `_CACHE_OK` flag so `_FALLBACK_SHARED` uses 10m failure TTL instead of 6h success TTL.
+  - `3a8fd1b` (`core/forex_ws.py`): cached reverse symbol map (`_REVERSE_MAP_TTL_SECONDS = 60.0`) so WS ticks do not rebuild map / acquire `_CACHE_LOCK` per tick.
+  - `e477e05` (`api/routers/symbols.py`): ran `get_global_market_symbols()` via `await run_in_threadpool(...)` in `GET /symbols/forex` to stop blocking asyncio event loop.
+  - `9845219` + `abcb846` (`core/forex_fetcher.py`): reused thread-local `Biquote()` client keyed by class identity (`(Biquote, client)` in `_biquote_local.entry`) and fast-pathed numeric OHLC parsing.
+  - `8d2b648` + `6bbdef2` + `657cdbb` (`tests/test_forex_performance_guards.py`): 4 mocked unit tests covering REST single-flight + negative cache, failure TTL, WS reverse map cache, and thread-local client reuse.
+- Frontend symbol-switch stale price inspection (`useAppStore.ts`, `frontend/src/lib/hooks/useDataLoop.ts`, `SignalCard.tsx`, `StickyMiniHeader.tsx`):
+  - `useAppStore.ts` clears `wsSignal: null` on every switch and keys `tfDataCache` by full active parameter tuple with `explicitKey !== currentKey` write guard.
+  - `SignalCard.tsx` and `StickyMiniHeader.tsx` already key `polledQuoteState`, `lastKnownPriceState`, and `lastKnownQuote` by `quoteKey` (`[source, ticker]` / `${source}:${ticker}`) and check `quote.ticker === ticker && quote.source === source`.
+- Exact CI on `657cdbb` (**8 / 8 passed** on PR #18):
+  - `Trading bot foundation validation #6409` (Run ID `52329203225`, Success, `4m 27s`):
+    - `signal-analytics-tests`: `744 passed / 0 failed / 0 skipped` (`736` + `8`).
+    - `full-backend-tests (ubuntu-latest)`: `1535 passed / 0 failed / 6 skipped`.
+    - `full-backend-tests (windows-latest)`: `1535 passed / 0 failed / 6 skipped`.
+    - `full-backend-tests-python314`: `1535 passed / 0 failed / 6 skipped`.
+    - `shared-cache-postgres-integration`: `6 passed / 0 failed / 0 skipped` (`5` + `1`).
+    - `frontend-build`: Success (incl. Lighthouse public-page audit).
+    - `deployment-audit-script`: `11 passed / 0 failed / 0 skipped`.
+  - `Graphify project knowledge map #2718` (Run ID `52329203239`, Success, `47s`).
+  - Exact 6 skipped tests in `full-backend-tests` (Ubuntu/Windows/Py3.14): PostgreSQL integration URL not configured (`tests/test_payment_zibal_postgres.py:15` [1], `tests/test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `tests/test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]); all 6 pass in `shared-cache-postgres-integration`.
+- Remaining live-server / human-approval items: `Issue #17` SL runtime proof, live Forex upstream latency on server (Biquote), live `pg_stat_activity` check, per-user Main admin-approval schema task, and PR #18 base merge conflicts.
+
+---
+
 ### Current Branch HEAD (`276c081`, docs-only) / Latest verified implementation (`a971941`)
 
 - Branch: `fix/paper-quote-exit-local-worker`; PR #18 remains **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`; no merge/rebase/base change.
