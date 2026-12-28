@@ -451,3 +451,20 @@
 - پیام ناقص/نامعتبر/متقاطع کش آخرین دفتر سفارش معتبر را پاک نمی‌کند.
 - ack واقعی کانال‌های OrderBook و Trades، اولین انتشار OrderBook و منبع انتقال REST/WS ثبت می‌شوند.
 - علت نبود Quote در رویداد و scheduler_status تفکیک می‌شود. هیچ سفارش واقعی، برداشت، انتقال وجه، Merge یا Deploy انجام نشده است.
+## Demo SL/TP Exit Audit Batch (`e5a05c0` -> `bd053a0`)
+- Starting HEAD: `e5a05c0`; latest green CI code SHA: `bd053a0` (PR #18 OPEN & DRAFT against `feature/trading-bot-nobitex-v1`).
+- Confirmed & fixed bugs:
+  1. `services/trading_bot_paper_orderbook.py` (`e18a8e1`, `1b5e4c5`): in `evaluate_nobitex_quote_exit()` TP loop, when an earlier touched TP leg has `depth.filled_quantity <= ZERO` at `limit_price=target`, it now records `blocked_decision` and continues checking higher-index TPs that may already be hit with executable depth (instead of returning immediately as blocked).
+  2. `services/trading_bot_paper_worker.py` (`7694e8f`, `d45eac5`): in `_select_quote_worker_sessions()`, scoped calls (`session_ids is not None`) no longer mutate the process-global `_quote_worker_session_cursor`, preventing round-robin skipping/starvation of other open Demo sessions.
+  3. `tests/test_trading_bot_paper_exit_fixes.py` (`9e7c0eb`, `bd053a0`): 4 regression tests verifying TP1 empty-depth fallback to TP2, Long/Short SL execution, scoped cursor isolation, and the deliberate `_can_final_tp_settle_remaining` contract.
+- Deliberate fail-closed design findings (documented, NOT weakened — verified by existing contract tests in CI `#6413`):
+  - `paper_market_data_gap_detected` in `process_open_paper_positions()` (`test_worker_fails_closed_on_gap_in_catchup_batch`).
+  - `len(pending) < 2` in `_can_final_tp_settle_remaining()` (`test_margin_partial_tp_respects_minimum_but_final_settlement_is_exempt`).
+  - `book_age < 0` / future exchange timestamp rejection (`test_rest_orderbook_fails_closed_on_future_exchange_timestamp`, `test_nobitex_quote_rejects_future_websocket_timestamp_and_uses_rest`).
+  - Simultaneous SL+TP `ambiguous=True` skip (no close/no latch) and `position.stop_triggered` pausing candle OHLC until depth fill or expiry.
+- Priority 2 finding (`services/trading_bot_paper_auto_worker.py`): does not itself compute net R:R after fees (`0.13% * 2 = 0.26%`), slippage, or wide-spread blocks; delegates execution/validation to `create_confirmed_paper_entry()` in `services/trading_bot_paper_entry.py` and only checks `paper_execution_costs` confirmation.
+- Exact CI on `bd053a0` (**8 / 8 passed**):
+  - `Trading bot foundation validation #6416` (Run ID `52382594159`, Success, `4m 32s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1540/0/6`, `shared-cache-postgres-integration` `6/0/0` (`29/29` tables restored), `frontend-build` Success, `deployment-audit-script` `11/0/0`.
+  - `Graphify project knowledge map #2725` (Run ID `52382594066`, Success, `41s`).
+  - Exact 6 skipped tests in `full-backend-tests`: PostgreSQL integration URL not configured (`test_payment_zibal_postgres.py:15` [1], `test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]).
+- `Issue #17` remains honestly marked **`نیازمند Runtime`** until confirmed on live Demo.
