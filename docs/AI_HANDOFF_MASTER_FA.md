@@ -2,41 +2,35 @@
 آخرین بازبینی: 2026-12-28 | مخزن: https://github.com/a3mun/Trademun
 
 این سند نقطه شروع عامل بعدی است: هدف، محدودیت‌ها، تاریخچه تصمیم‌ها، مسیر فایل‌ها و چک‌لیست‌های باز را یکجا نگه می‌دارد. وضعیت زنده را همیشه از GitHub بخوانید؛ این سند جایگزین بررسی کد و CI همان SHA نیست.
-## Current Branch Snapshot (`a971941`, 2026-12-28)
+## Current Branch Snapshot (`276c081` docs-only HEAD; implementation `a971941`, 2026-12-28)
 
-- **Branch / PR**: `fix/paper-quote-exit-local-worker`, PR #18 **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`; merge conflicts/base intentionally untouched.
-- **Latest verified implementation SHA**: `a97194159eddd31c173d53a9e33dc478a00b9605`.
-- **Hard locks**: `execution_authorized=False`, `live_orders_enabled=False`, `mode="semi_auto"`, `manual_approval_required=True`, `withdrawals_enabled=False`; no live orders, withdrawals, internal transfers, merge or deploy.
-- **Newly completed on this branch**:
-  - Zibal cleanup now validates the real `PaymentRequest.amount` field in Toman against exact gateway Rial (`amount * 10`); missing/invalid/mismatched amounts go to `needs_review`, never subscription activation (`50e25cda`, `2aa80d46`).
-  - Zibal callback serializes per-payment processing with `SELECT ... FOR UPDATE`; transient Verify errors remain `pending`; ambiguous amount and activation failure go to `needs_review`; successful callback is idempotent (`5f4cf970`, `6026bf6`).
-  - OTP records persist failed-attempt count with SQLite/PostgreSQL migrations; the fifth incorrect code invalidates that OTP (`9ec83d1`, `c4b1c6d`, `a02470f`, `1da9214`).
-  - Paper Quote Exit performs a rate-limited bulk REST orderbook refresh when the WS book is stale/missing; only an exchange `lastUpdate` timestamp is accepted. The last valid quote time is persisted in scheduler status and exposed in the trading-bot panel (`8db02a9`).
-  - Frontend dependencies: Axios `1.23.0`; transitive `es-toolkit 1.53.1`, `postcss-selector-parser 7.1.8`, `semver 6.3.2/7.8.6`; CI runs `npm audit --audit-level=high` and reported **0 vulnerabilities** (`5117088`, `a971941`). `es-toolkit` is not added as a direct dependency because the application has no direct imports.
-  - Admin payment queue displays `needs_review` with its reason and disables approve/reject controls until manual review. Public broadcast deletion has a confirmation button; existing API tests cover admin 200 and non-admin 403 (`a971941`).
-- **Exact latest green CI**: Trading bot foundation validation #6340, Run ID `52288887059` (6/6 checks passed): Backend Ubuntu and Windows each `1508 passed, 5 skipped, 14 warnings`; Signal Analytics `735 passed` plus paper cost ledger `8 passed`; PostgreSQL integration `5 passed` and dump/SHA-256/restore `29/29` tables; Frontend Lint/Build passed; npm audit `0 vulnerabilities`; Deployment Audit passed. Graphify #2653, Run ID `52288886978`, passed.
-- **Skip explanation**: the 5 skipped cases in each general Backend job require a dedicated PostgreSQL URL; all 5 execute in the separate `shared-cache-postgres-integration` job.
-- **Still open / not runtime-proven**:
-  - Issue #17: real Scheduler runtime proof of Stop Loss trigger → close → fill → event/persistence, partial fill/retry, WebSocket disconnect/reconnect and crash/restart recovery.
-  - Running `uvicorn api.main` starts the HTTP API only; `api.scheduler_worker` is a separate process. The owner’s `AGENTS.md` prohibits the agent from running local API/Worker/Scheduler processes, so no local runtime claim is made.
-  - UI redesign requires owner approval; the real manual-trade plan requires owner approval; no automatic live trading is implemented.
-  - Production server/DB, `main`, PR base, and deployment have not been modified. PR #18 remains open and Draft.
+- **Branch / PR**: `fix/paper-quote-exit-local-worker`, PR #18 **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`; base divergence untouched.
+- **Latest branch HEAD**: `276c08148c1b67f3a0a8667be1288641b68d5ed0` (documentation-only handoff sync); **latest verified implementation SHA**: `a97194159eddd31c173d53a9e33dc478a00b9605`.
+- **Safety locks**: `execution_authorized=False`, `live_orders_enabled=False`, `mode="semi_auto"`, `manual_approval_required=True`, `withdrawals_enabled=False`; no live orders, withdrawals, internal transfers, merge or deploy.
+- **Completed implementation**:
+  - Zibal cleanup validates `PaymentRequest.amount` in Toman against exact gateway Rial (`amount * 10`); invalid/mismatched amounts go to `needs_review`.
+  - Zibal callback uses `SELECT ... FOR UPDATE`; transient Verify errors remain `pending`; ambiguous amount/activation failure go to `needs_review`; success is idempotent.
+  - OTP attempt count is persisted with SQLite/PostgreSQL migrations; fifth incorrect code invalidates the OTP.
+  - Paper Quote Exit performs a rate-limited REST orderbook refresh when WS data is stale/missing; only exchange `lastUpdate` is accepted. Last valid quote time is persisted and exposed in the trading-bot panel.
+  - Axios `1.23.0`; transitive `es-toolkit 1.53.1`, `postcss-selector-parser 7.1.8`, `semver 6.3.2/7.8.6`; `npm audit --audit-level=high` reports **0 vulnerabilities**. No direct `es-toolkit` import exists.
+  - Admin payment queue shows `needs_review` and its reason; approve/reject controls are disabled until manual review. Broadcast deletion has a confirmation button.
+- **Latest green CI**: Trading bot foundation validation #6341, Run ID `52289537119` (6/6 checks passed on docs-only HEAD); Graphify #2654, Run ID `52289537080`, passed. Implementation CI #6340, Run ID `52288887059`, passed all 6 checks: Backend Ubuntu/Windows each `1508 passed, 5 skipped, 14 warnings`; Signal Analytics `735 passed` + cost ledger `8 passed`; PostgreSQL integration `5 passed` and restore `29/29` tables; Frontend Lint/Build and npm audit passed; Deployment Audit passed.
+- **Skip explanation**: 5 tests skipped in each general Backend job require a dedicated PostgreSQL URL; all 5 run in `shared-cache-postgres-integration`.
+- **Not runtime-proven**: Issue #17 Stop Loss trigger → close → fill → event/persistence, partial fill/retry, WS outage/reconnect, crash/restart recovery. `uvicorn api.main` starts HTTP API only; `api.scheduler_worker` is a separate process. Current `AGENTS.md` prohibits the agent from running local API/Worker/Scheduler processes.
+- **Approval gates**: UI redesign and real manual-trade plan require owner approval. No automatic live trading is implemented.
+- **Production untouched**: no changes to server/DB, `main`, PR base or deployment; PR #18 remains OPEN and Draft.
 
 ---
----
-
-
-
 ## 1. وضعیت جاری
-- آخرین بررسی زنده GitHub در 2026-12-28: HEAD شاخه مجاز 3037f4b47be195a91a0684fffe3ba72fe35ecffc؛ Commit «Capture informational OHLCV filter diagnostics in test».
-- GitHub Actions برای همین HEAD: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52189537213) و Graphify project knowledge map هر دو موفق‌اند. این موفقیت فقط کد/تست CI را تأیید می‌کند، نه Runtime.
-- PR #18: Open و Draft؛ head همان شاخه مجاز، base برابر feature/trading-bot-nobitex-v1؛ mergeable=false.
-- مقایسه زنده head/base: شاخه کاری ۵۳۷ commit جلو و ۵۸ commit عقب است (diverged). هیچ rebase، merge، retarget یا تغییر base انجام ندهید؛ این تعارض باید جداگانه تحلیل شود.
-- Branch protection شاخه کاری خاموش است؛ عامل حق تغییر تنظیمات مخزن را ندارد. مالک باید بعداً در GitHub Settings قواعد محافظت را فعال کند.
-- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: d6dec8f2e849dd35810f039cff6a2db5fd2de208؛ این SHA نام شاخه سرور را مشخص نمی‌کند.
-- در api/config.py و .env.example، فلگ سراسری Paper AutoEntry پیش‌فرض true است؛ ورود هر نشست همچنان به opt-in صریح کاربر و تمام guardهای ریسک/اشتراک/هزینه/Kill Switch نیاز دارد. یادداشت قدیمی AI_HANDOFF_CURRENT_FA.md درباره پیش‌فرض false تاریخی و منسوخ است.
-- Issue #17 همچنان Open است: crash/restart واقعی، recovery زنده WebSocket و اثبات end-to-end Stop Loss در Runtime هنوز اثبات نشده‌اند.
-- مسیر حساب اصلی فقط در سطح preparation/review/reconciliation خواندنی است؛ execution_authorized=false و live_orders_enabled=false حفظ شوند.
+
+- آخرین Branch HEAD: `276c08148c1b67f3a0a8667be1288641b68d5ed0` (فقط handoff/docs). آخرین SHA پیاده‌سازی که تمام CIها را گذرانده: `a97194159eddd31c173d53a9e33dc478a00b9605`.
+- آخرین CI کامل سبز روی HEAD مستندات: [Trading bot foundation validation #6341](https://github.com/a3mun/Trademun/actions/runs/52289537119) با ۶/۶ Job؛ Graphify #2654 نیز موفق است.
+- PR #18 باز و Draft است؛ base برابر `feature/trading-bot-nobitex-v1`. وضعیت diverged/merge conflict عمداً دست‌نخورده است. هیچ rebase، merge، retarget یا تغییر base انجام ندهید.
+- آخرین SHA شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`؛ این SHA نام شاخه سرور را مشخص نمی‌کند. سرور Production و `main` دست‌نخورده‌اند.
+- قفل‌های اجرای واقعی حفظ شده‌اند: `execution_authorized=false`، `live_orders_enabled=false`، `withdrawals_enabled=false`. مسیر Main فقط برای preparation/review/reconciliation خواندنی است.
+- Issue #17 همچنان Open است: Runtime واقعی Stop Loss، partial fill/retry، WebSocket reconnect و crash/restart هنوز اثبات نشده‌اند. CI به‌تنهایی Runtime را اثبات نمی‌کند.
+- اجرای `uvicorn api.main` فقط HTTP API را بالا می‌آورد؛ Scheduler یک پردازش مستقل با entrypoint `python -m api.scheduler_worker` است. طبق AGENTS فعلی، عامل نباید پردازش محلی API/Worker/Scheduler را اجرا کند.
+- snapshotهای پایین این سند که SHAهای قدیمی‌تر دارند، تاریخچه‌اند؛ برای وضعیت جاری فقط snapshot بالای سند و GitHub زنده ملاک است.
 
 ### 1.1 مجوز اجرای مستقل مرحله بعد — 2026-12-28
 مالک اجازه داده است عامل هوش مصنوعی تمام موارد زیر را روی شاخه مجاز، بدون تأیید گام‌به‌گام، بررسی، اصلاح، تست، مستندسازی و Commit کند:

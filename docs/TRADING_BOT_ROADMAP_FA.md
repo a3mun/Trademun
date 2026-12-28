@@ -599,5 +599,5 @@
 - [x] جلوگیری از پاک‌شدن دفتر سفارش معتبر با پیام ناقص/متقاطع.
 - [x] ثبت ack واقعی کانال‌های OrderBook و Trades و اولین انتشار OrderBook.
 - [x] ثبت علت stale/missing/invalid quote در رویداد و scheduler status.
-- [x] اجرای GitHub Actions روی اصلاحات REST fallback و مشاهده آخرین quote: CI #6340 سبز؛ Backend Ubuntu/Windows هرکدام 1508 passed، Frontend Lint/Build و npm audit (0 vulnerabilities) موفق.
+- [x] اجرای GitHub Actions روی اصلاحات REST fallback و مشاهده آخرین quote: CI #6340 سبز؛ Backend Ubuntu/Windows هرکدام 1508 passed، Frontend Lint/Build و npm audit (0 vulnerabilities) موفق؛ handoff/docs-only CI #6341 نیز 6/6 سبز.
 - [ ] تأیید Runtime پس از اجرای مجاز Scheduler و مشاهده داده واقعی؛ CI به‌تنهایی اثبات runtime نیست. طبق AGENTS.md عامل نباید Scheduler محلی را اجرا کند؛ Uvicorn API به‌تنهایی Worker را اجرا نمی‌کند.

@@ -157,6 +157,16 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://api.example.invalid
         run: npm run build
+      - name: Lighthouse public-page audit
+        working-directory: frontend
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=./.lighthouserc.json
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-public-page-report
+          path: frontend/.lighthouseci
+          if-no-files-found: ignore
 
   deployment-audit-script:
     runs-on: ubuntu-latest

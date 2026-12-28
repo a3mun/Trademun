@@ -1,5 +1,7 @@
+# تحویل جاری پروژه Trademun
+
 ## آخرین وضعیت سبز CI و کامیت‌های جدید (2026-12-28)
-### Current HEAD / Status Sync (`a971941`, 2026-12-28)
+### Current Branch HEAD (`276c081`, docs-only) / Latest verified implementation (`a971941`)
 
 - Branch: `fix/paper-quote-exit-local-worker`; PR #18 remains **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`; no merge/rebase/base change.
 - Latest verified implementation SHA: `a97194159eddd31c173d53a9e33dc478a00b9605`.
@@ -7,7 +9,7 @@
 - Payment cleanup uses `PaymentRequest.amount` and exact Rial conversion; callback row-lock/idempotency and transient-pending/needs_review paths are tested. OTP is invalidated after five incorrect attempts. Admin payment review is visible; broadcast deletion requires browser confirmation.
 - Paper Quote Exit now attempts a shared-rate-limited bulk REST refresh when WS orderbook data is stale/missing; it accepts only exchange timestamps. Last valid quote time is persisted and shown in the trading-bot panel.
 - Axios is `1.23.0`; vulnerable transitive packages were updated; `npm audit --audit-level=high` reports **0 vulnerabilities**. No direct `es-toolkit` import exists, so it remains transitive only.
-- **CI #6340** (Run ID `52288887059`): 6/6 checks passed. Backend Ubuntu and Windows each `1508 passed, 5 skipped, 14 warnings`; Signal Analytics `735 passed` and cost ledger `8 passed`; PostgreSQL integration `5 passed`, restore `29/29` tables; Frontend Lint/Build and npm audit passed; Deployment Audit passed. Graphify #2653 (Run ID `52288886978`) passed.
+- **Latest CI #6341** (Run ID `52289537119`, docs-only HEAD); implementation CI #6340 (Run ID `52288887059`): 6/6 checks passed. Backend Ubuntu and Windows each `1508 passed, 5 skipped, 14 warnings`; Signal Analytics `735 passed` and cost ledger `8 passed`; PostgreSQL integration `5 passed`, restore `29/29` tables; Frontend Lint/Build and npm audit passed; Deployment Audit passed. Graphify #2653 (Run ID `52288886978`) passed.
 - The 5 skipped Backend tests require a dedicated PostgreSQL URL; all 5 pass in `shared-cache-postgres-integration`.
 - **Not proven**: Issue #17 Runtime Stop Loss end-to-end, actual WebSocket outage/reconnect and crash/restart recovery. `uvicorn api.main` does not start Scheduler; `api.scheduler_worker` is separate. Local API/Worker/Scheduler execution remains prohibited by the current `AGENTS.md`.
 - UI redesign and real manual-trade plan remain subject to owner approval. No live order, production change, merge or deploy has occurred.
