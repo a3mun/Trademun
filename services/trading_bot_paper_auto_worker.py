@@ -466,7 +466,7 @@ def process_paper_auto_entries(
         "paper_position_already_open",
         "paper_position_size_too_small",
         "paper_depth_fill_reconciliation_failed",
-        "leverage_or_delegation_capacity_unavailable",
+        "leverage_or_delegation_capacity_unavailable", "paper_tp_ladder_net_reward_not_positive",
     }
     for row, config, profile, _last_scan in enabled_sessions:
         try:
