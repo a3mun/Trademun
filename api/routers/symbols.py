@@ -249,7 +249,7 @@ def _search_sync(q: str, limit: int) -> dict:
 @router.get("/forex")
 async def list_forex(request: Request):
     rate_limit_for(request, "symbols_forex", limit=120, window_sec=60)
-    items = get_global_market_symbols()
+    items = await run_in_threadpool(get_global_market_symbols)
     return {"ok": True, "total": len(items), "items": items}
 
 
