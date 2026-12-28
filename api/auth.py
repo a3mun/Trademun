@@ -143,18 +143,31 @@ def verify_otp(session: Session, phone: str, code: str) -> bool:
     stmt = (
         select(OTPCode)
         .where(OTPCode.phone == phone)
-        .where(OTPCode.code == code)
         .where(OTPCode.used == False)
         .order_by(OTPCode.created_at.desc())
     )
     otp = session.exec(stmt).first()
     if not otp:
         return False
+
     expires = otp.expires_at
     if expires.tzinfo is None:
         expires = expires.replace(tzinfo=timezone.utc)
-    if expires <= now:
+    if expires <= now or int(getattr(otp, "attempts", 0) or 0) >= 5:
+        if not otp.used and int(getattr(otp, "attempts", 0) or 0) >= 5:
+            otp.used = True
+            session.add(otp)
+            session.commit()
         return False
+
+    if not secrets.compare_digest(str(otp.code), str(code)):
+        otp.attempts = int(getattr(otp, "attempts", 0) or 0) + 1
+        if otp.attempts >= 5:
+            otp.used = True
+        session.add(otp)
+        session.commit()
+        return False
+
     otp.used = True
     session.add(otp)
     session.commit()
