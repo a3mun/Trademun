@@ -125,11 +125,11 @@ async def backtest_history(
 @router.post("/run", dependencies=[Depends(require_access)])
 async def backtest_run():
     try:
-        result = await run_in_threadpool(backtest_all, 300)
+        result = await run_in_threadpool(backtest_all, 500)
         return {"ok": True, **result}
     except Exception as e:
         logger.exception("[Backtest/manual] خطا")
-        return {"ok": False, "error": str(e), "checked": 0, "updated": 0, "errors": 1}
+        return {"ok": False, "error": "خطا در اجرای بک‌تست", "checked": 0, "updated": 0, "errors": 1}
 
 
 def _require_reset_admin(request: Request) -> None:
