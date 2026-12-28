@@ -14,6 +14,8 @@ services/data_service.py
 """
 
 import logging
+import threading
+
 import time
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -436,6 +438,28 @@ def _refresh_tsetmc_quote(quote: dict) -> dict:
         quote["age_seconds"] = None
     return quote
 
+_NOBITEX_WS_REJECT_LOG_INTERVAL_SECONDS = 30.0
+_nobitex_ws_reject_log_at: dict[tuple[str, str], float] = {}
+_nobitex_ws_reject_log_lock = threading.Lock()
+
+
+def _log_nobitex_ws_reject(ticker: str, reason: str, age_seconds: float | None = None) -> None:
+    now_mono = time.monotonic()
+    key = (str(ticker).upper(), reason)
+    with _nobitex_ws_reject_log_lock:
+        last_at = _nobitex_ws_reject_log_at.get(key)
+        if last_at is not None and (now_mono - last_at) < _NOBITEX_WS_REJECT_LOG_INTERVAL_SECONDS:
+            return
+        _nobitex_ws_reject_log_at[key] = now_mono
+    logger.info(
+        "[Quote] Nobitex WS quote rejected as stale/invalid "
+        "(ticker=%s, reason=%s, age_seconds=%s)",
+        ticker,
+        reason,
+        round(age_seconds, 3) if age_seconds is not None else None,
+    )
+
+
 
 # ═══════════════════════════════════════════════════════════
 # قیمت لحظه‌ای
@@ -488,11 +512,17 @@ def fetch_quote(ticker, source="nobitex"):
                         "age_seconds": round(age_seconds, 3),
                         "is_stale": False,
                     }
-                logger.info(
-                    "[Quote] Nobitex WS quote rejected as stale/invalid "
-                    "(ticker=%s, age_seconds=%s)",
-                    ticker, round(age_seconds, 3),
-                )
+               if price <= 0:
+                    reject_reason = "missing_price"
+                elif snapshot.get("price_observed_at") is None:
+                    reject_reason = "missing_trade_timestamp"
+                elif price_timestamp_source != "exchange_trade_time":
+                    reject_reason = "wrong_timestamp_source"
+                elif age_seconds < 0:
+                    reject_reason = "future_timestamp"
+                else:
+                    reject_reason = "stale_trade"
+                _log_nobitex_ws_reject(ticker, reject_reason, age_seconds)
         except Exception as e:
             logger.debug(f"[Quote] WS nobitex unavailable/stale: {e!r}")
 
