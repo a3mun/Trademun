@@ -512,7 +512,7 @@ def fetch_quote(ticker, source="nobitex"):
                         "age_seconds": round(age_seconds, 3),
                         "is_stale": False,
                     }
-               if price <= 0:
+                if price <= 0:
                     reject_reason = "missing_price"
                 elif snapshot.get("price_observed_at") is None:
                     reject_reason = "missing_trade_timestamp"
