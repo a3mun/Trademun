@@ -472,16 +472,16 @@ def process_nobitex_quote_exits(
                 if book_at.tzinfo is None or book_at.utcoffset() is None:
                     raise PaperWorkerError("quote_book_timestamp_timezone_required")
                 book_at = book_at.astimezone(timezone.utc)
+                if book_at > current:
+                    stats["stale_quotes"] += 1
+                    stats["stale_quote_future_timestamp"] += 1
+                    continue
                 quote_at = book_at.isoformat()
                 if (
                     not stats.get("last_quote_observed_at")
                     or quote_at > stats["last_quote_observed_at"]
                 ):
                     stats["last_quote_observed_at"] = quote_at
-                if book_at > current:
-                    stats["stale_quotes"] += 1
-                    stats["stale_quote_future_timestamp"] += 1
-                    continue
 
                 # A fresh executable book is sufficient evidence for stop and
                 # target checks. The independent last-trade stream is corroborating

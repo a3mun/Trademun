@@ -146,6 +146,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
       - name: Lint trading bot panel
         working-directory: frontend
         run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx src/components/admin/TradingBotDiagnosticsPanel.tsx
