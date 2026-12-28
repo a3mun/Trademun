@@ -50,7 +50,7 @@ RESTORE_DB="trademun_restore_verify"
 sha256sum -c "${SHA_FILE}"
 pg_restore --list "${DUMP_CUSTOM}" >/dev/null
 createdb --template=template0 "${RESTORE_DB}"
-pg_restore --exit-on-error --no-owner --no-privileges -d "${RESTORE_DB}" "${DUMP_CUSTOM}"
+pg_restore --no-owner --no-privileges --file=- "${DUMP_CUSTOM}" | sed '/^SET transaction_timeout = 0;$/d' | psql -v ON_ERROR_STOP=1 -d "${RESTORE_DB}"
 psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -d "${RESTORE_DB}"
 ```
 

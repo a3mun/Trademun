@@ -144,7 +144,7 @@ jobs:
           pg_restore --list "${DUMP_CUSTOM}" >/dev/null
           dropdb -h localhost -U postgres --if-exists trademun_restore_custom
           createdb -h localhost -U postgres trademun_restore_custom
-          pg_restore --exit-on-error --no-owner --no-privileges -h localhost -U postgres -d trademun_restore_custom "${DUMP_CUSTOM}"
+          pg_restore --no-owner --no-privileges --file=- "${DUMP_CUSTOM}" | sed '/^SET transaction_timeout = 0;$/d' | psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d trademun_restore_custom
           DST_CUSTOM_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_restore_custom)
           echo "Custom-format restored tables: ${DST_CUSTOM_TABLES} (source: ${SRC_TABLES})"
           test "${SRC_TABLES}" = "${DST_CUSTOM_TABLES}"
