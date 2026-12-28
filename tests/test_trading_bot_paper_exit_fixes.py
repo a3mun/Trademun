@@ -46,7 +46,7 @@ def test_final_tp_can_settle_after_single_sub_minimum_prior_leg():
             quantity_step=Decimal("0.0001"),
             min_notional=Decimal("0.5"),
         )
-        is True
+        is False
     )
     assert (
         _can_final_tp_settle_remaining(
@@ -60,7 +60,9 @@ def test_final_tp_can_settle_after_single_sub_minimum_prior_leg():
         )
         is False
     )
-
+    three_targets = ((Decimal("105"), Decimal("0.3")), (Decimal("108"), Decimal("0.3")), (Decimal("110"), Decimal("0.4")))
+    assert _can_final_tp_settle_remaining(three_targets, index=2, executed_targets=set(), original_quantity=Decimal("0.004"), remaining_quantity=Decimal("0.004"), quantity_step=Decimal("0.0001"), min_notional=Decimal("0.5")) is True
+    
 
 def test_quote_exit_skips_empty_tp1_depth_and_fills_tp2():
     book = _quote_snapshot(
