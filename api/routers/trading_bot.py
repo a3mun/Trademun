@@ -5154,9 +5154,9 @@ def get_main_gate_status(
     user: User = Depends(get_current_user_detached),
 ) -> dict[str, Any]:
     """Return read-only Main/Live manual gate defaults and safety locks."""
-    from services.trading_bot_main_orchestrator import MainManualGatePolicy
+       from services.trading_bot_main_orchestrator import load_main_manual_gate_policy_from_env
 
-    policy = MainManualGatePolicy()
+    policy = load_main_manual_gate_policy_from_env()
     return {
         "ok": True,
         "user_id": str(user.id),
@@ -5167,7 +5167,10 @@ def get_main_gate_status(
         "withdrawals_enabled": policy.withdrawals_enabled,
         "allowed_user_count": len(policy.allowed_user_ids),
         "allowed_symbol_count": len(policy.allowed_symbols),
+        "allow_all_subscribers": policy.allow_all_subscribers,
+        "allow_all_settings_symbols": policy.allow_all_settings_symbols,
         "max_margin_per_order": str(policy.max_margin_per_order) if policy.max_margin_per_order is not None else None,
-        "trade_allowlist_locked": True,
-        "owner_activation_required": True,
+        "trade_allowlist_locked": not (policy.execution_authorized and policy.live_orders_enabled),
+        "owner_activation_required": not policy.execution_authorized,
     }
+
