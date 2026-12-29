@@ -1,4 +1,12 @@
 # تحویل جاری پروژه Trademun
+## مرحله ۳ (PR 2C): دیالوگ پیش‌نمایش تأیید دستی (Dry-Run) در UI حساب اصلی (فقط‌خواندنی)
+
+- **کامیت‌ها:**
+  - `683a56e` (`frontend/src/components/trading-bot/MainOrderDryRunModal.tsx`): ایجاد مودال پیش‌نمایش تأیید دستی `MainOrderDryRunModal` با نشان «بدون ارسال سفارش واقعی»، نمایش کارمزد `0.13%` هر سمت (`0.26%` کل)، تقسیم‌بندی `TP1 50%` / `TP2 30%` / `TP3 20%`، گارد `liabilityInOrder == 0`، وضعیت کلیدهای پیش‌بررسی مرحله ۲ (`account_preflight_passed`، `order_book_checked`، `final_risk_checked`، `ready_for_manual_review`) و دکمه کاملاً قفل‌شده «تأیید و ارسال سفارش واقعی» (`disabled` و `aria-disabled="true"`).
+  - `33c3584` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): اتصال دکمه `پیش‌نمایش تأیید دستی (Dry-Run)` در بخش حساب اصلی (`dashboard-activity`) و رندر `MainOrderDryRunModal` فقط با مقادیر واقعی موجود (`symbol`, `leverage`, `feeRatePerSidePct={0.13}`, `preflight={null}`) بدون تغییر در APIها یا رفتار دمو.
+  - `8206f10` (`tests/test_main_dry_run_modal_contract.py`): افزودن ۴ تست قرارداد برای قفل بودن دکمه ارسال واقعی، نمایش کارمزد/TP/کلیدهای پیش‌بررسی، نبود هرگونه فراخوانی ارسال سفارش و اتصال صحیح در `TradingBotPanel.tsx`.
+- **قفل‌های ایمنی اصلی (بدون تغییر):** `execution_authorized=false`, `live_orders_enabled=false`, `mode="semi_auto"`, `manual_approval_required=true`, `withdrawals_enabled=false`.
+- **محدوده:** بدون تغییر در `main`، Production، `.env`، دیتابیس واقعی، سرور، فایل‌های فارکس، موتور تحلیل یا وضعیت Draft/تداخل‌های PR #18.
 
 ## فاز 2 — گام 2 (PR 2B): تفکیک `entry_canceled_unfilled` و پیش‌بررسی read-only دفتر سفارش/ریسک (2026-12-29)
 
