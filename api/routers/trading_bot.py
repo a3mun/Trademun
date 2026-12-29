@@ -5154,7 +5154,7 @@ def get_main_gate_status(
     user: User = Depends(get_current_user_detached),
 ) -> dict[str, Any]:
     """Return read-only Main/Live manual gate defaults and safety locks."""
-       from services.trading_bot_main_orchestrator import load_main_manual_gate_policy_from_env
+    from services.trading_bot_main_orchestrator import load_main_manual_gate_policy_from_env
 
     policy = load_main_manual_gate_policy_from_env()
     return {
