@@ -1,4 +1,16 @@
 # تحویل جاری پروژهTrademun
+## خلاصه وضعیت فعلی (مراحل 2 تا 5F)
+
+- **کامیت‌های مرحله 5F (روی `fix/paper-quote-exit-local-worker`):**
+  - ارکستراتور: `0b6ee7b` (`services/trading_bot_main_orchestrator.py`) — اتصال `build_main_audit_event` و افزودن کلید افزایشی `audit_events` به تمام خروجی‌های `run_manual_entry_cycle` و `recover_position_after_restart` (بدون اثر جانبی DB/IO/logging و بدون افشای راز).
+  - API: `cf562a7` (`api/routers/trading_bot.py`) — افزودن فیلد `audit_events` به پاسخ `POST /trading-bot/main/dry-run-preview` با حفظ کامل قفل‌های ایمنی.
+  - تست‌ها: `82dfca6` (`tests/test_main_step5f_audit_wiring.py`) — تست‌های رگرسیون بدون شبکه/دیتابیس برای تمام مسیرهای `audit_events`، عدم نشت رازها و قرارداد endpoint.
+- **ماژول‌های اضافه‌شده/به‌روزرسانی‌شده (مراحل 2 تا 5F):** `services/trading_bot_main_reconciliation.py`، `services/trading_bot_main_preflight.py`، `frontend/src/components/trading-bot/MainOrderDryRunModal.tsx`، `frontend/src/components/trading-bot/TradingBotPanel.tsx`، `services/trading_bot_main_orchestrator.py`، `services/trading_bot_main_snapshot_adapter.py`، `services/trading_bot_main_audit_log.py`.
+- **اندپوینت‌های فقط‌خواندنی:** `POST /trading-bot/main/dry-run-preview` (فقط‌خواندنی + `audit_events`) و `GET /trading-bot/main/gate-status` (فقط‌خواندنی).
+- **مجموعه تست‌ها (مراحل 2 تا 5F):** `test_main_step2_preflight_reconciliation.py`، `test_main_dry_run_modal_contract.py`، `test_main_step4_order_cycle_recovery.py`، `test_main_step5a_orchestrator.py`، `test_main_step5b_dry_run_endpoint.py`، `test_main_step5c_snapshot_adapter.py`، `test_main_step5d_audit_gate_status.py`، `test_main_step5e_gate_status_ui.py`، `test_main_step5f_audit_wiring.py`.
+- **قفل‌های سخت ایمنی (بدون تغییر):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false` و `_TRADE_ALLOWLIST` دست‌نخورده.
+- **وضعیت PR #18:** همچنان **Open & Draft** (هم‌پوشانی قبلی: 2 فایل ربات + 8 فایل غیرربات — بدون تغییر).
+- **چک‌لیست فعال‌سازی تک‌نماد توسط مالک:** بررسی دستی نتیجه تست‌های مراحل 2–5F، تأیید کلیدهای ایمنی و سیاست تک‌کاربر/تک‌نماد با سقف مارجین، و تأیید صریح مالک پیش از هرگونه فعال‌سازی واقعی.
 
 ## مرحله 5E: نمایش زنده وضعیت فقط‌خواندنی Gate Status در UI حساب اصلی (2026-12-29)
 
