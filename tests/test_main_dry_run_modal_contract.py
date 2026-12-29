@@ -22,7 +22,7 @@ def test_main_dry_run_modal_shows_fees_tp_splits_and_preflight_keys() -> None:
     content = MODAL_PATH.read_text(encoding="utf-8")
     for token in (
         "0.13",
-        "0.26",
+        "feeRatePerSidePct * 2",
         "feeRatePerSidePct",
         "TP1",
         "50%",
