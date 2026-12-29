@@ -552,7 +552,7 @@ def scheduler_status_listener(event):
         logger.warning("[SchedulerStatus] Could not update heartbeat: %s", type(exc).__name__)
 
 
-def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success") -> None:
+def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success", last_error: str | None = None) -> None:
     """Persist bounded, non-sensitive cycle counters for admin diagnostics."""
     from api.config import BASE_DIR
 
@@ -598,6 +598,10 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
         state["last_cycle_at"] = datetime.now(timezone.utc).isoformat()
         state["last_cycle_status"] = status if status in ("success", "error") else "unknown"
         state["last_cycle_stats"] = safe_stats
+        if status == "error" and last_error:
+            state["last_cycle_error"] = str(last_error)[:120]
+        elif status == "success":
+            state["last_cycle_error"] = None
         raw_quote_at = stats.get("last_quote_observed_at")
         if isinstance(raw_quote_at, str):
             try:
@@ -683,7 +687,8 @@ def run_paper_position_management():
         with Session(engine) as db:
             stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
         cycle_status = "error" if int(stats.get("errors") or 0) > 0 or int(stats.get("daily_baseline_errors") or 0) > 0 else "success"
-        write_worker_cycle_stats("trading_bot_paper_position_manager", stats, status=cycle_status)
+            cycle_error = ("daily_baseline_errors" if int(stats.get("daily_baseline_errors") or 0) > 0 else ("position_cycle_errors" if int(stats.get("errors") or 0) > 0 else None))
+        write_worker_cycle_stats("trading_bot_paper_position_manager", stats, status=cycle_status, last_error=cycle_error)
         if _should_log_periodic_worker_cycle(
             "paper_position",
             stats,
@@ -817,6 +822,7 @@ def run_paper_auto_entry_cycle():
         cycle_status = "error" if int(stats.get("errors") or 0) > 0 else "success"
         write_worker_cycle_stats(
             "trading_bot_paper_auto_entry", stats, status=cycle_status,
+                last_error=("auto_entry_cycle_errors" if cycle_status == "error" else None),
         )
         logger.info(
             "[PaperAutoEntry] cycle complete: %s duration_ms=%.1f",
@@ -829,6 +835,7 @@ def run_paper_auto_entry_cycle():
             try:
                 write_worker_cycle_stats(
                     "trading_bot_paper_auto_entry", {"errors": 1}, status="error",
+                    last_error=type(exc).__name__,
                 )
             except Exception as status_exc:
                 logger.warning(
@@ -929,6 +936,7 @@ def main():
             max_instances=1,
             coalesce=True,
             misfire_grace_time=300,
+            next_run_time=datetime.now(timezone.utc) + timedelta(seconds=15),
         )
         logger.warning(
             "[PaperAutoEntry] ENABLED: automatic simulated entries only; "
