@@ -909,7 +909,7 @@ def process_open_paper_positions(
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
              "expired_positions": 0, "positions_closed": 0, "take_profit_fills": 0,
              "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
-             "skip_no_new_closed_candles": 0,
+             "skip_no_new_closed_candles": 0, "skip_stale_closed_candles": 0,
              "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0, "last_error_code": "",
              "ambiguous_intrabar": 0}
     session_query = select(TradingBotPaperSession).where(
@@ -1191,10 +1191,12 @@ def process_open_paper_positions(
                             raise PaperWorkerError("duplicate_candle_without_watermark_advance")
             except PaperWorkerError as exc:
                 db.rollback()
-                if str(exc) == "invalid_or_stale_closed_candle":
+                if str(exc) in {"invalid_or_stale_closed_candle", "latest_closed_candle_stale"}:
                     # Invalid/stale market data is safely ignored, not a worker failure.
                     # Do not show routine data-quality skips as "خطا در بررسی خودکار".
+                    # Still fail-closed: no candle decision is executed on stale data.
                     stats["skipped"] += 1
+                    stats["skip_stale_closed_candles"] += 1
                     continue
                 stats["errors"] += 1
                 stats["last_error_code"] = str(exc)[:80]
