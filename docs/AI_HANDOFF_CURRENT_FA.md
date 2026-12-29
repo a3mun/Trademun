@@ -1,5 +1,15 @@
 # تحویل جاری پروژه Trademun
 
+## جمع‌بندی نهایی پولیش Demo: برچسب «حد ضرر TP1/TP2» و هم‌ترازی کارت‌های تنظیمات (2026-12-29)
+
+- **کامیت‌ها:**
+  1. `8716c74` — `frontend/src/components/trading-bot/TradingBotPanel.tsx`:
+       - افزودن تابع مشترک `formatClosedPositionReason(item)` بر اساس `take_profit_progress` (1-based) و `breakeven_activated`؛ نمایش «حد ضرر TP1» / «حد ضرر TP2» برای معاملاتی که پس از برخورد به حد سود با حد ضرر جابه‌جاشده بسته می‌شوند، در حالی که خروج واقعی با حد ضرر بدون برخورد به TP همچنان «حد ضرر» می‌ماند. بدون تغییر `close_reason` در بکند یا دیتابیس.
+       - جایگزینی هر دو نمایش کارت و جدول موقعیت‌های بسته با `{formatClosedPositionReason(item)}`.
+       - هم‌ترازی کارت‌های بخش `main-settings` با دمو (`sm:grid-cols-2` در باکس ارتباط محدودیت‌های ریسک، قرار دادن `حداکثر ورود در روز` داخل کارت استاندارد `rounded-xl border-white/[0.06] bg-[#101d2a] p-3`، و `items-start gap-3` در کارت برآورد هزینه‌های اصلی).
+  2. `1efb35d` — `tests/test_paper_close_reason_labels.py`: تست رگرسیون برای `حد ضرر`، `حد ضرر TP1` (complete/partial/legacy breakeven)، `حد ضرر TP2`، سایر دلایل خروج و حضور چیدمان‌های جدید در `TradingBotPanel.tsx`.
+- **وضعیت قفل‌های امنیتی Main/Live:** `execution_authorized=false`, `live_orders_enabled=false`, `mode="semi_auto"`, `manual_approval_required=true`, `withdrawals_enabled=false`. هیچ فایل Forex یا هسته تحلیل تغییر نکرد.
+
 ## ارتقای طراحی مدرن و سلسله‌مراتب بصری ربات (2026-12-29)
 
 - **کامیت:** `234e08b` — `frontend/src/components/trading-bot/TradingBotPanel.tsx` (`+24 -24` خط، بدون تغییر منطق یا قفل‌های امنیتی).
