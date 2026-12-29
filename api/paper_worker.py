@@ -210,7 +210,7 @@ def run_paper_quote_exit_cycle() -> dict[str, int]:
     _ensure_nobitex_ws_thread()
     with Session(get_worker_engine()) as db:
         stats = process_nobitex_quote_exits(
-            db, max_sessions=20, max_positions_per_session=10,
+            db, max_sessions=20, max_positions_per_session=50,
             session_ids=configured_session_ids(),
         )
     if int(stats.get("errors") or 0) or int(stats.get("fills") or 0):
