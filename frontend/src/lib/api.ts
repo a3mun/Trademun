@@ -106,12 +106,82 @@ api.interceptors.response.use(
 const inFlightGets = new Map<string, Promise<unknown>>();
 const rawGet = api.get.bind(api);
 
-function stableParamsKey(params: unknown): string {
-  if (!params || typeof params !== "object") return "";
-  const entries = Object.entries(params as Record<string, unknown>)
-    .filter(([, value]) => value !== undefined)
-    .sort(([a], [b]) => a.localeCompare(b));
-  return JSON.stringify(entries);
+// Non-reversible, synchronous dual 32-bit digest so different auth tokens never share
+// an in-flight GET Promise while never placing raw tokens in keys, logs, or errors.
+function tokenFingerprint(token: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193 ^ token.length;
+  for (let i = 0; i < token.length; i++) {
+    const ch = token.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i + 1) * 31;
+    h2 = Math.imul(h2, 0x85ebca6b);
+    h2 ^= h2 >>> 13;
+  }
+  return `t${token.length}_${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+function stableSerialize(value: unknown): string {
+  if (value === undefined) return "";
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (value instanceof URLSearchParams) {
+    const entries = Array.from(value.entries()).sort(([a, av], [b, bv]) =>
+      a === b ? av.localeCompare(bv) : a.localeCompare(b)
+    );
+    return JSON.stringify(entries);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => (item === undefined ? "null" : stableSerialize(item))).join(",")}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${JSON.stringify(k)}:${stableSerialize(v)}`);
+  return `{${entries.join(",")}}`;
+}
+
+function extractEffectiveAuthToken(headers: unknown): string | null {
+  if (headers && typeof headers === "object") {
+    const raw =
+      typeof (headers as { toJSON?: () => Record<string, unknown> }).toJSON === "function"
+        ? (headers as { toJSON: () => Record<string, unknown> }).toJSON()
+        : (headers as Record<string, unknown>);
+    for (const [key, value] of Object.entries(raw)) {
+      if (key.toLowerCase() === "authorization" && typeof value === "string" && value.trim()) {
+        return value.trim();
+      }
+    }
+  }
+  const stored = getToken();
+  return stored && stored.trim() ? `Bearer ${stored.trim()}` : null;
+}
+
+function normalizedNonAuthHeadersKey(headers: unknown): string {
+  if (!headers || typeof headers !== "object") return "";
+  const raw =
+    typeof (headers as { toJSON?: () => Record<string, unknown> }).toJSON === "function"
+      ? (headers as { toJSON: () => Record<string, unknown> }).toJSON()
+      : (headers as Record<string, unknown>);
+  const filtered: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const lower = key.toLowerCase();
+    if (lower === "authorization") continue;
+    if (value !== undefined && value !== null) {
+      filtered[lower] = String(value);
+    }
+  }
+  return stableSerialize(filtered);
+}
+
+export function buildGetDedupKey(url: string, config?: Parameters<typeof rawGet>[1]): string {
+  const method = (config?.method || "GET").toUpperCase();
+  const baseURL = config?.baseURL ?? api.defaults.baseURL ?? "";
+  const authToken = extractEffectiveAuthToken(config?.headers);
+  const authTag = authToken ? `auth:${tokenFingerprint(authToken)}` : "anon";
+  const paramsKey = stableSerialize(config?.params);
+  const headersKey = normalizedNonAuthHeadersKey(config?.headers);
+  return `${method}|${baseURL}|${url}|${paramsKey}|${headersKey}|${authTag}`;
 }
 
 api.get = ((url: string, config?: Parameters<typeof rawGet>[1]) => {
@@ -119,14 +189,15 @@ api.get = ((url: string, config?: Parameters<typeof rawGet>[1]) => {
   if (!shouldDedupe) {
     return rawGet(url, config);
   }
-  const tokenTag = getToken() ? "auth" : "anon";
-  const key = `${url}|${stableParamsKey(config?.params)}|${tokenTag}`;
+  const key = buildGetDedupKey(url, config);
   const existing = inFlightGets.get(key);
   if (existing) {
     return existing as ReturnType<typeof rawGet>;
   }
   const promise = rawGet(url, config).finally(() => {
-    inFlightGets.delete(key);
+    if (inFlightGets.get(key) === promise) {
+      inFlightGets.delete(key);
+    }
   });
   inFlightGets.set(key, promise);
   return promise;
