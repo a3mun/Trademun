@@ -1,5 +1,27 @@
 # تحویل جاری پروژه Trademun
 
+## به‌روزرسانی نهایی ماموریت ربات ترید (2026-12-29) — `fix/paper-quote-exit-local-worker`
+
+- **وضعیت PR #18:** باز (Open) و پیش‌نویس (Draft)، شاخه پایه `feature/trading-bot-nobitex-v1` (تعارض‌های از پیش موجود دست‌نخورده).
+- **بخش Forex در این دور:** طبق دستور صریح مالک، بازبینی عمیق Forex (بخش 4) در این دور انجام نشد و هیچ فایل Forex تغییر نکرد.
+- **کامیت‌های این دور:**
+  1. `86c5bbf` — `frontend/src/lib/api.ts`: رفع باگ امنیتی `tokenTag = getToken() ? "auth" : "anon"` در `inFlightGets`. جایگزینی با اثرانگشت قطعی و غیرقابل بازگشت (`tokenFingerprint` دوگانه 32-بیتی با طول توکن بدون درج توکن خام در کلید/لاگ/خطا)، افزودن `method`، `baseURL`، `url`، `params` مرتب‌شده و هدرهای غیر-Auth به `buildGetDedupKey`، پشتیبانی از override صریح هدر `Authorization` و محافظ `inFlightGets.get(key) === promise` در `.finally()`.
+  2. `12db4b0` — `tests/test_frontend_api_dedup.py`: تست رگرسیون برای جداسازی حساب A/B، چرخش توکن، خروج/ورود (auth vs anon)، عدم حضور توکن خام در کلید، تفاوت `baseURL`/هدر و تطابق دقیق پیاده‌سازی JS با Python در صورت وجود Node.js.
+  3. `f72983b` — `api/scheduler_worker.py`:
+     - هم‌ترازی ثبت `last_cycle_status` و `last_cycle_error` ایمن در `scheduler_status.json` برای هر 4 جاب ربات معاملاتی (افزودن `write_worker_cycle_stats` به `trading_bot_opportunity_scanner` که قبلاً وضعیت خالی داشت، افزودن ثبت خطای پیش از `stats` در `trading_bot_paper_position_manager`، و افزودن `last_error` به `trading_bot_paper_quote_exit_manager`).
+     - رفع محدودیت‌های مصنوعی Demo: افزایش `max_positions_per_session` در `trading_bot_paper_quote_exit_manager` از `10` به `50` (در محدوده مجاز `1..200`) و افزایش `max_sessions` در `trading_bot_opportunity_scanner` از `5` به `20` (هم‌سطح `trading_bot_paper_auto_entry`).
+- **محافظ‌های امنیتی/ریسک/منابع که کاملاً حفظ شدند:**
+  - `execution_authorized=false`, `live_orders_enabled=false`, `mode="semi_auto"`, `manual_approval_required=true`, `withdrawals_enabled=false`.
+  - بررسی‌های `fee_trap`، `min_notional`، تعطیلی بازار `XAUT/USDT`، تازگی داده و کندل بسته، dedup، `with_for_update`، `db.rollback()` ایزوله روی هر پوزیشن/جلسه، سقف‌های منابع (`max_sessions=50` در `position_manager`، `max_positions_per_session=100`، `max_instances=1`، `coalesce=True`).
+- **آمادگی فاز Main (فقط مستندسازی و بدون تغییر اجرایی):**
+  - قفل‌های سخت همچنان فعال هستند. پیش از ورود به فاز Main، لازم است اثبات اجرای زنده (Runtime Proof) دمو روی نسخه جدید ثبت شود، علت دقیق `errors=2` در `trading_bot_paper_position_manager` پس از ری‌استارت worker از روی `last_cycle_error` و رویدادهای `worker_error` بررسی شود، و هم‌ترازی کامل سفارش‌های محافظتی/OCO، ماشین وضعیت سفارش و تطبیق fillها در حساب واقعی تایید گردد.
+- **نیازمند Runtime Proof محلی (پس از pull و ری‌استارت worker):**
+  1. مشاهده `last_cycle_error` دقیق در `data/scheduler_status.json` برای `trading_bot_paper_position_manager` (و تایید اینکه خطا روی یک پوزیشن جلوی مدیریت بقیه را نمی‌گیرد).
+  2. تایید ثبت چرخه و وضعیت `trading_bot_opportunity_scanner` (در صورت فعال بودن `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED`).
+  3. تایید عملی خروج لحظه‌ای روی بیش از 10 پوزیشن باز در صورت تست بار دمو.
+  4. تایید جابه‌جایی حساب/خروج و ورود در مرورگر بدون نشت پاسخ در درخواست‌های هم‌زمان GET.
+
+
 ## آخرین وضعیت سبز CI و کامیت‌های جدید (2026-12-28)
 ### Forex Performance & Local Runtime Audit Batch (`94a65ed` -> `657cdbb`, 2026-12-28)
 
