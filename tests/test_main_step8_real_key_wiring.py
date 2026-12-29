@@ -222,10 +222,8 @@ def test_dry_run_preview_with_live_read_only_snapshot_returns_dry_run_ready(
             return {
                 "status": "ok",
                 "limits": {
-                    "BTCUSDT": {
-                        "buy": [{"leverage": "2", "limit": "10000"}],
-                        "sell": [{"leverage": "2", "limit": "10000"}],
-                    }
+                    "buy": [{"leverage": "2", "limit": "10000"}],
+                    "sell": [{"leverage": "2", "limit": "10000"}],
                 },
             }
 
