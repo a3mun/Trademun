@@ -4947,6 +4947,7 @@ class MainDryRunPreviewRequest(BaseModel):
     order_book_snapshot: dict[str, Any] | None = None
     account_snapshot: dict[str, Any] | None = None
     market: dict[str, Any] | None = None
+    use_live_read_only_snapshot: bool = False
 
 
 @router.post("/main/dry-run-preview")
@@ -5052,6 +5053,28 @@ def main_dry_run_preview(
         "limits": {exchange_side: [{"leverage": str(leverage), "limit": str(default_limit)}]},
     }
     open_margin_orders = snapshot.get("open_margin_orders", 0)
+    order_book_snapshot = body.order_book_snapshot
+    if body.use_live_read_only_snapshot:
+        from services.trading_bot_main_snapshot_adapter import fetch_live_read_only_dry_run_snapshots
+
+        client = _load_user_nobitex_client_for_main(user.id)
+        live_snap = fetch_live_read_only_dry_run_snapshots(
+            client,
+            symbol=symbol,
+            settings=settings_payload,
+            raw_orderbook=body.order_book_snapshot,
+        )
+        margin_wallet_payload = live_snap["margin_wallet_payload"]
+        positions_payload = live_snap["positions_payload"]
+        past_positions_payload = live_snap["past_positions_payload"]
+        delegation_payload = live_snap["delegation_payload"]
+        open_margin_orders = live_snap["open_margin_orders"]
+        if (
+            isinstance(body.order_book_snapshot, dict)
+            and "bids" in body.order_book_snapshot
+            and "asks" in body.order_book_snapshot
+        ):
+            order_book_snapshot = live_snap["order_book_snapshot"]
 
     risk_estimate = {
         "entry_price": str(entry_price),
@@ -5178,21 +5201,133 @@ def get_main_gate_status(
 class MainManualEntryRequest(MainDryRunPreviewRequest):
     manual_approval_confirmed: bool = False
 
+def _load_user_nobitex_client_for_main(user_id: Any) -> Any:
+    """Load and decrypt the user's active saved Nobitex client using existing repo helpers."""
+    from api.database import engine
+    from sqlmodel import Session as _SqlSession
+
+    with _SqlSession(engine) as db_session:
+        row = get_nobitex_credential(db_session, user_id=user_id)
+        if row is None or getattr(row, "status", None) != "active":
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "blocker": "nobitex_api_key_not_configured",
+                    "execution_authorized": False,
+                    "live_orders_enabled": False,
+                },
+            )
+        try:
+            return build_exchange_client_for_user(db_session, user_id=user_id)
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+            if str(exc) == "nobitex_not_connected":
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "blocker": "nobitex_api_key_not_configured",
+                        "execution_authorized": False,
+                        "live_orders_enabled": False,
+                    },
+                ) from None
+            _raise_credential_error(exc)
+
+
 def _resolve_main_execution_callbacks(
     *,
     user: User,
     body: MainManualEntryRequest,
+    client_loader: Any = None,
 ) -> dict[str, Any]:
     """Resolve live exchange callbacks for a main-account manual entry."""
-    del user, body
-    raise HTTPException(
-        status_code=409,
-        detail={
-            "blocker": "nobitex_api_key_not_configured",
-            "execution_authorized": True,
-            "live_orders_enabled": True,
-        },
-    )
+    client = client_loader(user.id) if client_loader is not None else _load_user_nobitex_client_for_main(user.id)
+    raw_perms = getattr(client, "_granted_permissions", ())
+    permissions = {str(item).strip().upper() for item in raw_perms}
+    if "WITHDRAW" in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_withdraw_permission_forbidden",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+    if "TRADE" not in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_trade_permission_required",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+
+    sym_upper = body.symbol.strip().upper()
+    if sym_upper.endswith("USDT") and len(sym_upper) > 4:
+        src_c = sym_upper[:-4].lower()
+        dst_c = "usdt"
+    else:
+        src_c = sym_upper.lower()
+        dst_c = "usdt"
+
+    exchange_side = "buy" if body.side == "long" else "sell"
+    entry_amount = str((body.margin_usdt * body.leverage) / body.entry_price)
+
+    def _submit_entry_fn(
+        *,
+        amount: Any = None,
+        price: Any = None,
+        leverage: Any = None,
+        side: str | None = None,
+        **_: Any,
+    ) -> dict[str, Any]:
+        resp = client.add_margin_order(
+            src_currency=src_c,
+            dst_currency=dst_c,
+            side=side or exchange_side,
+            amount=str(amount if amount is not None else entry_amount),
+            price=str(price if price is not None else body.entry_price),
+            leverage=str(leverage if leverage is not None else body.leverage),
+        )
+        order_id = None
+        if isinstance(resp, dict):
+            order_obj = resp.get("order")
+            if isinstance(order_obj, dict):
+                order_id = order_obj.get("id")
+            if order_id is None:
+                order_id = resp.get("order_id") or resp.get("id")
+        return {**(resp if isinstance(resp, dict) else {"raw": resp}), "order_id": order_id}
+
+    def _submit_oco_leg_fn(
+        *,
+        position_id: Any = None,
+        amount: Any = None,
+        price: Any = None,
+        stop_price: Any = None,
+        stop_limit_price: Any = None,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "amount": str(amount),
+            "price": str(price),
+            "mode": "oco",
+            "stop_price": str(stop_price),
+            "stop_limit_price": str(stop_limit_price),
+        }
+        if position_id is not None:
+            kwargs["position_id"] = position_id
+        kwargs.update(extra)
+        return client.close_position(**kwargs)
+
+    return {
+        "submit_entry_fn": _submit_entry_fn,
+        "fetch_order_fn": lambda order_id: client.get_order_by_id(
+            order_id,
+            src_currency=src_c,
+            dst_currency=dst_c,
+        ),
+        "fetch_positions_fn": lambda: (client.list_positions(status="active") or {}).get("positions", []),
+        "submit_oco_leg_fn": _submit_oco_leg_fn,
+    }
 
 
 @router.post("/main/manual-entry")
