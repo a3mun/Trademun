@@ -151,6 +151,29 @@ type PaperPositionRow = {
   level_estimates?: { kind: "stop_loss" | "take_profit"; index: number | null; price: string; net_pnl: string; pnl_pct: string; exit_fee: string; exit_slippage: string }[];
 };
 
+export function formatClosedPositionReason(
+  item: Pick<PaperPositionRow, "close_reason" | "take_profit_progress" | "breakeven_activated">
+): string {
+  if (item.close_reason === "take_profit") return "حد سود";
+  if (item.close_reason === "manual_close") return "بستن دستی";
+  if (item.close_reason === "expired") return "پایان مهلت";
+  if (item.close_reason === "stop_loss") {
+    const progress = Array.isArray(item.take_profit_progress) ? item.take_profit_progress : [];
+    const hitIndexes = progress
+      .filter((tp) => tp.status === "complete" || tp.status === "partial")
+      .map((tp) => tp.index)
+      .filter((idx) => Number.isFinite(idx) && idx > 0);
+    if (hitIndexes.length > 0) {
+      return `حد ضرر TP${Math.max(...hitIndexes)}`;
+    }
+    if (item.breakeven_activated) {
+      return "حد ضرر TP1";
+    }
+    return "حد ضرر";
+  }
+  return "نامشخص";
+}
+
 type PaperEventRow = {
   id: number;
   position_id: number | null;
@@ -3411,18 +3434,18 @@ export function TradingBotPanel() {
               <input aria-label="حد زیان روزانه اصلی" type="range" min={Math.min(10,Math.max(0.5,mainAggregateRiskPct||0.5))} max="10" step="0.1" value={Math.min(10,Math.max(0.5,Number(mainSettingsDraft.max_daily_loss_pct)||0.5))} onChange={(e)=>setMainSettingsDraft(v=>v?({...v,max_daily_loss_pct:String(Math.max(Number(e.target.value),mainAggregateRiskPct||0.5))}):v)} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
               <div className="mt-1 flex justify-between text-[10px] text-slate-500" dir="ltr"><span>{Math.min(10,Math.max(0.5,mainAggregateRiskPct||0.5)).toFixed(1)}%</span><span>10%</span></div>
             </div>
-            <div className="rounded-lg border border-sky-400/15 bg-sky-400/[0.035] p-3 text-[11px] leading-5 text-slate-300 sm:col-span-2"><p className="font-semibold text-slate-100">ارتباط محدودیت‌های ریسک</p><p className="mt-1 text-slate-400">ریسک هر معامله × تعداد معاملات هم‌زمان = حداقل سقف زیان روزانه</p><div className="mt-2 grid grid-cols-1 gap-2"><div><span className="block text-slate-500">حداقل زیان روزانه لازم</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(mainAggregateRiskPct) ? `${mainAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div><span className="block text-slate-500">سقف انتخابی شما</span><b className="font-mono text-white" dir="ltr">{mainSettingsDraft.max_daily_loss_pct}%</b></div></div></div>
+            <div className="rounded-lg border border-sky-400/15 bg-sky-400/[0.035] p-3 text-[11px] leading-5 text-slate-300 sm:col-span-2"><p className="font-semibold text-slate-100">ارتباط محدودیت‌های ریسک</p><p className="mt-1 text-slate-400">ریسک هر معامله × تعداد معاملات هم‌زمان = حداقل سقف زیان روزانه</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"><div><span className="block text-slate-500">حداقل زیان روزانه لازم</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(mainAggregateRiskPct) ? `${mainAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div><span className="block text-slate-500">سقف انتخابی شما</span><b className="font-mono text-white" dir="ltr">{mainSettingsDraft.max_daily_loss_pct}%</b></div></div></div>
             <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">حداکثر موقعیت‌های هم‌زمان</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.max_concurrent_positions}</b></div>
               <input aria-label="حداکثر موقعیت‌های هم‌زمان اصلی" type="range" min="1" max={Math.max(1,Math.min(5,Math.floor(10/Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1))))} step="1" value={Math.min(Math.max(1,Math.min(5,Math.floor(10/Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1)))),Math.max(1,Number(mainSettingsDraft.max_concurrent_positions)||1))} onChange={(e)=>setMainSettingsDraft(v=>{if(!v)return v;const positions=Number(e.target.value);const required=Number(v.risk_per_trade_pct)*positions;return {...v,max_concurrent_positions:positions,max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
               <p className="mt-1 text-[10px] leading-5 text-slate-500">حداکثر 5 موقعیت؛ سقف قابل انتخاب با توجه به ریسک هر موقعیت محدود می‌شود.</p>
             </div>
-            <label className="text-xs text-slate-400">حداکثر ورود در روز (معامله بسته‌شده از سهمیه کم نمی‌کند)
+            <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3"><label className="text-xs text-slate-400">حداکثر ورود در روز (معامله بسته‌شده از سهمیه کم نمی‌کند)
               <select value={mainSettingsDraft.max_daily_trades} onChange={(e)=>setMainSettingsDraft(v=>v?({...v,max_daily_trades:Number(e.target.value)}):v)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-sm text-white" dir="ltr">{Array.from({length:10},(_,i)=>i+1).map(value=><option key={value} value={value}>{value}</option>)}</select>
-            </label>
+            </label></div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p></div>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="mt-2 grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
                 <label className="text-xs text-slate-400">کارمزد هر سمت (%)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
                 <label className="text-xs text-slate-400">لغزش احتمالی خروج (%)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
                 <div className="rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
@@ -4183,7 +4206,7 @@ export function TradingBotPanel() {
                             <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3">
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">وجه تضمین اولیه</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{Number.isFinite(margin) && margin > 0 ? `${displayUsdtAmount(margin)} USDT` : "—"}</p></div>
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">مدت معامله</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{item.duration_hours ?? "—"} ساعت</p></div>
-                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">دلیل خروج</p><p className="mt-0.5 text-slate-200">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</p></div>
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">دلیل خروج</p><p className="mt-0.5 text-slate-200">{formatClosedPositionReason(item)}</p></div>
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">قیمت ورود</p><p className="mt-0.5 font-mono text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</p></div>
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">میانگین خروج</p><p className="mt-0.5 font-mono text-slate-200" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</p></div>
                             </div>
@@ -4262,7 +4285,7 @@ export function TradingBotPanel() {
                                 <td className="whitespace-nowrap px-2.5 py-2.5">
                                   <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تأیید شد" : item.reconciliation_status === "mismatch" ? "مغایرت" : "اطلاعات کافی نیست"}</span>
                                 </td>
-                                <td className="whitespace-nowrap px-2.5 py-2.5">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5">{formatClosedPositionReason(item)}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</td>
                               </tr>
                             );
