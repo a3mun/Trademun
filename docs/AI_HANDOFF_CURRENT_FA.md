@@ -1,4 +1,34 @@
 # تحویل جاری پروژه Trademun
+## چک‌لیست آمادگی ارائه به سرور و جمع‌بندی نهایی (2026-12-29) — HEAD قبلی `a12fbc9`
+
+### کامیت‌های تکمیلی این دور (علاوه بر `86c5bbf`, `12db4b0`, `f72983b`, `5805e29`)
+- `a12fbc9` — `services/trading_bot_paper_auto_worker.py`: حذف گلوگاه مصنوعی `candidates[:3]` و اتصال حلقه بررسی کاندیدها به سقف واقعی منابع (`_MAX_ANALYSIS_ATTEMPTS_PER_CYCLE = 60`). تمام محافظ‌های `candidate_specific_blocks`، `break` روی ایجاد/تکراری/خطای جلسه‌ای، `idempotency_key` و سقف‌های `len(symbols) * len(timeframes) <= 30` بدون تغییر حفظ شدند.
+- هیچ فایل Forex در این دور لمس نشد.
+
+### چک‌لیست صادقانه آمادگی سرور
+**✅ تکمیل‌شده در کد و تاییدشده در CI:**
+- رفع باگ امنیتی `tokenTag` در `frontend/src/lib/api.ts` با اثرانگشت قطعی و غیرقابل بازگشت (`86c5bbf`) + تست رگرسیون `tests/test_frontend_api_dedup.py` (`12db4b0`).
+- یکسان‌سازی گزارش‌دهی ایمن `last_cycle_status` و `last_cycle_error` برای هر 4 جاب ربات در `api/scheduler_worker.py` (شامل افزودن `write_worker_cycle_stats` به `trading_bot_opportunity_scanner`) و رفع سقف‌های مصنوعی `max_positions_per_session=10` به `50` و `max_sessions=5` به `20` (`f72983b`).
+- حذف سقف مصنوعی `candidates[:3]` در `services/trading_bot_paper_auto_worker.py` (`a12fbc9`).
+- ایزوله‌سازی خطا در `services/trading_bot_paper_worker.py`: تمام خطاهای هر پوزیشن با `db.rollback()` ایزوله می‌شوند و جلوی مدیریت سایر پوزیشن‌های باز را نمی‌گیرند.
+- تایید قفل‌های سخت فاز Main در کد (`services/trading_bot_main_settings.py` و `services/trading_bot_main_preflight.py`):
+  - `mode="semi_auto"`، `manual_approval_required=True` (اجباری)، `live_orders_enabled=False`، `withdrawals_enabled=False`، `execution_authorized=False`.
+  - در `build_main_account_preflight`: `ready_for_manual_review=False`، `order_book_checked=False`، `final_risk_checked=False`، `live_order_submitted=False`، `funds_reserved=False` — این مسیر صرفاً read-only است و اجازه ثبت سفارش واقعی نمی‌دهد.
+
+**⏳ نیازمند اثبات اجرای زنده (Live Runtime Proof) پیش از اعلام پایان Demo:**
+- ثبت مقدار دقیق `last_cycle_error` برای `trading_bot_paper_position_manager` پس از `git pull` و ری‌استارت `api.scheduler_worker` جهت بستن ریشه‌ای `errors=2` مشاهده‌شده روی کد قبلی.
+- تایید ثبت چرخه و وضعیت `trading_bot_opportunity_scanner` در `data/scheduler_status.json` (در صورت فعال بودن `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED`).
+- تست عملی جابه‌جایی حساب / خروج و ورود در مرورگر بدون نشت پاسخ در درخواست‌های هم‌زمان GET.
+- تست عملی خروج لحظه‌ای روی بیش از 10 پوزیشن باز در صورت نیاز به تست بار دمو.
+- تایید عملی عبور به کاندید شماره 4 وقتی کاندیدهای 1 تا 3 با خطاهای `candidate_specific_blocks` رد می‌شوند.
+- بررسی مستقیم `services/nobitex_api_key_client.py` و فایل‌های systemd/deploy روی سرور (در این نشست مرورگر دسترسی مستقیم به blob آن فایل محدود شد).
+
+**🔒 نیازمند تایید صریح مالک:**
+- حل تعارض‌های از پیش موجود PR #18 با شاخه پایه `feature/trading-bot-nobitex-v1`.
+- خارج کردن PR #18 از حالت Draft و انجام merge.
+- هرگونه deploy روی سرور، تغییر `.env` واقعی، یا ری‌استارت سرویس‌های Production.
+- هرگونه تغییر قفل‌های سخت فاز Main (`execution_authorized`، `live_orders_enabled`، سفارش واقعی و OCO).
+
 
 ## به‌روزرسانی نهایی ماموریت ربات ترید (2026-12-29) — `fix/paper-quote-exit-local-worker`
 
