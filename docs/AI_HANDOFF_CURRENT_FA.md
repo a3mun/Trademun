@@ -1,4 +1,16 @@
 # تحویل جاری پروژهTrademun
+
+## مرحله 6: بازگشایی کنترل‌شده حالت نیمه‌خودکار با فلگ محیطی `TRADEMUN_LIVE_SEMI_AUTO_ENABLED`
+
+- **کامیت‌ها:**
+  - `d63972d` (`services/trading_bot_main_orchestrator.py`): افزودن `LIVE_SEMI_AUTO_ENV_VAR = "TRADEMUN_LIVE_SEMI_AUTO_ENABLED"`، `is_live_semi_auto_env_enabled()`، `load_main_manual_gate_policy_from_env()` و فیلدهای پیش‌فرض قفل‌شده `allow_all_subscribers` / `allow_all_settings_symbols` (بدون تغییر در پیش‌فرض fail-closed سازنده `MainManualGatePolicy()`).
+  - `270a965` (`services/nobitex_api_key_client.py`): گیت کردن `_TRADE_ALLOWLIST` و `/positions/<id>/close` پشت `self._allow_live_trade()` (فقط وقتی `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true`، مجوز `TRADE` حاضر و `WITHDRAW` غایب باشد) با حفظ کامل host lock، `allow_redirects=False`، تایم‌اوت، صفر auto-retry و خطای `nobitex_ambiguous_http_response`.
+  - `e9ccbe4` (`api/routers/trading_bot.py`): به‌روزرسانی `GET /trading-bot/main/gate-status` با `load_main_manual_gate_policy_from_env()` و افزودن `allow_all_subscribers`، `allow_all_settings_symbols`، `trade_allowlist_locked` و `owner_activation_required`؛ اندپوینت `POST /trading-bot/main/dry-run-preview` همچنان کاملاً `dry_run=True` باقی ماند.
+  - `dd20e4d` (`tests/test_main_step6_semi_auto_unlock.py`): افزودن 5 تست واحد برای حالت پیش‌فرض قفل‌شده، بازگشایی نیمه‌خودکار با فلگ محیطی، الزام `manual_approval_confirmed=True`، عدم retry روی `408`/`429`/`302` و انعکاس واقعی در `gate-status`.
+- **حالت پیش‌فرض در کد و CI:** `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` به‌صورت پیش‌فرض `false` است و هیچ سفارش واقعی در تست/CI فعال نمی‌شود.
+- **نحوه فعال‌سازی محلی/سرور توسط مالک:** فقط با کلید API نوبیتکس دارای دسترسی `TRADE` (بدون `WITHDRAW` و با `IP whitelist` فعال) مقدار `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true` را در محیط اجرا تنظیم کنید.
+- **3 اصل ایمنی دائماً قفل‌شده:** `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`.
+- **محدوده:** PR #18 همچنان **Open & Draft** است و هیچ تغییری در `main`، Production، `.env` واقعی، دیتابیس واقعی، سرور یا فایل‌های فارکس داده نشده است.
 ## خلاصه وضعیت فعلی (مراحل 2 تا 5F)
 
 - **کامیت‌های مرحله 5F (روی `fix/paper-quote-exit-local-worker`):**
