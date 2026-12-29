@@ -1,0 +1,322 @@
+"""Manual Main/Live execution orchestrator and owner-gated activation policy.
+
+All defaults are strictly fail-closed: no live execution is authorized, no
+withdrawals are permitted, and manual approval is mandatory. Real exchange
+calls are strictly dependency-injected so sandbox/mock flows can be verified
+end-to-end before any owner-approved activation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any, Callable
+
+from services.trading_bot_main_execution import (
+    MainExecutionPlanError,
+    build_main_tp_oco_plan,
+)
+from services.trading_bot_main_oco import (
+    MainOcoPlanningError,
+    verify_main_oco_position_snapshot,
+)
+from services.trading_bot_main_preflight import build_main_account_preflight
+from services.trading_bot_main_reconciliation import reconcile_margin_entry_position
+
+AMBIGUOUS_ERROR_CODES = frozenset(
+    {
+        "nobitex_ambiguous_http_response",
+        "nobitex_request_timeout",
+        "nobitex_network_error",
+        "nobitex_server_error",
+    }
+)
+
+
+@dataclass(frozen=True)
+class MainManualGatePolicy:
+    """Owner-gated activation policy for semi-automatic Main/Live trading."""
+
+    execution_authorized: bool = False
+    live_orders_enabled: bool = False
+    manual_approval_required: bool = True
+    withdrawals_enabled: bool = False
+    mode: str = "semi_auto"
+    allowed_user_ids: frozenset[str] = field(default_factory=frozenset)
+    allowed_symbols: frozenset[str] = field(default_factory=frozenset)
+    max_margin_per_order: Decimal | None = None
+
+
+def _to_decimal(value: Any) -> Decimal | None:
+    try:
+        dec = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not dec.is_finite():
+        return None
+    return dec
+
+
+def evaluate_manual_gate(
+    policy: MainManualGatePolicy,
+    *,
+    user_id: str,
+    symbol: str,
+    order_margin_usdt: Any,
+    manual_approval_confirmed: bool,
+) -> dict[str, Any]:
+    """Fail-closed evaluation of whether a single manual order may proceed."""
+    if policy.withdrawals_enabled:
+        return {"allowed": False, "blocker": "withdrawals_must_remain_disabled"}
+    if policy.mode != "semi_auto":
+        return {"allowed": False, "blocker": "mode_must_be_semi_auto"}
+    if not policy.manual_approval_required:
+        return {"allowed": False, "blocker": "manual_order_approval_must_remain_enabled"}
+    if not manual_approval_confirmed:
+        return {"allowed": False, "blocker": "manual_approval_not_confirmed"}
+    if not policy.execution_authorized:
+        return {"allowed": False, "blocker": "execution_not_authorized"}
+    if not policy.live_orders_enabled:
+        return {"allowed": False, "blocker": "live_orders_disabled"}
+
+    normalized_user = str(user_id or "").strip()
+    if not normalized_user or normalized_user not in policy.allowed_user_ids:
+        return {"allowed": False, "blocker": "user_not_in_allowlist"}
+
+    normalized_symbol = str(symbol or "").strip().upper()
+    allowed_upper = {s.strip().upper() for s in policy.allowed_symbols if s and s.strip()}
+    if not normalized_symbol or normalized_symbol not in allowed_upper:
+        return {"allowed": False, "blocker": "symbol_not_in_allowlist"}
+
+    margin = _to_decimal(order_margin_usdt)
+    if margin is None or margin <= Decimal("0"):
+        return {"allowed": False, "blocker": "invalid_order_margin"}
+
+    if policy.max_margin_per_order is not None:
+        max_margin = _to_decimal(policy.max_margin_per_order)
+        if max_margin is None or max_margin <= Decimal("0"):
+            return {"allowed": False, "blocker": "invalid_policy_max_margin"}
+        if margin > max_margin:
+            return {"allowed": False, "blocker": "order_margin_exceeds_policy_cap"}
+
+    return {"allowed": True, "blocker": None}
+
+
+def _extract_error_code(exc: BaseException) -> str:
+    text = str(exc).strip()
+    return text or exc.__class__.__name__
+
+
+def run_manual_entry_cycle(
+    *,
+    policy: MainManualGatePolicy,
+    user_id: str,
+    manual_approval_confirmed: bool,
+    dry_run: bool,
+    order_margin_usdt: Any,
+    preflight_kwargs: dict[str, Any],
+    oco_plan_kwargs: dict[str, Any],
+    submit_entry_fn: Callable[[], dict[str, Any]] | None = None,
+    fetch_order_fn: Callable[[int], dict[str, Any]] | None = None,
+    fetch_positions_fn: Callable[[], list[dict[str, Any]]] | None = None,
+    submit_oco_leg_fn: Callable[[dict[str, str]], dict[str, Any]] | None = None,
+    submitted_at: datetime | None = None,
+    max_created_at_delta_seconds: int = 2,
+) -> dict[str, Any]:
+    """Coordinate a single manual entry lifecycle with fail-closed gates."""
+    preflight = build_main_account_preflight(**preflight_kwargs)
+    symbol = str(preflight.get("market_symbol") or "").strip().upper()
+    direction = str(preflight.get("direction") or "").strip().lower()
+
+    if not preflight.get("ready_for_manual_review"):
+        return {
+            "status": "preflight_blocked",
+            "order_submitted": False,
+            "place_protective_oco": False,
+            "preflight": preflight,
+            "oco_plan": [],
+            "submitted_oco_legs": [],
+        }
+
+    gate = evaluate_manual_gate(
+        policy,
+        user_id=user_id,
+        symbol=symbol,
+        order_margin_usdt=order_margin_usdt,
+        manual_approval_confirmed=manual_approval_confirmed,
+    )
+
+    try:
+        planned_oco = build_main_tp_oco_plan(**oco_plan_kwargs)
+    except MainExecutionPlanError as exc:
+        return {
+            "status": "oco_plan_blocked",
+            "blocker": _extract_error_code(exc),
+            "order_submitted": False,
+            "place_protective_oco": False,
+            "preflight": preflight,
+            "gate": gate,
+            "oco_plan": [],
+            "submitted_oco_legs": [],
+        }
+
+    if dry_run or not gate["allowed"]:
+        return {
+            "status": "dry_run_ready",
+            "gate_blocker": None if dry_run and gate["allowed"] else gate["blocker"],
+            "order_submitted": False,
+            "place_protective_oco": False,
+            "preflight": preflight,
+            "gate": gate,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+        }
+
+    if submit_entry_fn is None or fetch_order_fn is None or fetch_positions_fn is None:
+        return {
+            "status": "missing_execution_callbacks",
+            "order_submitted": False,
+            "place_protective_oco": False,
+            "preflight": preflight,
+            "gate": gate,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+        }
+
+    try:
+        entry_result = submit_entry_fn()
+    except Exception as exc:
+        code = _extract_error_code(exc)
+        is_ambiguous = isinstance(exc, TimeoutError) or code in AMBIGUOUS_ERROR_CODES
+        return {
+            "status": "ambiguous_entry_halted" if is_ambiguous else "entry_submit_failed",
+            "blocker": code,
+            "requires_manual_reconciliation": is_ambiguous,
+            "order_submitted": is_ambiguous,
+            "place_protective_oco": False,
+            "preflight": preflight,
+            "gate": gate,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+        }
+
+    exchange_order_id = int(entry_result["order_id"])
+    ref_submitted_at = submitted_at or preflight_kwargs.get("now")
+    order_payload = fetch_order_fn(exchange_order_id)
+    positions_payload = fetch_positions_fn()
+
+    reconciliation = reconcile_margin_entry_position(
+        exchange_order_id=exchange_order_id,
+        order=order_payload,
+        positions=positions_payload,
+        market_symbol=symbol,
+        direction=direction,
+        submitted_at=ref_submitted_at,
+        max_created_at_delta_seconds=max_created_at_delta_seconds,
+    )
+    rec_state = reconciliation.get("state")
+
+    if rec_state == "awaiting_fill":
+        return {
+            "status": "awaiting_fill",
+            "order_submitted": True,
+            "exchange_order_id": exchange_order_id,
+            "place_protective_oco": False,
+            "reconciliation": reconciliation,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+        }
+
+    if rec_state == "entry_canceled_unfilled":
+        return {
+            "status": "entry_canceled_unfilled",
+            "order_submitted": True,
+            "exchange_order_id": exchange_order_id,
+            "terminal": True,
+            "place_protective_oco": False,
+            "reconciliation": reconciliation,
+            "oco_plan": [],
+            "submitted_oco_legs": [],
+        }
+
+    if rec_state != "position_open_unprotected":
+        return {
+            "status": rec_state or "reconciliation_halted",
+            "order_submitted": True,
+            "exchange_order_id": exchange_order_id,
+            "place_protective_oco": False,
+            "reconciliation": reconciliation,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+        }
+
+    if submit_oco_leg_fn is None:
+        return {
+            "status": "oco_plan_ready",
+            "order_submitted": True,
+            "exchange_order_id": exchange_order_id,
+            "place_protective_oco": True,
+            "reconciliation": reconciliation,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+        }
+
+    submitted_legs: list[dict[str, Any]] = []
+    for leg in planned_oco:
+        try:
+            leg_response = submit_oco_leg_fn(leg)
+        except Exception as exc:
+            return {
+                "status": "oco_leg_submit_halted",
+                "blocker": _extract_error_code(exc),
+                "failed_target_index": leg.get("target_index"),
+                "requires_manual_reconciliation": True,
+                "order_submitted": True,
+                "exchange_order_id": exchange_order_id,
+                "place_protective_oco": True,
+                "reconciliation": reconciliation,
+                "oco_plan": planned_oco,
+                "submitted_oco_legs": submitted_legs,
+            }
+        submitted_legs.append(leg_response)
+
+    return {
+        "status": "position_protected",
+        "order_submitted": True,
+        "exchange_order_id": exchange_order_id,
+        "place_protective_oco": True,
+        "reconciliation": reconciliation,
+        "oco_plan": planned_oco,
+        "submitted_oco_legs": submitted_legs,
+    }
+
+
+def recover_position_after_restart(
+    *,
+    position: dict[str, Any],
+    expected_position_id: int,
+    market_symbol: str,
+    direction: str,
+    oco_pairs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Verify exchange snapshot after process restart and fail closed on mismatch."""
+    try:
+        snapshot = verify_main_oco_position_snapshot(
+            position=position,
+            expected_position_id=expected_position_id,
+            market_symbol=market_symbol,
+            direction=direction,
+            oco_pairs=oco_pairs,
+        )
+    except MainOcoPlanningError as exc:
+        return {
+            "status": "mismatch_halted",
+            "blocker": _extract_error_code(exc),
+            "snapshot": None,
+        }
+    return {
+        "status": "recovered_ok",
+        "blocker": None,
+        "snapshot": snapshot,
+    }
