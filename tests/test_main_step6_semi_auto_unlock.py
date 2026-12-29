@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from types import SimpleNamespace
 
 import pytest
@@ -35,10 +36,30 @@ class _DummySession:
         return _DummyResponse(self.status_code, self.payload)
 
 
+def _make_client(session: _DummySession, permissions: tuple[str, ...] = ("READ",)) -> NobitexApiKeyClient:
+    raw = bytes(range(32))
+    private_key = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    return NobitexApiKeyClient(
+        "public-test-key",
+        private_key,
+        session=session,
+        clock=lambda: 1_800_000_000,
+        granted_permissions=permissions,
+    )
+
+
 def _build_test_client() -> TestClient:
     app = FastAPI()
     app.include_router(trading_bot_router.router)
-    app.dependency_overrides[trading_bot_router.get_current_user_detached] = lambda: SimpleNamespace(id="user-1")
+    app.dependency_overrides[trading_bot_router.get_current_user_detached] = lambda: SimpleNamespace(
+        id="user-1",
+        is_admin=True,
+    )
+    if hasattr(trading_bot_router, "require_bot_subscription"):
+        app.dependency_overrides[trading_bot_router.require_bot_subscription] = lambda: SimpleNamespace(
+            id="user-1",
+            is_admin=True,
+        )
     return TestClient(app)
 
 
@@ -62,11 +83,7 @@ def test_default_env_keeps_policy_gate_and_client_locked(monkeypatch: pytest.Mon
     assert body["trade_allowlist_locked"] is True
 
     session = _DummySession()
-    api_client = NobitexApiKeyClient(
-        api_key="k",
-        granted_permissions=("READ", "TRADE"),
-        session=session,
-    )
+    api_client = _make_client(session, permissions=("READ", "TRADE"))
     with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
         api_client.add_margin_order(
             src_currency="btc",
@@ -124,11 +141,7 @@ def test_nobitex_client_allows_trade_only_when_env_enabled_and_trade_permission_
     monkeypatch.setenv(LIVE_SEMI_AUTO_ENV_VAR, "true")
 
     session_ok = _DummySession(status_code=200, payload={"status": "ok", "order": {"id": 123}})
-    client_trade = NobitexApiKeyClient(
-        api_key="k",
-        granted_permissions=("READ", "TRADE"),
-        session=session_ok,
-    )
+    client_trade = _make_client(session_ok, permissions=("READ", "TRADE"))
     res = client_trade.add_margin_order(
         src_currency="btc",
         dst_currency="usdt",
@@ -141,11 +154,7 @@ def test_nobitex_client_allows_trade_only_when_env_enabled_and_trade_permission_
     assert session_ok.calls[0].get("allow_redirects") is False
 
     session_ro = _DummySession()
-    client_ro = NobitexApiKeyClient(
-        api_key="k",
-        granted_permissions=("READ",),
-        session=session_ro,
-    )
+    client_ro = _make_client(session_ro, permissions=("READ",))
     with pytest.raises(NobitexApiKeyError, match="trade_permission_required"):
         client_ro.add_margin_order(
             src_currency="btc",
@@ -157,19 +166,11 @@ def test_nobitex_client_allows_trade_only_when_env_enabled_and_trade_permission_
     assert len(session_ro.calls) == 0
 
     with pytest.raises(NobitexApiKeyError, match="unsupported_api_key_permission"):
-        NobitexApiKeyClient(
-            api_key="k",
-            granted_permissions=("READ", "TRADE", "WITHDRAW"),
-            session=_DummySession(),
-        )
+        _make_client(_DummySession(), permissions=("READ", "TRADE", "WITHDRAW"))
 
     for code in (408, 429, 302):
         ambig_session = _DummySession(status_code=code)
-        ambig_client = NobitexApiKeyClient(
-            api_key="k",
-            granted_permissions=("READ", "TRADE"),
-            session=ambig_session,
-        )
+        ambig_client = _make_client(ambig_session, permissions=("READ", "TRADE"))
         with pytest.raises(NobitexApiKeyError, match="nobitex_ambiguous_http_response"):
             ambig_client.add_margin_order(
                 src_currency="btc",
