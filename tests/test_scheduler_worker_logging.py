@@ -491,7 +491,7 @@ def test_nightly_cache_maintenance_tombstones_alerts_and_prunes_disposable_event
 
 def test_write_worker_cycle_stats_persists_and_clears_safe_last_cycle_error(monkeypatch, tmp_path):
     from api import config
-
+    import json
     monkeypatch.setattr(config, "BASE_DIR", tmp_path)
     status_path = tmp_path / "data" / "scheduler_status.json"
 
