@@ -1,4 +1,13 @@
 # تحویل جاری پروژهTrademun
+
+## مرحله 5D: لاگ ممیزی فقط‌خواندنی و اندپوینت وضعیت گیت (2026-12-29)
+
+- **کامیت سازنده لاگ ممیزی:** `d9338f7` (`services/trading_bot_main_audit_log.py`) — سازنده رویداد ممیزی خالص، ساختاریافته و بدون اثر جانبی با حذف بازگشتی کلیدهای حساس (بدون کلید خام، توکن، امضا، هدر احراز هویت یا فراخوانی شبکه/دیتابیس).
+- **کامیت اندپوینت وضعیت گیت:** `ae923e9` (`api/routers/trading_bot.py`) — افزودن اندپوینت فقط‌خواندنی `GET /trading-bot/main/gate-status` برای بازگرداندن پیش‌فرض‌های قفل‌شده گیت دستی Main/Live.
+- **کامیت تست‌ها:** `d0b2700` (`tests/test_main_step5d_audit_gate_status.py`) — پوشش کامل تست‌های واحد pytest برای redaction تو در تو، سقف طول رشته، اعتبارسنجی ورودی، احراز هویت، پیش‌فرض‌های قفل‌شده و عدم فراخوانی متدهای نوشتن نوبیتکس.
+- **قفل‌های سخت ایمنی (بدون تغییر):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`.
+- **تغییرناپذیر:** `_TRADE_ALLOWLIST` و `NobitexApiKeyClient._send()` بدون هیچ تغییری باقی مانده‌اند.
+
 ## مرحله 5C: آداپتور فقط‌خواندنی اسنپ‌شات نوبیتکس برای Dry-Run Preflight (2026-12-29)
 
 - **کامیت آداپتور:** `de5b8a8` (`services/trading_bot_main_snapshot_adapter.py`) — آداپتور خالص، بدون اثر جانبی و بدون تماس شبکه برای نرمال‌سازی `orderbook` و اسنپ‌شات حساب نوبیتکس و محاسبه `build_dry_run_risk_estimate` با کارمزد رفت‌وبرگشت.
