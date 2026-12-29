@@ -2894,13 +2894,19 @@ export function TradingBotPanel() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                  <p className="text-[11px] font-semibold text-slate-300">موقعیت‌های باز نوبیتکس</p>
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-slate-300">موقعیت‌های باز نوبیتکس</p>
+                    <span className="shrink-0 rounded-md bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200">فقط‌خواندنی</span>
+                  </div>
                   <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{positionsLoaded && !positionsLoadError ? sortedMainPositions.length : "—"}</p>
                   <p className="mt-0.5 text-[10px] text-slate-500">موقعیت‌های شخصی حساب؛ خارج از عملکرد ربات</p>
                 </div>
-                <div className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                  <p className="text-[11px] font-semibold text-slate-300">آخرین بررسی فرصت‌های اصلی</p>
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-slate-300">آخرین بررسی فرصت‌های اصلی</p>
+                    <span className="shrink-0 rounded-md bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200">اجرای واقعی قفل است</span>
+                  </div>
                   {mainOpportunities ? (
                     <>
                       <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{mainOpportunities.screenable_count} / {mainOpportunities.candidate_count}</p>
@@ -3010,15 +3016,23 @@ export function TradingBotPanel() {
               <section data-bot-section="dashboard-positions" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">موقعیت‌های باز حساب نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موقعیت‌های خارجی حساب؛ در آمار عملکرد ربات محاسبه نمی‌شوند.</p></div><button type="button" onClick={() => setActiveBotView("main")} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-slate-300">جزئیات حساب</button></div>
                 {positionsLoadError ? <p className="mt-3 rounded-lg border border-rose-400/15 bg-rose-400/[0.04] p-3 text-xs text-rose-200">دریافت موقعیت‌ها ناموفق بود؛ دوباره تلاش کنید.</p> : !positionsLoaded ? <p className="mt-3 rounded-lg bg-[#0b1822] p-3 text-xs text-slate-400">در حال دریافت موقعیت‌ها…</p> : sortedMainPositions.length ? (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                     {sortedMainPositions.slice(0, 6).map((item) => {
                       const pnl = externalPositionPnlAmount(item);
                       const pnlPct = externalPositionPnlPercent(item);
-                      return <div key={item.id} className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                        <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</span><span className={`text-[10px] font-bold ${item.side === "short" || item.side === "sell" ? "text-rose-300" : "text-emerald-300"}`}>{item.side === "short" || item.side === "sell" ? "فروش" : "خرید"}</span></div>
-                        <p className="mt-2 text-[10px] text-slate-400">وثیقه {item.collateral ?? "—"} · اهرم {item.leverage ?? "—"}x</p>
-                        <p className="mt-1 text-[10px] text-slate-500">ورود {item.entryPrice ?? "—"} · لیکویید {item.liquidationPrice ?? "—"}</p>
-                        <p className={`mt-2 font-mono text-sm font-bold ${pnl === null ? "text-slate-400" : pnlToneClass(String(pnl))}`} dir="ltr">{pnl === null ? "—" : `${pnl > 0 ? "+" : ""}${formatExternalPnlAmount(pnl, item.dstCurrency)} ${String(item.dstCurrency || "").toUpperCase()}`}{pnlPct === null ? "" : <span className="mr-1 text-[10px]">({pnlPct > 0 ? "+" : ""}{pnlPct.toFixed(2)}%)</span>}</p>
+                      const isShort = item.side === "short" || item.side === "sell";
+                      return <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-gradient-to-br from-[#132536] to-[#0b1823] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
+                        <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${isShort ? "bg-rose-500/10 text-rose-300" : "bg-emerald-500/10 text-emerald-300"}`}>{isShort ? "فروش" : "خرید"}</span></div>
+                        <div className="mt-1.5 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[9px] text-slate-500">اهرم {item.leverage ?? "—"}x · ورود <span className="font-mono" dir="ltr">{item.entryPrice ?? "—"}</span></p>
+                            <p className="mt-1 text-[10px] leading-5 text-slate-300">وثیقه <span className="font-mono" dir="ltr">{item.collateral ?? "—"}</span> · لیکویید <span className="font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</span></p>
+                          </div>
+                          <div className="shrink-0 text-left">
+                            <p className={`font-mono text-xs font-bold ${pnl === null ? "text-slate-400" : pnlToneClass(String(pnl))}`} dir="ltr">{pnl === null ? "—" : `${pnl > 0 ? "+" : ""}${formatExternalPnlAmount(pnl, item.dstCurrency)} ${String(item.dstCurrency || "").toUpperCase()}`}</p>
+                            {pnlPct === null ? null : <p className={`mt-0.5 font-mono text-[9px] ${pnl === null ? "text-slate-400" : pnlToneClass(String(pnl))}`} dir="ltr">({pnlPct > 0 ? "+" : ""}{pnlPct.toFixed(2)}%)</p>}
+                          </div>
+                        </div>
                       </div>;
                     })}
                   </div>
@@ -3154,7 +3168,7 @@ export function TradingBotPanel() {
       `}</style>
 
       {activeBotView === "guide" && (
-        <nav aria-label="زیر‌بخش‌های راهنمای ربات" className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
+        <nav aria-label="زیر‌بخش‌های راهنمای ربات" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
           {([{id:"general",label:"راهنمای کلی"},{id:activeAccountMode === "paper" ? "demo" : "main",label:activeAccountMode === "paper" ? "راهنمای دمو" : "راهنمای حساب اصلی"}] as const).map((item) => {
             const selected = guideSubtab === item.id;
             return <button key={item.id} type="button" aria-pressed={selected} onClick={() => setGuideSubtab(item.id)} className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"}`}>{item.label}</button>;
@@ -3167,14 +3181,14 @@ export function TradingBotPanel() {
         </div>
       )}
       {activeBotView === "reports" && reportsSubtab === "main" && (
-        <section className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5" aria-labelledby="bot-main-report-title">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4" aria-labelledby="bot-main-report-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 id="bot-main-report-title" className="text-sm font-bold text-white">گزارش معاملات اصلی</h3><p className="mt-1 text-[11px] text-slate-400">گزارش فقط از معاملات واقعی تأییدشده نوبیتکس ساخته می‌شود.</p></div>
             <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">در انتظار فعال‌سازی ایمن</span>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد حساب اصلی">
+          <div className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد حساب اصلی">
             {["معاملات بسته‌شده", "نرخ برد", "سود/زیان خالص", "میانگین سود هر معامله", "ضریب سودآوری", "حداکثر افت سرمایه"].map((label) => (
-              <div key={label} className="flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+              <div key={label} className="flex min-h-[96px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
                 <p className="text-[10px] leading-4 text-slate-400">{label}</p>
                 <p className="mt-2 font-mono text-sm font-bold text-slate-500" dir="ltr">—</p>
                 <p className="mt-1 text-[9px] leading-4 text-slate-500">پس از ثبت معاملات واقعی</p>
