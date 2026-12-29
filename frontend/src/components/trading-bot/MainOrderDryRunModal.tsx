@@ -29,6 +29,10 @@ export interface MainOrderDryRunModalProps {
   takeProfits?: Array<string | number | null> | null;
   feeRatePerSidePct?: number;
   preflight?: MainDryRunPreflightSummary | null;
+  dryRunStatus?: string | null;
+  gateBlocker?: string | null;
+  loading?: boolean;
+  error?: string | null;
 }
 
 const BLOCKER_LABELS_FA: Record<string, string> = {
@@ -105,6 +109,10 @@ export default function MainOrderDryRunModal({
   takeProfits,
   feeRatePerSidePct = 0.13,
   preflight,
+  dryRunStatus,
+  gateBlocker,
+  loading = false,
+  error,
 }: MainOrderDryRunModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -135,6 +143,16 @@ export default function MainOrderDryRunModal({
     { label: "TP2", allocation: "30%", price: takeProfits?.[1] ?? null },
     { label: "TP3", allocation: "20%", price: takeProfits?.[2] ?? null },
   ];
+
+  const statusLabel =
+    dryRunStatus === "dry_run_ready"
+      ? "پیش‌نمایش آماده بررسی"
+      : dryRunStatus === "preflight_blocked"
+        ? "پیش‌بررسی متوقف شد"
+        : dryRunStatus
+          ? dryRunStatus
+          : null;
+  const gateBlockerNote = blockerLabel(gateBlocker);
 
   return (
     <div
@@ -175,6 +193,30 @@ export default function MainOrderDryRunModal({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {loading ? (
+            <div className="rounded-lg border border-white/[0.08] bg-[#101d2a] px-3 py-2 text-[11px] text-slate-300">
+              در حال محاسبه پیش‌نمایش فقط‌خواندنی…
+            </div>
+          ) : error ? (
+            <div className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              {error}
+            </div>
+          ) : statusLabel ? (
+            <div
+              className={`rounded-lg border px-3 py-2 text-[11px] ${
+                dryRunStatus === "dry_run_ready"
+                  ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                  : dryRunStatus === "preflight_blocked"
+                    ? "border-amber-400/25 bg-amber-500/10 text-amber-200"
+                    : "border-white/[0.08] bg-[#101d2a] text-slate-200"
+              }`}
+            >
+              <span className="font-bold">{statusLabel}</span>
+              {gateBlockerNote ? (
+                <span className="mr-2 text-[10px] opacity-90">({gateBlockerNote})</span>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">نماد</p>
