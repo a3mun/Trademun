@@ -489,6 +489,40 @@ def test_nightly_cache_maintenance_tombstones_alerts_and_prunes_disposable_event
         assert "scan-fresh" in event_keys
         assert "entry-old" in event_keys
 
+def test_write_worker_cycle_stats_persists_and_clears_safe_last_cycle_error(monkeypatch, tmp_path):
+    from api import config
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    status_path = tmp_path / "data" / "scheduler_status.json"
+
+    scheduler_worker.write_worker_cycle_stats(
+        "trading_bot_paper_position_manager",
+        {"daily_baseline_errors": 1},
+        status="error",
+        last_error="daily_baseline_errors",
+    )
+    payload = json.loads(status_path.read_text(encoding="utf-8"))
+    assert payload["worker_jobs"]["trading_bot_paper_position_manager"]["last_cycle_error"] == "daily_baseline_errors"
+
+    scheduler_worker.write_worker_cycle_stats(
+        "trading_bot_paper_position_manager",
+        {"daily_baseline_errors": 0},
+        status="success",
+    )
+    payload = json.loads(status_path.read_text(encoding="utf-8"))
+    assert payload["worker_jobs"]["trading_bot_paper_position_manager"]["last_cycle_error"] is None
+
+
+def test_auto_entry_job_registers_initial_next_run_time():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "api" / "scheduler_worker.py").read_text(encoding="utf-8")
+    marker = 'id="trading_bot_paper_auto_entry"'
+    idx = source.index(marker)
+    snippet = source[idx : idx + 300]
+    assert "next_run_time=" in snippet
+
+
 def test_nightly_cache_maintenance_prunes_resolved_signals_beyond_1000(monkeypatch):
     from datetime import datetime, timedelta, timezone
     from sqlmodel import SQLModel, Session, create_engine, select
