@@ -1,4 +1,13 @@
 # تحویل جاری پروژه Trademun
+## یکسان‌سازی ساختار و ظاهر UI دمو و اصلی (2026-12-29)
+
+- **کامیت:** `c3e1c8f` — `frontend/src/components/trading-bot/TradingBotPanel.tsx`
+- **اصلاحات هم‌ترازی بصری (بدون جعل داده واقعی و بدون باز کردن قفل‌های Main):**
+  1. `dashboard-monitoring` (حالت اصلی): افزودن بج‌های وضعیت هم‌شکل با دمو (`فقط‌خواندنی` و `اجرای واقعی قفل است`) و `min-w-0` به هر دو کارت.
+  2. `dashboard-positions` (حالت اصلی): یکسان‌سازی گرید (`grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3`)، پس‌زمینه کارت گرادیانتی تیره، بج جهت خرید/فروش، و چیدمان دو‌ستونه اطلاعات/سود و زیان با `dir="ltr"` هم‌شکل با دمو.
+  3. زیرتب `guide` (`راهنما`): اصلاح `grid-cols-3` به `grid-cols-2` تا دو دکمه نمایش‌داده‌شده در هر دو حالت دمو و اصلی بدون ستون خالی هم‌تراز شوند.
+  4. `reports` (حالت اصلی): یکسان‌سازی کارت بیرونی (`border-white/[0.08] bg-[#101d2a] p-3 sm:p-4`)، گرید شاخص‌ها (`grid-cols-1 min-[420px]:grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4`) و ارتفاع حداقلی (`min-h-[96px]`) با بخش گزارش دمو؛ با حفظ بج `در انتظار فعال‌سازی ایمن` و مقادیر واقعی `—`.
+- **قفل‌های امنیتی حفظ‌شده:** `execution_authorized=false`, `live_orders_enabled=false`, `mode="semi_auto"`, `manual_approval_required=true`, `withdrawals_enabled=false`. هیچ فایل Forex یا هسته تحلیل تغییر نکرد.
 ## رفع ریشه‌ای `latest_closed_candle_stale` در `trading_bot_paper_position_manager` (2026-12-29)
 
 - **کشف زنده روی `7ec2281d`:** در `data/scheduler_status.json`، دقیقاً مقدار `last_cycle_error: "latest_closed_candle_stale"` ثبت شد (`sessions_seen=2`, `positions_seen=7`, `skipped=5`, `skip_no_new_closed_candles=5`, `errors=2`, `daily_baseline_errors=0`).
