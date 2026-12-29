@@ -4,7 +4,7 @@ This module does not submit, reserve, amend, or cancel exchange orders.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -26,6 +26,112 @@ def _decimal(value: Any, code: str, *, positive: bool = False) -> Decimal:
     return result
 
 
+def _parse_aware_timestamp(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        raw = value.strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            parsed = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def _evaluate_order_book_snapshot(
+    *,
+    order_book_snapshot: dict[str, Any] | None,
+    side: str,
+    required_notional_usdt: Decimal | None,
+    reference_now: datetime,
+    max_order_book_age_seconds: int,
+) -> tuple[bool, str | None]:
+    if order_book_snapshot is None:
+        return False, "order_book_snapshot_missing"
+    if not isinstance(order_book_snapshot, dict):
+        return False, "order_book_snapshot_invalid"
+    if isinstance(max_order_book_age_seconds, bool) or not isinstance(max_order_book_age_seconds, int) or max_order_book_age_seconds <= 0:
+        return False, "order_book_max_age_invalid"
+    observed_at = _parse_aware_timestamp(order_book_snapshot.get("observed_at"))
+    if observed_at is None:
+        return False, "order_book_timestamp_invalid"
+    age_seconds = (reference_now - observed_at).total_seconds()
+    if age_seconds < -2 or age_seconds > max_order_book_age_seconds:
+        return False, "order_book_snapshot_stale"
+    try:
+        best_bid = _decimal(order_book_snapshot.get("best_bid"), "invalid", positive=True)
+        best_ask = _decimal(order_book_snapshot.get("best_ask"), "invalid", positive=True)
+    except MainAccountPreflightError:
+        return False, "order_book_crossed_or_invalid"
+    if best_ask <= best_bid:
+        return False, "order_book_crossed_or_invalid"
+    liquidity_raw = order_book_snapshot.get("top_liquidity_usdt")
+    if liquidity_raw is None:
+        qty_key = "best_ask_qty" if side == "buy" else "best_bid_qty"
+        price_ref = best_ask if side == "buy" else best_bid
+        try:
+            qty = _decimal(order_book_snapshot.get(qty_key), "invalid", positive=True)
+        except MainAccountPreflightError:
+            return False, "order_book_depth_unavailable"
+        top_liquidity_usdt = qty * price_ref
+    else:
+        try:
+            top_liquidity_usdt = _decimal(liquidity_raw, "invalid", positive=True)
+        except MainAccountPreflightError:
+            return False, "order_book_depth_insufficient"
+    if required_notional_usdt is not None and top_liquidity_usdt < required_notional_usdt:
+        return False, "order_book_depth_insufficient"
+    return True, None
+
+
+def _evaluate_final_risk(
+    *,
+    risk_estimate: dict[str, Any] | None,
+    direction: str,
+    allocation_usdt: Decimal,
+    next_trade_margin_usdt: Decimal,
+    settings: dict[str, Any],
+    daily_realized_loss_usdt: Decimal,
+) -> tuple[bool, str | None, Decimal | None]:
+    if risk_estimate is None:
+        return False, "final_risk_estimate_missing", None
+    if not isinstance(risk_estimate, dict):
+        return False, "final_risk_estimate_invalid", None
+    try:
+        entry_price = _decimal(risk_estimate.get("entry_price"), "invalid", positive=True)
+        stop_loss_price = _decimal(risk_estimate.get("stop_loss_price"), "invalid", positive=True)
+        notional_usdt = _decimal(risk_estimate.get("notional_usdt"), "invalid", positive=True)
+        required_margin_usdt = _decimal(risk_estimate.get("required_margin_usdt"), "invalid", positive=True)
+        fee_rate_raw = risk_estimate.get("fee_rate_per_side", settings.get("fee_rate", "0.0013"))
+        fee_rate = _decimal(fee_rate_raw, "invalid")
+        risk_per_trade_pct = _decimal(settings.get("risk_per_trade_pct"), "invalid", positive=True)
+        max_daily_loss_pct = _decimal(settings.get("max_daily_loss_pct"), "invalid", positive=True)
+    except MainAccountPreflightError:
+        return False, "final_risk_inputs_invalid", None
+    if fee_rate < 0 or fee_rate > Decimal("0.1"):
+        return False, "final_risk_fee_rate_invalid", None
+    if (direction == "long" and stop_loss_price >= entry_price) or (direction == "short" and stop_loss_price <= entry_price):
+        return False, "final_risk_stop_loss_orientation_invalid", None
+    if required_margin_usdt > next_trade_margin_usdt:
+        return False, "final_risk_margin_exceeded", notional_usdt
+    round_trip_fee_usdt = notional_usdt * fee_rate * Decimal("2")
+    stop_distance_ratio = abs(entry_price - stop_loss_price) / entry_price
+    estimated_sl_loss_usdt = (notional_usdt * stop_distance_ratio) + round_trip_fee_usdt
+    max_trade_risk_usdt = allocation_usdt * (risk_per_trade_pct / Decimal("100"))
+    if estimated_sl_loss_usdt > max_trade_risk_usdt:
+        return False, "final_risk_per_trade_exceeded", notional_usdt
+    max_daily_loss_usdt = allocation_usdt * (max_daily_loss_pct / Decimal("100"))
+    if estimated_sl_loss_usdt + max(Decimal("0"), daily_realized_loss_usdt) > max_daily_loss_usdt:
+        return False, "final_risk_daily_loss_exceeded", notional_usdt
+    return True, None, notional_usdt
+
+
 def build_main_account_preflight(
     *,
     market: dict[str, Any],
@@ -38,6 +144,9 @@ def build_main_account_preflight(
     delegation_payload: dict[str, Any],
     open_margin_orders: Any,
     now: datetime | None = None,
+    order_book_snapshot: dict[str, Any] | None = None,
+    risk_estimate: dict[str, Any] | None = None,
+    max_order_book_age_seconds: int = 15,
 ) -> dict[str, Any]:
     """Evaluate live account constraints without authorizing an order."""
     side = {"long": "buy", "short": "sell"}.get(str(direction).lower())
@@ -165,6 +274,34 @@ def build_main_account_preflight(
         "daily_loss_capacity_available": not daily_loss["daily_loss_limit_reached"],
     }
     ready = all(checks.values())
+    reference_now = (
+        now.astimezone(timezone.utc)
+        if isinstance(now, datetime) and now.tzinfo is not None and now.utcoffset() is not None
+        else datetime.now(timezone.utc)
+    )
+    daily_loss_raw = daily_loss.get("daily_realized_loss_usdt") or "0"
+    try:
+        daily_loss_usdt = _decimal(daily_loss_raw, "invalid")
+    except MainAccountPreflightError:
+        daily_loss_usdt = Decimal("0")
+    final_risk_checked, final_risk_blocker, required_notional_usdt = _evaluate_final_risk(
+        risk_estimate=risk_estimate,
+        direction=direction,
+        allocation_usdt=allocation,
+        next_trade_margin_usdt=next_trade_margin,
+        settings=settings,
+        daily_realized_loss_usdt=daily_loss_usdt,
+    )
+    order_book_checked, order_book_blocker = _evaluate_order_book_snapshot(
+        order_book_snapshot=order_book_snapshot,
+        side=side,
+        required_notional_usdt=required_notional_usdt,
+        reference_now=reference_now,
+        max_order_book_age_seconds=max_order_book_age_seconds,
+    )
+    checks["order_book_verified"] = order_book_checked
+    checks["final_risk_verified"] = final_risk_checked
+    ready_for_manual_review = ready and order_book_checked and final_risk_checked
     base_currency = symbol.removesuffix("USDT")
     return {
         "market_symbol": symbol,
@@ -184,14 +321,17 @@ def build_main_account_preflight(
         **daily_loss,
         "checks": checks,
         "account_preflight_passed": ready,
-        "ready_for_manual_review": False,
-        "order_book_checked": False,
-        "final_risk_checked": False,
+        "ready_for_manual_review": ready_for_manual_review,
+        "order_book_checked": order_book_checked,
+        "order_book_blocker": order_book_blocker,
+        "final_risk_checked": final_risk_checked,
+        "final_risk_blocker": final_risk_blocker,
         "execution_authorized": False,
+        "live_orders_enabled": False,
         "live_order_submitted": False,
         "funds_reserved": False,
         "note": (
-            "این نتیجه فقط پیش‌بررسی حساب است؛ برای محاسبه حجم نهایی، قیمت و عمق سفارش "
-            "باید تازه‌سازی شود؛ این کنترل هنوز عمق بازار و ریسک نهایی را نمی‌سنجد و مجوز سفارش نیست."
+            "این نتیجه فقط پیش‌بررسی read-only است و مجوز ارسال سفارش واقعی نیست؛ "
+            "برای تأیید دستی باید حساب، عمق دفتر سفارش تازه و ریسک نهایی همگی تأیید شوند."
         ),
     }
