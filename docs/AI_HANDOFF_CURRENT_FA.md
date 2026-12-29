@@ -1,4 +1,12 @@
-# تحویل جاری پروژه Trademun
+# تحویل جاری پروژهTrademun
+## مرحله 5B: اندپوینت فقط‌خواندنی Dry-Run Preview و اتصال مودال (2026-12-29)
+
+- **کامیت اندپوینت:** `fc320b9` (`api/routers/trading_bot.py`) — افزودن `POST /trading-bot/main/dry-run-preview` فقط‌خواندنی با بررسی preflight، تازگی دفتر سفارش و طرح OCO.
+- **کامیت مودال:** `09b0f06` (`frontend/src/components/trading-bot/MainOrderDryRunModal.tsx`) — نمایش پیش‌نمایش بدون ارسال سفارش واقعی و قفل نگه‌داشتن دکمه ارسال زنده.
+- **کامیت اتصال پنل:** `39c355a` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`) — اتصال مودال Dry-Run در پنل ربات معامله‌گر.
+- **کامیت تست‌ها:** `b894a21` (`tests/test_main_step5b_dry_run_endpoint.py`) — تست احراز هویت، پاسخ معتبر `dry_run_ready`، بلوک شدن دفتر سفارش قدیمی (`preflight_blocked`)، رد جهت نامعتبر استاپ‌لاس، عدم فراخوانی متدهای نوشتن Nobitex و قفل بودن دکمه ارسال زنده در مودال.
+- **قفل‌های ایمنی سخت (همگی قفل):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true` و `withdrawals_enabled=false`.
+- **وضعیت لیست مجاز:** `_TRADE_ALLOWLIST` در `NobitexApiKeyClient._send()` دست‌نخورده باقی مانده است.
 ## مرحله 5A (PR 2E-prep): ارکستراتور ورود دستی و سیاست دروازه با تأیید مالک (29-12-2026)
 
 - **کامیت ارکستراتور:** `b9bdf04` (`services/trading_bot_main_orchestrator.py`)
