@@ -522,3 +522,15 @@
 - Exact CI on `cc613e7` (**8 / 8 passed**):
   - `Trading bot foundation validation #6430` (Run ID `52405211290`, Success, `4m 52s`): `signal-analytics-tests` `744/0/0`, `full-backend-tests` (Ubuntu/Windows/Py3.14) `1551/0/6`, `shared-cache-postgres-integration` `6/0/0`, `frontend-build` Success (incl. Lighthouse), `deployment-audit-script` `11/0/0`.
   - `Graphify project knowledge map #2738` (Run ID `52405213112`, Success, `37s`).
+## Local SL Closure Confirmation & Scheduler Observability Batch (`8ac0369` -> `c63f59e`)
+- Starting HEAD: `8ac0369`; latest green CI code SHA: `c63f59e` (PR #18 OPEN & DRAFT against `feature/trading-bot-nobitex-v1`).
+- Live local milestone confirmed by user on `8ac0369`: running `python -m api.scheduler_worker` alongside `uvicorn api.main:app --reload --port 8001` switched `خروج لحظه‌ای` to `در حال اجرا` (`13:11:55`) and **closed Stop Loss positions live locally**! (Note: `Issue #17` server/production proof remains honestly open.)
+- New commits:
+  - `f51360d` + `52210a1` (`api/scheduler_worker.py`):
+  - - Added optional `last_error: str | None = None` to `write_worker_cycle_stats(...)`, storing safe compact `last_cycle_error` (max 120 chars, no tracebacks/secrets) on error and clearing to `None` on success.
+    - Passed `daily_baseline_errors` / `position_cycle_errors` from `run_paper_position_management()` and `auto_entry_cycle_errors` / exception class name from `run_paper_auto_entry_cycle()`.
+    - Configured `next_run_time=datetime.now(timezone.utc) + timedelta(seconds=15)` on `trading_bot_paper_auto_entry` so `ورود خودکار سرور` runs ~15s after startup instead of waiting 5 full minutes.
+    - `00c1485` + `c63f59e` (`tests/test_scheduler_worker_logging.py`): added 2 unit tests (`test_write_worker_cycle_stats_persists_and_clears_safe_last_cycle_error` and `test_auto_entry_job_registers_initial_next_run_time`).
+    - Exact CI on `c63f59e` (**8 / 8 passed**):
+    - `Trading bot foundation validation #6438` (Run ID `52501348611`, Success, `4m 33s`): `signal-analytics-tests` `746/0/0` (`738` + `8`), `full-backend-tests` (Ubuntu/Windows/Py3.14) `1555/0/6`, `shared-cache-postgres-integration` `6/0/0`, `frontend-build` Success, `deployment-audit-script` `11/0/0`.
+    - `Graphify project knowledge map #2746` (Run ID `52501348638`, Success, `28s`).
