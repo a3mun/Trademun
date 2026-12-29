@@ -5174,3 +5174,229 @@ def get_main_gate_status(
         "owner_activation_required": not policy.execution_authorized,
     }
 
+
+class MainManualEntryRequest(MainDryRunPreviewRequest):
+    manual_approval_confirmed: bool = False
+
+def _resolve_main_execution_callbacks(
+    *,
+    user: User,
+    body: MainManualEntryRequest,
+) -> dict[str, Any]:
+    """Resolve live exchange callbacks for a main-account manual entry."""
+    del user, body
+    raise HTTPException(
+        status_code=409,
+        detail={
+            "blocker": "nobitex_api_key_not_configured",
+            "execution_authorized": True,
+            "live_orders_enabled": True,
+        },
+    )
+
+
+@router.post("/main/manual-entry")
+def main_manual_entry(
+    body: MainManualEntryRequest,
+    user: User = Depends(get_current_user_detached),
+) -> dict[str, Any]:
+    """Gated live manual entry endpoint for a main account."""
+    from datetime import datetime, timezone
+    from decimal import Decimal, ROUND_HALF_UP
+    from services.trading_bot_main_orchestrator import (
+        load_main_manual_gate_policy_from_env,
+        run_manual_entry_cycle,
+    )
+    from services.trading_bot_main_preflight import MainAccountPreflightError
+
+    policy = load_main_manual_gate_policy_from_env()
+    if not policy.execution_authorized or not policy.live_orders_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "execution_not_authorized",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+    if not body.manual_approval_confirmed:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "manual_approval_not_confirmed",
+                "execution_authorized": policy.execution_authorized,
+                "live_orders_enabled": policy.live_orders_enabled,
+            },
+        )
+
+    symbol = body.symbol.strip().upper()
+    if not symbol:
+        raise HTTPException(status_code=422, detail="invalid_symbol")
+    if symbol.endswith("USDT") and len(symbol) > 4:
+        src_currency = symbol[:-4]
+        dst_currency = "USDT"
+    else:
+        src_currency = symbol
+        dst_currency = "USDT"
+
+    entry_price = Decimal(str(body.entry_price))
+    stop_loss = Decimal(str(body.stop_loss))
+    if body.side == "long" and stop_loss >= entry_price:
+        raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
+    if body.side == "short" and stop_loss <= entry_price:
+        raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
+
+    price_step = Decimal(str(body.price_step))
+
+    def _round_price(value: Decimal) -> Decimal:
+        steps = (value / price_step).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        return steps * price_step
+
+    if body.take_profits is None:
+        risk = abs(entry_price - stop_loss)
+        if body.side == "long":
+            tps_dec = [_round_price(entry_price + risk * Decimal(str(m))) for m in (1, 2, 3)]
+        else:
+            tps_dec = [_round_price(entry_price - risk * Decimal(str(m))) for m in (1, 2, 3)]
+    else:
+        if len(body.take_profits) != 3:
+            raise HTTPException(status_code=422, detail="take_profits_must_have_3_targets")
+        tps_dec = [Decimal(str(tp)) for tp in body.take_profits]
+    tps = [float(tp) for tp in tps_dec]
+
+    leverage = Decimal(str(body.leverage))
+    margin_usdt = Decimal(str(body.margin_usdt))
+    fee_rate = Decimal(str(body.fee_rate_per_side))
+    notional_usdt = margin_usdt * leverage
+    position_size = notional_usdt / entry_price
+    exchange_side = "buy" if body.side == "long" else "sell"
+
+    snapshot = body.account_snapshot if isinstance(body.account_snapshot, dict) else {}
+    market_input = body.market if isinstance(body.market, dict) else {}
+    market = {
+        "symbol": symbol,
+        "src_currency": src_currency,
+        "dst_currency": dst_currency,
+        "market_active": market_input.get("market_active", True),
+        "pool_status": market_input.get("pool_status", "active"),
+        "buy_enabled": market_input.get("buy_enabled", True),
+        "sell_enabled": market_input.get("sell_enabled", True),
+        "max_leverage": market_input.get("max_leverage", float(leverage)),
+    }
+
+    settings_input = snapshot.get("settings") if isinstance(snapshot.get("settings"), dict) else {}
+    settings_payload = {
+        "symbols": settings_input.get("symbols", [symbol]),
+        "direction": settings_input.get("direction", body.side),
+        "max_leverage": settings_input.get("max_leverage", str(leverage)),
+        "allocation_usdt": settings_input.get("allocation_usdt", str(margin_usdt)),
+        "max_margin_per_trade_usdt": settings_input.get("max_margin_per_trade_usdt", str(margin_usdt)),
+        "max_concurrent_positions": settings_input.get("max_concurrent_positions", 1),
+        "risk_per_trade_pct": settings_input.get("risk_per_trade_pct", "2.0"),
+        "max_daily_loss_pct": settings_input.get("max_daily_loss_pct", "5.0"),
+        "fee_rate": settings_input.get("fee_rate", str(fee_rate)),
+    }
+
+    margin_wallet_payload = snapshot.get("margin_wallet_payload") or {
+        "status": "ok",
+        "simulated_input": True,
+        "wallets": [{"currency": "usdt", "activeBalance": str(margin_usdt)}],
+    }
+    positions_payload = snapshot.get("positions_payload") or {
+        "status": "ok",
+        "hasNext": False,
+        "positions": [],
+    }
+    past_positions_payload = snapshot.get("past_positions_payload") or {
+        "status": "ok",
+        "hasNext": False,
+        "positions": [],
+    }
+    default_limit = notional_usdt if exchange_side == "buy" else position_size
+    delegation_payload = snapshot.get("delegation_payload") or {
+        "status": "ok",
+        "limits": {exchange_side: [{"leverage": str(leverage), "limit": str(default_limit)}]},
+    }
+    open_margin_orders = snapshot.get("open_margin_orders", 0)
+
+    risk_estimate = {
+        "entry_price": str(entry_price),
+        "stop_loss_price": str(stop_loss),
+        "notional_usdt": str(notional_usdt),
+        "required_margin_usdt": str(margin_usdt),
+        "fee_rate_per_side": str(fee_rate),
+    }
+
+    preflight_kwargs = {
+        "market": market,
+        "direction": body.side,
+        "leverage": str(leverage),
+        "settings": settings_payload,
+        "margin_wallet_payload": margin_wallet_payload,
+        "positions_payload": positions_payload,
+        "past_positions_payload": past_positions_payload,
+        "delegation_payload": delegation_payload,
+        "open_margin_orders": open_margin_orders,
+        "now": datetime.now(timezone.utc),
+        "order_book_snapshot": body.order_book_snapshot,
+        "risk_estimate": risk_estimate,
+        "max_order_book_age_seconds": 15,
+    }
+    oco_plan_kwargs = {
+        "side": body.side,
+        "position_liability": str(position_size),
+        "current_price": str(entry_price),
+        "stop_price": str(stop_loss),
+        "take_profit_prices": [str(tp) for tp in tps],
+        "amount_step": str(body.amount_step),
+        "price_step": str(body.price_step),
+        "min_notional": str(body.min_notional),
+        "liability_in_order": "0",
+    }
+
+    callbacks = _resolve_main_execution_callbacks(user=user, body=body)
+
+    try:
+        cycle = run_manual_entry_cycle(
+            policy=policy,
+            user_id=str(user.id),
+            manual_approval_confirmed=True,
+            dry_run=False,
+            order_margin_usdt=body.margin_usdt,
+            preflight_kwargs=preflight_kwargs,
+            oco_plan_kwargs=oco_plan_kwargs,
+            **callbacks,
+        )
+    except (MainAccountPreflightError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    pf = cycle.get("preflight") or {}
+    preflight_summary = {
+        "account_preflight_passed": pf.get("account_preflight_passed", False),
+        "order_book_checked": pf.get("order_book_checked", False),
+        "order_book_blocker": pf.get("order_book_blocker"),
+        "final_risk_checked": pf.get("final_risk_checked", False),
+        "final_risk_blocker": pf.get("final_risk_blocker"),
+        "ready_for_manual_review": pf.get("ready_for_manual_review", False),
+        "execution_authorized": policy.execution_authorized,
+        "live_orders_enabled": policy.live_orders_enabled,
+        "checks": pf.get("checks", {}),
+    }
+
+    return {
+        "ok": True,
+        "status": cycle.get("status"),
+        "preflight": preflight_summary,
+        "gate": cycle.get("gate", {}),
+        "order_submitted": bool(cycle.get("order_submitted", False)),
+        "exchange_order_id": cycle.get("exchange_order_id"),
+        "place_protective_oco": bool(cycle.get("place_protective_oco", False)),
+        "reconciliation": cycle.get("reconciliation"),
+        "submitted_oco_legs": cycle.get("submitted_oco_legs", []),
+        "audit_events": cycle.get("audit_events", []),
+        "mode": "semi_auto",
+        "manual_approval_required": True,
+        "withdrawals_enabled": False,
+        "execution_authorized": policy.execution_authorized,
+        "live_orders_enabled": policy.live_orders_enabled,
+    }
