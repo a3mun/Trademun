@@ -119,7 +119,7 @@ class NobitexApiKeyClient:
         method = method.upper()
         dynamic_position_close = method == "POST" and re.fullmatch(r"/positions/\d+/close", path)
         dynamic_position_status = method == "GET" and re.fullmatch(r"/positions/\d+/status", path)
-       is_trade_endpoint = (method, path) in _TRADE_ALLOWLIST or bool(dynamic_position_close)
+        is_trade_endpoint = (method, path) in _TRADE_ALLOWLIST or bool(dynamic_position_close)
         if is_trade_endpoint:
             if not self._allow_live_trade():
                 raise NobitexApiKeyError("live_order_execution_disabled_pending_owner_approval")
