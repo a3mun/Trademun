@@ -8,10 +8,11 @@ end-to-end before any owner-approved activation.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from services.trading_bot_main_audit_log import build_main_audit_event
 from services.trading_bot_main_execution import (
@@ -33,6 +34,7 @@ AMBIGUOUS_ERROR_CODES = frozenset(
         "nobitex_server_error",
     }
 )
+LIVE_SEMI_AUTO_ENV_VAR = "TRADEMUN_LIVE_SEMI_AUTO_ENABLED"
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,33 @@ class MainManualGatePolicy:
     allowed_user_ids: frozenset[str] = field(default_factory=frozenset)
     allowed_symbols: frozenset[str] = field(default_factory=frozenset)
     max_margin_per_order: Decimal | None = None
+    allow_all_subscribers: bool = False
+    allow_all_settings_symbols: bool = False
+    
+
+
+def is_live_semi_auto_env_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    source = os.environ if environ is None else environ
+    raw = str(source.get(LIVE_SEMI_AUTO_ENV_VAR, "")).strip().lower()
+    return raw in {"true", "1", "yes"}
+
+
+def load_main_manual_gate_policy_from_env(
+    environ: Mapping[str, str] | None = None,
+) -> MainManualGatePolicy:
+    """Load runtime semi-auto policy; strictly fail-closed unless env flag is enabled."""
+    if not is_live_semi_auto_env_enabled(environ):
+        return MainManualGatePolicy()
+    return MainManualGatePolicy(
+        execution_authorized=True,
+        live_orders_enabled=True,
+        manual_approval_required=True,
+        withdrawals_enabled=False,
+        mode="semi_auto",
+        allow_all_subscribers=True,
+        allow_all_settings_symbols=True,
+        max_margin_per_order=None,
+    )
 
 
 def _to_decimal(value: Any) -> Decimal | None:
@@ -82,12 +111,12 @@ def evaluate_manual_gate(
         return {"allowed": False, "blocker": "live_orders_disabled"}
 
     normalized_user = str(user_id or "").strip()
-    if not normalized_user or normalized_user not in policy.allowed_user_ids:
+    if not normalized_user or (not policy.allow_all_subscribers and normalized_user not in policy.allowed_user_ids:)
         return {"allowed": False, "blocker": "user_not_in_allowlist"}
 
     normalized_symbol = str(symbol or "").strip().upper()
     allowed_upper = {s.strip().upper() for s in policy.allowed_symbols if s and s.strip()}
-    if not normalized_symbol or normalized_symbol not in allowed_upper:
+    if not normalized_symbol or(not policy.allow_all_settings_symbols and  normalized_symbol not in allowed_upper):
         return {"allowed": False, "blocker": "symbol_not_in_allowlist"}
 
     margin = _to_decimal(order_margin_usdt)
