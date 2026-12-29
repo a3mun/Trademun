@@ -37,7 +37,7 @@ def _valid_payload(*, observed_at: str) -> dict:
             "best_bid": "49995",
             "best_ask": "50005",
             "top_liquidity_usdt": "10000",
-        },
+        }, "account_snapshot": {"settings": {"allocation_usdt": "1000"}},
     }
 
 
