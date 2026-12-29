@@ -1,5 +1,14 @@
 # تحویل جاری پروژهTrademun
 
+## مرحله 8: اتصال کلید رمزنگاری‌شده نوبیتکس کاربر و پیش‌بارگذاری اسنپ‌شات فقط‌خواندنی
+
+- **کامیت‌ها:**
+  - `91df922` (`services/trading_bot_main_snapshot_adapter.py`): افزودن آداپتر `fetch_live_read_only_dry_run_snapshots` برای فراخوانی صرفاً متدهای فقط‌خواندنی نوبیتکس (`list_wallets`، `list_positions`، `get_delegation_limit`، `get_open_order_count`) بدون هیچ‌گونه متد نوشتنی.
+  - `0cf52af` (`api/routers/trading_bot.py`): اتصال کلاینت ذخیره‌شده و رمزنگاری‌شده کاربر از طریق helperهای موجود مخزن (`get_nobitex_credential` و `build_exchange_client_for_user`) بدون ایجاد هیچ ذخیره‌سازی موازی برای کلیدها؛ اعمال بررسی fail-closed مجوزها (`WITHDRAW` -> `403 nobitex_api_key_withdraw_permission_forbidden`، نبود `TRADE` -> `403 nobitex_api_key_trade_permission_required`، نبود یا غیرفعال بودن کلید -> `409 nobitex_api_key_not_configured`). پارامتر `use_live_read_only_snapshot=False` به صورت پیش‌فرض سازگاری کامل با گذشته را حفظ می‌کند و در حالت `True` صرفاً پیش‌بارگذاری فقط‌خواندنی از طریق `fetch_live_read_only_dry_run_snapshots` انجام می‌شود.
+  - `623604d` (`tests/test_main_step8_real_key_wiring.py`): افزودن ۶ تست pytest بدون شبکه برای پوشش نبود کلید (`409`)، رد مجوز `WITHDRAW` (`403`)، رد نبود مجوز `TRADE` (`403`)، اجرای موفق با کلید صرفاً `TRADE` و حذف اسرار از `audit_events`، و مسیر پیش‌نمایش dry-run با `use_live_read_only_snapshot=True` (موفق `dry_run_ready` و `409` در نبود کلید).
+- **Invariantهای دائمی:** همه قفل‌های دائمی بدون تغییر باقی مانده‌اند (`TRADEMUN_LIVE_SEMI_AUTO_ENABLED` به صورت پیش‌فرض `false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`، بدون auto-retry، و `audit_events` بدون نشت اطلاعات حساس).
+
+
 ## مرحله 7: اندپوینت `POST /trading-bot/main/manual-entry` و بازگشایی مشروط مودال تأیید دستی
 
 - **کامیت‌ها:**
