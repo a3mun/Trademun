@@ -1089,6 +1089,61 @@ export function TradingBotPanel() {
   const [mainDryRunLoading, setMainDryRunLoading] = useState(false);
   const [mainDryRunError, setMainDryRunError] = useState<string | null>(null);
   const [mainDryRunData, setMainDryRunData] = useState<Record<string, unknown> | null>(null); const [mainGateStatus, setMainGateStatus] = useState<{ execution_authorized?: boolean; live_orders_enabled?: boolean; mode?: string; manual_approval_required?: boolean; withdrawals_enabled?: boolean; trade_allowlist_locked?: boolean; } | null>(null); useEffect(() => { if (activeAccountMode !== "main") return; let cancelled = false; api.get<{ execution_authorized?: boolean; live_orders_enabled?: boolean; mode?: string; manual_approval_required?: boolean; withdrawals_enabled?: boolean; trade_allowlist_locked?: boolean; }>("/trading-bot/main/gate-status").then((res) => { if (!cancelled) setMainGateStatus(res.data ?? null); }).catch(() => { if (!cancelled) setMainGateStatus(null); }); return () => { cancelled = true; }; }, [activeAccountMode]);
+  const [mainEntrySubmitting, setMainEntrySubmitting] = useState(false);
+
+  const handleConfirmMainManualEntry = async () => {
+    if (
+      mainGateStatus?.execution_authorized !== true ||
+      mainGateStatus?.live_orders_enabled !== true
+    ) {
+      return;
+    }
+    const candidate = (mainOpportunities?.ranked_candidates ?? []).find(
+      (item) =>
+        Boolean(item.market_symbol) &&
+        (item.direction === "long" || item.direction === "short") &&
+        item.entry_price !== null &&
+        item.entry_price !== undefined &&
+        String(item.entry_price).trim() !== "" &&
+        item.stop_loss !== null &&
+        item.stop_loss !== undefined &&
+        String(item.stop_loss).trim() !== "",
+    );
+    if (!candidate) {
+      return;
+    }
+    const payload: Record<string, unknown> = {
+      symbol: candidate.market_symbol,
+      side: candidate.direction,
+      entry_price: Number(candidate.entry_price),
+      stop_loss: Number(candidate.stop_loss),
+      leverage:
+        mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== ""
+          ? Number(mainSettings.max_leverage)
+          : 1,
+      margin_usdt:
+        mainSettings?.max_margin_per_trade_usdt !== undefined &&
+        mainSettings?.max_margin_per_trade_usdt !== ""
+          ? Number(mainSettings.max_margin_per_trade_usdt)
+          : 10,
+      manual_approval_confirmed: true,
+    };
+    setMainEntrySubmitting(true);
+    setMainDryRunError(null);
+    try {
+      const response = await api.post<Record<string, unknown>>(
+        "/trading-bot/main/manual-entry",
+        payload,
+      );
+      setMainDryRunData(response.data ?? null);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "خطا در ارسال سفارش واقعی";
+      setMainDryRunError(message);
+    } finally {
+      setMainEntrySubmitting(false);
+    }
+  };
 
   const dryRunPlan =
     mainDryRunData && typeof mainDryRunData.plan === "object" && mainDryRunData.plan !== null
@@ -4911,7 +4966,7 @@ export function TradingBotPanel() {
             <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>      <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} />
+      </Dialog>      <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
       </div>
     </section>
   );
