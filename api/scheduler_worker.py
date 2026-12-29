@@ -559,7 +559,7 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
     allowed_keys = (
         "sessions_seen", "positions_seen", "processed", "skipped",
         "enabled", "created", "blocked", "deferred",
-        "skip_no_new_closed_candles", "duplicates", "expired_positions",
+        "skip_no_new_closed_candles", "skip_stale_closed_candles", "duplicates", "expired_positions",
         "positions_closed", "take_profit_fills", "blocked_cost_profile",
         "daily_baseline_errors", "errors", "ambiguous_intrabar",
         "fills", "closed_positions", "partial_stops", "partial_take_profits",
