@@ -687,7 +687,7 @@ def run_paper_position_management():
         with Session(engine) as db:
             stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
         cycle_status = "error" if int(stats.get("errors") or 0) > 0 or int(stats.get("daily_baseline_errors") or 0) > 0 else "success"
-            cycle_error = ("daily_baseline_errors" if int(stats.get("daily_baseline_errors") or 0) > 0 else ("position_cycle_errors" if int(stats.get("errors") or 0) > 0 else None))
+        cycle_error = ("daily_baseline_errors" if int(stats.get("daily_baseline_errors") or 0) > 0 else ("position_cycle_errors" if int(stats.get("errors") or 0) > 0 else None))
         write_worker_cycle_stats("trading_bot_paper_position_manager", stats, status=cycle_status, last_error=cycle_error)
         if _should_log_periodic_worker_cycle(
             "paper_position",
