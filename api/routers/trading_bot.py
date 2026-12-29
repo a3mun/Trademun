@@ -5145,6 +5145,7 @@ def main_dry_run_preview(
         "withdrawals_enabled": False,
         "mode": "semi_auto",
         "manual_approval_required": True,
+        "audit_events": cycle.get("audit_events", []),
     }
 
 
