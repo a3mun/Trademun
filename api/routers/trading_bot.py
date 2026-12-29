@@ -5095,7 +5095,7 @@ def main_dry_run_preview(
         "delegation_payload": delegation_payload,
         "open_margin_orders": open_margin_orders,
         "now": datetime.now(timezone.utc),
-        "order_book_snapshot": body.order_book_snapshot,
+        "order_book_snapshot": order_book_snapshot,
         "risk_estimate": risk_estimate,
         "max_order_book_age_seconds": 15,
     }
