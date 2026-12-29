@@ -1,4 +1,20 @@
 # تحویل جاری پروژه Trademun
+
+## کشف زنده روی `1dc5eec1` و شفاف‌سازی `RuntimeError` در `trading_bot_paper_position_manager` (2026-12-29)
+
+- **نتیجه تایید محلی کاربر روی `1dc5eec1`:** `69 passed in 7.28s`؛ بدون تکرار درخواست‌های GET؛ لاگ `reason=missing_price` و `reason=stale_trade` با rate-limit صحیح کار می‌کند؛ `git diff -- frontend/AGENTS.md` فقط تغییر خودکار یک کلمه توسط Next.js dev (`the` → `this`) و بی‌خطر است.
+- **وضعیت زنده 4 جاب در `data/scheduler_status.json`:**
+  - `trading_bot_paper_auto_entry`: **success** (`last_error: null`, `ورود خودکار سرور: در حال اجرا`)
+  - `trading_bot_opportunity_scanner`: **success** (`last_error: null` — وضعیت خالی قبلاً رفع شد)
+  - `trading_bot_paper_quote_exit_manager`: **success** (`last_error: null`, `positions_seen=7`, `active_symbols=6`, `subscribed_symbols=6`)
+  - `trading_bot_paper_position_manager`: **error** (`sessions_seen=2`, `positions_seen=7`, `skipped=5`, `skip_no_new_closed_candles=5`, `errors=2`, `daily_baseline_errors=0`)
+- **ریشه‌یابی دقیق `last_error: "RuntimeError"`:**
+  - مقدار `last_error: "RuntimeError"` مربوط به `EVENT_JOB_ERROR` در `write_scheduler_status` بود که از `raise RuntimeError("paper_position_cycle_reported_errors")` در `api/scheduler_worker.py` (خط 704) ایجاد می‌شود، **نه** یک `RuntimeError` کنترل‌نشده داخل موتور.
+  - دو پوزیشن از 7 پوزیشن باز در مسیر پس از تشخیص کندل بسته جدید با خطای `PaperWorkerError` / `PaperPersistenceError` / `ValueError` یا استثنای دیگر برخورد کرده و `errors=2` را افزایش می‌دهند (5 پوزیشن دیگر به‌دلیل نبود کندل بسته جدید skip شدند).
+- **کامیت‌های این دور برای افشای دقیق کد خطای ایمن در `scheduler_status.json`:**
+  - `7a5ffde` — `services/trading_bot_paper_worker.py`: افزودن `last_error_code` به `stats` در `process_open_paper_positions()` و مقداردهی آن در هر 4 بلوک `except` (بدون تغییر رفتار rollback/ایزوله‌سازی).
+  - `7ffb5d3` — `api/scheduler_worker.py`: پاک‌سازی `last_error_code` به کاراکترهای مجاز `[A-Za-z0-9_:-]` (حداکثر 80 کاراکتر) و ارسال آن به `write_worker_cycle_stats(..., last_error=cycle_error)` به‌جای متن عمومی `"position_cycle_errors"`.
+
 ## به‌روزرسانی هم‌ترازی worker مستقل و تست fallback کاندیدها (2026-12-29) — HEAD قبلی `a2c8401`
 
 - **تایید قبلی کاربر روی `98a5f9d3`:** اجرای محلی pytest با نتیجه `65 passed in 7.69s` (`tests/test_frontend_api_dedup.py`, `tests/test_scheduler_worker_logging.py`, `tests/test_trading_bot_paper_worker.py`) و سبز شدن کامل CI روی `98a5f9d` (`52513164987` — 7/7 + Graphify `52513165047` — 1/1 = 8/8 سبز).
