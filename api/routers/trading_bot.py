@@ -5146,3 +5146,27 @@ def main_dry_run_preview(
         "mode": "semi_auto",
         "manual_approval_required": True,
     }
+
+
+@router.get("/main/gate-status")
+def get_main_gate_status(
+    user: User = Depends(get_current_user_detached),
+) -> dict[str, Any]:
+    """Return read-only Main/Live manual gate defaults and safety locks."""
+    from services.trading_bot_main_orchestrator import MainManualGatePolicy
+
+    policy = MainManualGatePolicy()
+    return {
+        "ok": True,
+        "user_id": str(user.id),
+        "execution_authorized": policy.execution_authorized,
+        "live_orders_enabled": policy.live_orders_enabled,
+        "mode": policy.mode,
+        "manual_approval_required": policy.manual_approval_required,
+        "withdrawals_enabled": policy.withdrawals_enabled,
+        "allowed_user_count": len(policy.allowed_user_ids),
+        "allowed_symbol_count": len(policy.allowed_symbols),
+        "max_margin_per_order": str(policy.max_margin_per_order) if policy.max_margin_per_order is not None else None,
+        "trade_allowlist_locked": True,
+        "owner_activation_required": True,
+    }
