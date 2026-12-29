@@ -1,0 +1,295 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from api.deps import get_current_user_detached
+from api.routers import trading_bot as trading_bot_router
+from api.routers.trading_bot import (
+    MainManualEntryRequest,
+    _resolve_main_execution_callbacks,
+    require_bot_subscription,
+    router,
+)
+
+
+def _build_app() -> FastAPI:
+    app = FastAPI()
+    app.include_router(router)
+    fake_user = SimpleNamespace(id="user-1", is_admin=True)
+    app.dependency_overrides[get_current_user_detached] = lambda: fake_user
+    app.dependency_overrides[require_bot_subscription] = lambda: fake_user
+    return app
+
+
+def _valid_payload(
+    *,
+    order_book_snapshot: dict | None = None,
+    manual_approval_confirmed: bool = False,
+    use_live_read_only_snapshot: bool = False,
+) -> dict:
+    if order_book_snapshot is None:
+        order_book_snapshot = {
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "best_bid": "49995",
+            "best_ask": "50005",
+            "top_liquidity_usdt": "10000",
+        }
+    return {
+        "symbol": "BTCUSDT",
+        "side": "long",
+        "entry_price": 50000,
+        "stop_loss": 49000,
+        "leverage": 2,
+        "margin_usdt": 100,
+        "min_notional": 5,
+        "manual_approval_confirmed": manual_approval_confirmed,
+        "use_live_read_only_snapshot": use_live_read_only_snapshot,
+        "order_book_snapshot": order_book_snapshot,
+        "account_snapshot": {"settings": {"allocation_usdt": "1000"}},
+    }
+
+
+def _missing_key_exc() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "blocker": "nobitex_api_key_not_configured",
+            "execution_authorized": False,
+            "live_orders_enabled": False,
+        },
+    )
+
+
+def test_resolve_callbacks_missing_key_raises_409(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+
+    def _raise_missing(_user_id):
+        raise _missing_key_exc()
+
+    monkeypatch.setattr(trading_bot_router, "_load_user_nobitex_client_for_main", _raise_missing)
+
+    client = TestClient(_build_app())
+    payload = _valid_payload(manual_approval_confirmed=True)
+    resp = client.post("/trading-bot/main/manual-entry", json=payload)
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["blocker"] == "nobitex_api_key_not_configured"
+
+
+def test_resolve_callbacks_withdraw_permission_rejected_403() -> None:
+    user = SimpleNamespace(id="user-1", is_admin=True)
+    body = MainManualEntryRequest(**_valid_payload(manual_approval_confirmed=True))
+    mock_client = SimpleNamespace(_granted_permissions=frozenset({"READ", "TRADE", "WITHDRAW"}))
+
+    with pytest.raises(HTTPException) as exc_info:
+        _resolve_main_execution_callbacks(
+            user=user,
+            body=body,
+            client_loader=lambda _user_id: mock_client,
+        )
+
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.detail["blocker"] == "nobitex_api_key_withdraw_permission_forbidden"
+
+
+def test_resolve_callbacks_missing_trade_permission_rejected_403() -> None:
+    user = SimpleNamespace(id="user-1", is_admin=True)
+    body = MainManualEntryRequest(**_valid_payload(manual_approval_confirmed=True))
+    mock_client = SimpleNamespace(_granted_permissions=frozenset({"READ"}))
+
+    with pytest.raises(HTTPException) as exc_info:
+        _resolve_main_execution_callbacks(
+            user=user,
+            body=body,
+            client_loader=lambda _user_id: mock_client,
+        )
+
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.detail["blocker"] == "nobitex_api_key_trade_permission_required"
+
+
+def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    now = datetime.now(timezone.utc)
+    secret_token = "SUPER_SECRET_NOBITEX_KEY_999"
+
+    class _FakeTradeOnlyClient:
+        _granted_permissions = frozenset({"READ", "TRADE"})
+        api_key = secret_token
+
+        def __init__(self) -> None:
+            self.margin_orders: list[dict] = []
+            self.oco_calls: list[dict] = []
+
+        def add_margin_order(self, **kwargs):
+            self.margin_orders.append(kwargs)
+            return {"status": "ok", "order": {"id": 7001}}
+
+        def get_order_by_id(self, order_id, *, src_currency=None, dst_currency=None):
+            del src_currency, dst_currency
+            return {
+                "id": order_id,
+                "tradeType": "Margin",
+                "type": "buy",
+                "side": "open",
+                "status": "Done",
+                "srcCurrency": "Bitcoin",
+                "dstCurrency": "Tether",
+                "amount": "0.00400000",
+                "matchedAmount": "0.00400000",
+                "leverage": "2",
+                "created_at": (now + timedelta(milliseconds=500)).isoformat(),
+            }
+
+        def list_positions(self, *, status="active", **_kwargs):
+            assert status == "active"
+            return {
+                "status": "ok",
+                "hasNext": False,
+                "positions": [
+                    {
+                        "id": 9901,
+                        "srcCurrency": "btc",
+                        "dstCurrency": "usdt",
+                        "side": "buy",
+                        "status": "Open",
+                        "leverage": "2",
+                        "createdAt": (now + timedelta(milliseconds=600)).isoformat(),
+                        "openedAt": (now + timedelta(seconds=2)).isoformat(),
+                        "delegatedAmount": "0.004",
+                    }
+                ],
+            }
+
+        def close_position(self, **kwargs):
+            self.oco_calls.append(kwargs)
+            return {"status": "ok"}
+
+    fake_client = _FakeTradeOnlyClient()
+    monkeypatch.setattr(
+        trading_bot_router,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: fake_client,
+    )
+
+    client = TestClient(_build_app())
+    payload = _valid_payload(manual_approval_confirmed=True)
+    resp = client.post("/trading-bot/main/manual-entry", json=payload)
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["ok"] is True
+    assert data["order_submitted"] is True
+    assert data["mode"] == "semi_auto"
+    assert data["manual_approval_required"] is True
+    assert data["withdrawals_enabled"] is False
+    assert len(fake_client.margin_orders) == 1
+
+    audit_blob = json.dumps(data["audit_events"])
+    assert secret_token not in audit_blob
+    assert "api_key" not in audit_blob.lower()
+    assert "secret" not in audit_blob.lower()
+    assert "authorization" not in audit_blob.lower()
+
+
+def test_dry_run_preview_with_live_read_only_snapshot_returns_dry_run_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _FakeReadOnlyClient:
+        _granted_permissions = frozenset({"READ"})
+
+        def list_wallets(self, wallet_type: str):
+            assert wallet_type == "margin"
+            return {
+                "status": "ok",
+                "wallets": [{"currency": "usdt", "activeBalance": "5000"}],
+            }
+
+        def list_positions(self, *, status: str, dst_currency: str | None = None):
+            del status, dst_currency
+            return {"status": "ok", "hasNext": False, "positions": []}
+
+        def get_delegation_limit(self, symbol: str):
+            assert symbol == "BTCUSDT"
+            return {
+                "status": "ok",
+                "limits": {
+                    "BTCUSDT": {
+                        "buy": [{"leverage": "2", "limit": "10000"}],
+                        "sell": [{"leverage": "2", "limit": "10000"}],
+                    }
+                },
+            }
+
+        def get_open_order_count(self, order_type: str):
+            assert order_type == "margin"
+            return 0
+
+        def add_margin_order(self, *args, **kwargs):
+            raise AssertionError("Write method add_margin_order must never be called in dry-run")
+
+        def close_position(self, *args, **kwargs):
+            raise AssertionError("Write method close_position must never be called in dry-run")
+
+        def cancel_order(self, *args, **kwargs):
+            raise AssertionError("Write method cancel_order must never be called in dry-run")
+
+    monkeypatch.setattr(
+        trading_bot_router,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: _FakeReadOnlyClient(),
+    )
+
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    raw_orderbook = {
+        "lastUpdate": now_ms,
+        "bids": [["49995", "1.0"]],
+        "asks": [["50005", "1.0"]],
+    }
+    client = TestClient(_build_app())
+    payload = _valid_payload(
+        order_book_snapshot=raw_orderbook,
+        use_live_read_only_snapshot=True,
+    )
+    resp = client.post("/trading-bot/main/dry-run-preview", json=payload)
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "dry_run_ready"
+    assert data["order_submitted"] is False
+    assert data["execution_authorized"] is False
+    assert data["live_orders_enabled"] is False
+    assert data["preflight"]["ready_for_manual_review"] is True
+
+
+def test_dry_run_preview_live_snapshot_without_key_returns_409(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _raise_missing(_user_id):
+        raise _missing_key_exc()
+
+    monkeypatch.setattr(trading_bot_router, "_load_user_nobitex_client_for_main", _raise_missing)
+
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    raw_orderbook = {
+        "lastUpdate": now_ms,
+        "bids": [["49995", "1.0"]],
+        "asks": [["50005", "1.0"]],
+    }
+    client = TestClient(_build_app())
+    payload = _valid_payload(
+        order_book_snapshot=raw_orderbook,
+        use_live_read_only_snapshot=True,
+    )
+    resp = client.post("/trading-bot/main/dry-run-preview", json=payload)
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["blocker"] == "nobitex_api_key_not_configured"
