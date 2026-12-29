@@ -1,5 +1,12 @@
 # تحویل جاری پروژهTrademun
 
+## مرحله 5E: نمایش زنده وضعیت فقط‌خواندنی Gate Status در UI حساب اصلی (2026-12-29)
+
+- **کامیت UI:** `34b185b` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`) — افزودن `mainGateStatus` state، فراخوانی فقط‌خواندنی `api.get("/trading-bot/main/gate-status")` در `useEffect` (هنگام `activeAccountMode === "main"` با cleanup `cancelled` و fallback بی‌صدا)، و نوار فشرده ۵ بج وضعیت گیت زیر باکس فقط‌خواندنی حساب اصلی (بدون تغییر در `MainOrderDryRunModal.tsx`، `frontend/src/lib/api.ts` یا حالت دمو).
+- **کامیت تست‌ها:** `583aae8` (`tests/test_main_step5e_gate_status_ui.py`) — تست‌های قراردادی بررسی فراخوانی فقط‌خواندنی `gate-status`، وجود برچسب‌های صادقانه وضعیت گیت، و عدم وجود فراخوانی مستقیم نوشتن نوبیتکس در `TradingBotPanel.tsx`.
+- **قفل‌های سخت ایمنی (بدون تغییر):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`.
+- **تغییرناپذیر:** `_TRADE_ALLOWLIST` بدون هیچ تغییری باقی مانده است.
+
 ## مرحله 5D: لاگ ممیزی فقط‌خواندنی و اندپوینت وضعیت گیت (2026-12-29)
 
 - **کامیت سازنده لاگ ممیزی:** `d9338f7` (`services/trading_bot_main_audit_log.py`) — سازنده رویداد ممیزی خالص، ساختاریافته و بدون اثر جانبی با حذف بازگشتی کلیدهای حساس (بدون کلید خام، توکن، امضا، هدر احراز هویت یا فراخوانی شبکه/دیتابیس).
