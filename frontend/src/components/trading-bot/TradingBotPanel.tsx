@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
+import MainOrderDryRunModal from "./MainOrderDryRunModal";
 
 type Connection = {
   connected: boolean;
@@ -1083,7 +1084,8 @@ export function TradingBotPanel() {
   const [mainOrderReviewSavingKey, setMainOrderReviewSavingKey] = useState<string | null>(null);
   const mainOrderReviewRequests = useRef(new Set<string>());
   const mainOrderReviewIdempotencyKeys = useRef(new Map<string, string>());
-
+  const [mainDryRunOpen, setMainDryRunOpen] = useState(false);
+  
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
   const [paperClosedPage, setPaperClosedPage] = useState(0);
@@ -2876,7 +2878,8 @@ export function TradingBotPanel() {
               <>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
                   <div><p className="text-xs font-bold text-amber-100">حساب اصلی فقط‌خواندنی است</p><p className="mt-1 text-[10px] leading-5 text-slate-400">اتصال برای مشاهده موجودی و موقعیت‌هاست؛ ثبت سفارش و برداشت توسط ربات غیرفعال است.</p></div>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300" : "border-rose-400/20 bg-rose-500/10 text-rose-300"}`}><span className={`h-1.5 w-1.5 rounded-full ${connection?.connected ? "bg-emerald-300" : "bg-rose-300"}`} />{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span>
+                  <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => setMainDryRunOpen(true)} className="border border-[#d6ad60]/40 bg-[#d6ad60]/10 text-[#e2c17e] hover:bg-[#d6ad60]/15 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors">پیش‌نمایش تأیید دستی (Dry-Run)</button>
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300" : "border-rose-400/20 bg-rose-500/10 text-rose-300"}`}><span className={`h-1.5 w-1.5 rounded-full ${connection?.connected ? "bg-emerald-300" : "bg-rose-300"}`} />{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span></div>
                 </div>
                 {paperSession?.status === "active" && <p className="mt-2 rounded-md border border-white/[0.06] bg-[#0b1822] px-2.5 py-1.5 text-[10px] leading-4 text-slate-400">اسکن و ورود دمو متوقف است؛ پایش خروج موقعیت‌های باز دمو ادامه دارد.</p>}
               </>
@@ -4854,7 +4857,7 @@ export function TradingBotPanel() {
             <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>      <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={mainSettings?.symbols?.[0] ?? null} leverage={mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} feeRatePerSidePct={0.13} preflight={null} />
       </div>
     </section>
   );
