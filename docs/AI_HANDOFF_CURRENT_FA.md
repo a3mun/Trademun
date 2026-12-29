@@ -1,5 +1,13 @@
 # تحویل جاری پروژه Trademun
 
+## فاز 2 — گام 2 (PR 2B): تفکیک `entry_canceled_unfilled` و پیش‌بررسی read-only دفتر سفارش/ریسک (2026-12-29)
+
+- **کامیت‌ها:**
+  1. `e726d51` — `services/trading_bot_main_reconciliation.py`: تفکیک سفارش `canceled` با `matchedAmount == 0` به حالت ترمینال `entry_canceled_unfilled` (`terminal: True`, `place_protective_oco: False`) بدون گیر کردن در `awaiting_fill`؛ `new`/`active` با fill صفر همچنان `awaiting_fill` می‌مانند.
+  2. `ceac294` — `services/trading_bot_main_preflight.py`: افزودن بررسی‌های اختیاری و read-only برای `order_book_snapshot` (تازگی زمان، عدم تلاقی `best_ask > best_bid`، عمق نقدشوندگی) و `risk_estimate` (کارمزد رفت‌وبرگشت مرجع `0.13%/side`، جهت حد ضرر، حاشیه تضمین، حد ریسک هر معامله و حد زیان روزانه). مقدار `ready_for_manual_review` تنها وقتی `True` است که تمام کنترل‌های حساب، دفتر سفارش و ریسک نهایی پاس شوند؛ مقادیر `execution_authorized`, `live_orders_enabled`, `live_order_submitted`, `funds_reserved` همیشه `False` باقی می‌مانند.
+  3. `ab8af54` — `tests/test_main_step2_preflight_reconciliation.py`: پوشش تست‌های رگرسیون برای `entry_canceled_unfilled`، `awaiting_fill`، حالت پیش‌فرض fail-closed هنگام نبود اسنپ‌شات دفتر سفارش یا برآورد ریسک، خطاهای stale/crossed/shallow/excess-risk، و حفظ قفل‌های سخت هنگام `ready_for_manual_review=True`.
+- **وضعیت قفل‌های امنیتی Main/Live:** `execution_authorized=false`, `live_orders_enabled=false`, `mode="semi_auto"`, `manual_approval_required=true`, `withdrawals_enabled=false`. هیچ فایل Forex یا هسته تحلیل تغییر نکرد.
+
 ## جمع‌بندی نهایی پولیش Demo: برچسب «حد ضرر TP1/TP2» و هم‌ترازی کارت‌های تنظیمات (2026-12-29)
 
 - **کامیت‌ها:**
