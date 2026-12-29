@@ -538,7 +538,7 @@ def process_paper_auto_entries(
                 stats["blocked"] += 1
                 error_code = "paper_auto_entry_analysis_unavailable" if analysis_errors else "paper_auto_entry_no_candidate"
 
-            for candidate in candidates[:3]:
+            for candidate in candidates[:_MAX_ANALYSIS_ATTEMPTS_PER_CYCLE]:
                 attempt = {
                     "market_symbol": str(candidate.get("market_symbol") or "")[:24],
                     "timeframe": str(candidate.get("timeframe") or "")[:24],
