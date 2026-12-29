@@ -1,4 +1,27 @@
 # تحویل جاری پروژه Trademun
+## مرحله 4 (PR 2D): مجموعه تست چرخه سفارش، خطاهای مبهم و بازیابی پس از ری‌استارت (29-12-2026)
+
+- **کامیت تست:** `79ccc23` (`tests/test_main_step4_order_cycle_recovery.py`)
+- **پوشش تست‌ها (بدون هیچ تماس شبکه واقعی):**
+  - خطاهای مبهم HTTP (`408`، `429`، `302` با `allow_redirects=False`) و `requests.Timeout` با سیاست صفر-تلاش مجدد (`call_count == 1`) و مسدود بودن متدهای ارسال/لغو/بستن سفارش (`add_margin_order`، `cancel_order`، `close_position`) با `call_count == 0` حتی با مجوز `TRADE`.
+  - آمادگی پیش‌بررسی Dry-Run (`build_main_account_preflight`) با اسنپ‌شات تازه دفتر سفارش و برآورد ریسک با کارمزد `0.13%` هر سمت؛ مسدود شدن در صورت stale بودن دفتر سفارش.
+  - گذار وضعیت تطبیق ورود (`reconcile_margin_entry_position`): `awaiting_fill`، `entry_canceled_unfilled`، `entry_order_remainder_open`، `order_status_unresolved` و `position_open_unprotected`.
+  - برنامه‌ریزی ۳پله‌ای OCO (`50%`/`30%`/`20%`)، گردکردن گام مقدار، معافیت باقی‌مانده TP3 و گارد `liabilityInOrder != 0`.
+  - تطبیق اسنپ‌شات پس از کرش/ری‌استارت (`verify_main_oco_position_snapshot`) و شکست بسته در صورت مغایرت `side`، پله مفقود (`TP3`)، `liability` یا `position_id`.
+
+## چک‌لیست فعال‌سازی مرحله 5 با تأیید مالک (Owner-Gated)
+
+- **الزامات دقیق کلید API نوبیتکس:**
+  - دسترسی `TRADE` فقط فعال باشد.
+  - دسترسی `WITHDRAW` کاملاً خاموش باشد.
+  - `IP whitelist` فعال و محدود به سرور اجرایی باشد.
+- **چک‌لیست تست دستی تک‌نمادی:**
+  1. انتخاب دقیقاً `1` نماد با مارجین حداقلی.
+  2. حفظ `mode="semi_auto"` و `manual_approval_required=true`.
+  3. بررسی کامل مسیر: Dry-Run ← ارسال سفارش ← fill ← ۳ پله OCO ← تطبیق وضعیت بعد از ری‌استارت.
+- **نکته محدودیت‌ها و اصول ایمنی سخت:** پس از باز کردن صریح توسط مالک، سقف‌های مصنوعی مانع تست مالک نخواهند شد، اما اصول ایمنی سخت همچنان الزامی هستند: ممنوعیت کامل برداشت (`WITHDRAW`)، ممنوعیت ورود خودکار بدون تأیید دستی و صفر-تلاش مجدد کورکورانه در پاسخ‌های مبهم HTTP.
+- **وضعیت قفل‌های ایمنی (هنوز کاملاً قفل‌شده):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`.
+
 ## مرحله ۳ (PR 2C): دیالوگ پیش‌نمایش تأیید دستی (Dry-Run) در UI حساب اصلی (فقط‌خواندنی)
 
 - **کامیت‌ها:**
