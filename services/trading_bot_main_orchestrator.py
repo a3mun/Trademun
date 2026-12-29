@@ -13,6 +13,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable
 
+from services.trading_bot_main_audit_log import build_main_audit_event
 from services.trading_bot_main_execution import (
     MainExecutionPlanError,
     build_main_tp_oco_plan,
@@ -125,11 +126,36 @@ def run_manual_entry_cycle(
     max_created_at_delta_seconds: int = 2,
 ) -> dict[str, Any]:
     """Coordinate a single manual entry lifecycle with fail-closed gates."""
+    audit_events: list[dict[str, Any]] = []
     preflight = build_main_account_preflight(**preflight_kwargs)
     symbol = str(preflight.get("market_symbol") or "").strip().upper()
     direction = str(preflight.get("direction") or "").strip().lower()
 
+    def record(
+        event_type: str,
+        *,
+        status: str | None = None,
+        blocker: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        audit_events.append(
+            build_main_audit_event(
+                event_type=event_type,
+                user_id=user_id,
+                symbol=symbol or None,
+                status=status,
+                blocker=blocker,
+                metadata=metadata,
+            )
+        )
+
     if not preflight.get("ready_for_manual_review"):
+        record(
+            "preflight_blocked",
+            status="preflight_blocked",
+            blocker=preflight.get("order_book_blocker")
+            or preflight.get("final_risk_blocker"),
+        )
         return {
             "status": "preflight_blocked",
             "order_submitted": False,
@@ -137,6 +163,7 @@ def run_manual_entry_cycle(
             "preflight": preflight,
             "oco_plan": [],
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     gate = evaluate_manual_gate(
@@ -145,6 +172,11 @@ def run_manual_entry_cycle(
         symbol=symbol,
         order_margin_usdt=order_margin_usdt,
         manual_approval_confirmed=manual_approval_confirmed,
+    )
+    record(
+        "gate_evaluated",
+        status="allowed" if gate["allowed"] else "blocked",
+        blocker=gate.get("blocker"),
     )
 
     try:
@@ -159,18 +191,32 @@ def run_manual_entry_cycle(
             "gate": gate,
             "oco_plan": [],
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
+    record(
+        "oco_plan_created",
+        status="planned",
+        metadata={"leg_count": len(planned_oco)},
+    )
+
     if dry_run or not gate["allowed"]:
+        gate_blocker = None if dry_run and gate["allowed"] else gate["blocker"]
+        record(
+            "dry_run_previewed",
+            status="dry_run_ready",
+            blocker=gate_blocker,
+        )
         return {
             "status": "dry_run_ready",
-            "gate_blocker": None if dry_run and gate["allowed"] else gate["blocker"],
+            "gate_blocker": gate_blocker,
             "order_submitted": False,
             "place_protective_oco": False,
             "preflight": preflight,
             "gate": gate,
             "oco_plan": planned_oco,
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     if submit_entry_fn is None or fetch_order_fn is None or fetch_positions_fn is None:
@@ -182,6 +228,7 @@ def run_manual_entry_cycle(
             "gate": gate,
             "oco_plan": planned_oco,
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     try:
@@ -189,6 +236,12 @@ def run_manual_entry_cycle(
     except Exception as exc:
         code = _extract_error_code(exc)
         is_ambiguous = isinstance(exc, TimeoutError) or code in AMBIGUOUS_ERROR_CODES
+        if is_ambiguous:
+            record(
+                "ambiguous_entry_halted",
+                status="ambiguous_entry_halted",
+                blocker=code,
+            )
         return {
             "status": "ambiguous_entry_halted" if is_ambiguous else "entry_submit_failed",
             "blocker": code,
@@ -199,6 +252,7 @@ def run_manual_entry_cycle(
             "gate": gate,
             "oco_plan": planned_oco,
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     exchange_order_id = int(entry_result["order_id"])
@@ -226,9 +280,14 @@ def run_manual_entry_cycle(
             "reconciliation": reconciliation,
             "oco_plan": planned_oco,
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     if rec_state == "entry_canceled_unfilled":
+        record(
+            "entry_canceled_unfilled",
+            status="entry_canceled_unfilled",
+        )
         return {
             "status": "entry_canceled_unfilled",
             "order_submitted": True,
@@ -238,6 +297,23 @@ def run_manual_entry_cycle(
             "reconciliation": reconciliation,
             "oco_plan": [],
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
+        }
+
+    if rec_state == "entry_order_remainder_open":
+        record(
+            "entry_remainder_open",
+            status="entry_order_remainder_open",
+        )
+        return {
+            "status": "entry_order_remainder_open",
+            "order_submitted": True,
+            "exchange_order_id": exchange_order_id,
+            "place_protective_oco": False,
+            "reconciliation": reconciliation,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     if rec_state != "position_open_unprotected":
@@ -249,6 +325,7 @@ def run_manual_entry_cycle(
             "reconciliation": reconciliation,
             "oco_plan": planned_oco,
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     if submit_oco_leg_fn is None:
@@ -260,6 +337,7 @@ def run_manual_entry_cycle(
             "reconciliation": reconciliation,
             "oco_plan": planned_oco,
             "submitted_oco_legs": [],
+            "audit_events": audit_events,
         }
 
     submitted_legs: list[dict[str, Any]] = []
@@ -267,9 +345,16 @@ def run_manual_entry_cycle(
         try:
             leg_response = submit_oco_leg_fn(leg)
         except Exception as exc:
+            code = _extract_error_code(exc)
+            record(
+                "oco_leg_failed",
+                status="oco_leg_submit_halted",
+                blocker=code,
+                metadata={"target_index": leg.get("target_index")},
+            )
             return {
                 "status": "oco_leg_submit_halted",
-                "blocker": _extract_error_code(exc),
+                "blocker": code,
                 "failed_target_index": leg.get("target_index"),
                 "requires_manual_reconciliation": True,
                 "order_submitted": True,
@@ -278,9 +363,15 @@ def run_manual_entry_cycle(
                 "reconciliation": reconciliation,
                 "oco_plan": planned_oco,
                 "submitted_oco_legs": submitted_legs,
+                "audit_events": audit_events,
             }
         submitted_legs.append(leg_response)
 
+    record(
+        "position_protected",
+        status="position_protected",
+        metadata={"leg_count": len(submitted_legs)},
+    )
     return {
         "status": "position_protected",
         "order_submitted": True,
@@ -289,6 +380,7 @@ def run_manual_entry_cycle(
         "reconciliation": reconciliation,
         "oco_plan": planned_oco,
         "submitted_oco_legs": submitted_legs,
+        "audit_events": audit_events,
     }
 
 
@@ -299,6 +391,7 @@ def recover_position_after_restart(
     market_symbol: str,
     direction: str,
     oco_pairs: list[dict[str, Any]],
+    user_id: str = "system",
 ) -> dict[str, Any]:
     """Verify exchange snapshot after process restart and fail closed on mismatch."""
     try:
@@ -310,13 +403,31 @@ def recover_position_after_restart(
             oco_pairs=oco_pairs,
         )
     except MainOcoPlanningError as exc:
+        code = _extract_error_code(exc)
         return {
             "status": "mismatch_halted",
-            "blocker": _extract_error_code(exc),
+            "blocker": code,
             "snapshot": None,
+            "audit_events": [
+                build_main_audit_event(
+                    event_type="restart_mismatch_halted",
+                    user_id=user_id,
+                    symbol=market_symbol,
+                    status="mismatch_halted",
+                    blocker=code,
+                )
+            ],
         }
     return {
         "status": "recovered_ok",
         "blocker": None,
         "snapshot": snapshot,
+        "audit_events": [
+            build_main_audit_event(
+                event_type="restart_recovered_ok",
+                user_id=user_id,
+                symbol=market_symbol,
+                status="recovered_ok",
+            )
+        ],
     }
