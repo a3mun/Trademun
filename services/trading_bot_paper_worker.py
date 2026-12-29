@@ -910,7 +910,7 @@ def process_open_paper_positions(
              "expired_positions": 0, "positions_closed": 0, "take_profit_fills": 0,
              "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
              "skip_no_new_closed_candles": 0,
-             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
+             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0, "last_error_code": "",
              "ambiguous_intrabar": 0}
     session_query = select(TradingBotPaperSession).where(
         TradingBotPaperSession.status == "active",
@@ -1197,6 +1197,7 @@ def process_open_paper_positions(
                     stats["skipped"] += 1
                     continue
                 stats["errors"] += 1
+                stats["last_error_code"] = str(exc)[:80]
                 recorded = _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
@@ -1226,6 +1227,7 @@ def process_open_paper_positions(
                 stats["errors"] += 1
                 db.rollback()
                 error_code = getattr(exc, "code", str(exc)[:80])
+                stats["last_error_code"] = str(error_code)[:80]
                 diagnostics = getattr(exc, "diagnostics", {})
                 recorded = _record_worker_event(
                     db,
@@ -1255,6 +1257,7 @@ def process_open_paper_positions(
                     )
             except Exception as exc:
                 stats["errors"] += 1
+                stats["last_error_code"] = type(exc).__name__
                 db.rollback()
                 recorded = _record_worker_event(
                     db,
@@ -1285,6 +1288,7 @@ def process_open_paper_positions(
             _touch_session(db, session_id=paper_session.id, current=current)
         except Exception as exc:
             stats["errors"] += 1
+            stats["last_error_code"] = f"session_watermark:{type(exc).__name__}"[:80]
             db.rollback()
             recorded = _record_worker_event(
                 db,
