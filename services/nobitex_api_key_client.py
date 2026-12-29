@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import os
 import re
 import time
 from decimal import Decimal, InvalidOperation
@@ -98,7 +99,15 @@ class NobitexApiKeyClient:
             "Nobitex-Timestamp": timestamp,
             **({"Content-Type": "application/json"} if raw_body else {}),
         }
+    def _allow_live_trade(self) -> bool:
+        env_enabled = str(os.getenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "")).strip().lower() in {"true", "1", "yes"}
+        return (
+            env_enabled
+            and "TRADE" in self._granted_permissions
+            and "WITHDRAW" not in self._granted_permissions
+        )
 
+    
     def _send(
         self,
         method: str,
@@ -110,9 +119,11 @@ class NobitexApiKeyClient:
         method = method.upper()
         dynamic_position_close = method == "POST" and re.fullmatch(r"/positions/\d+/close", path)
         dynamic_position_status = method == "GET" and re.fullmatch(r"/positions/\d+/status", path)
-        if (method, path) in _TRADE_ALLOWLIST or dynamic_position_close:
-            raise NobitexApiKeyError("live_order_execution_disabled_pending_owner_approval")
-        if (method, path) not in _READ_ALLOWLIST and not dynamic_position_status:
+       is_trade_endpoint = (method, path) in _TRADE_ALLOWLIST or bool(dynamic_position_close)
+        if is_trade_endpoint:
+            if not self._allow_live_trade():
+                raise NobitexApiKeyError("live_order_execution_disabled_pending_owner_approval")
+        elif (method, path) not in _READ_ALLOWLIST and not dynamic_position_status:
             raise NobitexApiKeyError("endpoint_not_allowed_for_read_access")
         raw_body = json.dumps(body, separators=(",", ":"), ensure_ascii=True) if body is not None else ""
         query = urlencode(sorted((params or {}).items()), doseq=True)
