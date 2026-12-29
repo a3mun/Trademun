@@ -111,7 +111,7 @@ def evaluate_manual_gate(
         return {"allowed": False, "blocker": "live_orders_disabled"}
 
     normalized_user = str(user_id or "").strip()
-    if not normalized_user or (not policy.allow_all_subscribers and normalized_user not in policy.allowed_user_ids:)
+    if not normalized_user or (not policy.allow_all_subscribers and normalized_user not in policy.allowed_user_ids):
         return {"allowed": False, "blocker": "user_not_in_allowlist"}
 
     normalized_symbol = str(symbol or "").strip().upper()
