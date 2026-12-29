@@ -1,5 +1,16 @@
 # تحویل جاری پروژهTrademun
 
+## مرحله 7: اندپوینت `POST /trading-bot/main/manual-entry` و بازگشایی مشروط مودال تأیید دستی
+
+- **کامیت‌ها:**
+  - `4571df8` (`api/routers/trading_bot.py`): افزودن اندپوینت `POST /trading-bot/main/manual-entry` (گیت‌شده با `TRADEMUN_LIVE_SEMI_AUTO_ENABLED`، تأیید دستی `manual_approval_confirmed=true` و بازگشت `409 nobitex_api_key_not_configured` تا زمان تنظیم کلید واقعی).
+  - `41ff4e3` (`frontend/src/components/trading-bot/MainOrderDryRunModal.tsx`): بازگشایی مشروط دکمه تأیید در مودال با چک‌باکس اجباری تأیید دستی هر سفارش (`manualConfirmed`, `canSubmitLive`, `submitEnabled`) و حفظ قفل پیش‌فرض بدون هیچ فراخوانی مستقیم API.
+  - `386b576` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): اتصال هندلر تأیید دستی `manual-entry` در پنل ربات.
+  - `b1e1eb9` (`tests/test_main_step7_manual_entry_wiring.py`): افزودن 6 تست بدون شبکه برای احراز هویت، قفل پیش‌فرض محیطی، اجباری بودن `manual_approval_confirmed`، پاسخ `409` در نبود کلید API، موفقیت با callbackهای mock و قرارداد قفل/بازگشایی مشروط مودال.
+- **پیش‌فرض قفل‌شده در کد و CI:** متغیر محیطی `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` به‌صورت پیش‌فرض در کد و CI روی `false` باقی می‌ماند.
+- **نحوه تست انتها-به-انتها توسط مالک:** در محیط محلی/ایزوله با تنظیم `$env:TRADEMUN_LIVE_SEMI_AUTO_ENABLED = "true"` و استفاده از کلید API نوبیتکس فقط با دسترسی `TRADE` (خاموش بودن `WITHDRAW` و روشن بودن `IP whitelist`).
+- **3 invariant دائمی:** `mode="semi_auto"`، `manual_approval_required=true` و `withdrawals_enabled=false` به‌علاوه چک‌باکس اجباری `manual_approval_confirmed=true` برای هر سفارش.
+
 ## مرحله 6: بازگشایی کنترل‌شده حالت نیمه‌خودکار با فلگ محیطی `TRADEMUN_LIVE_SEMI_AUTO_ENABLED`
 
 - **کامیت‌ها:**
