@@ -264,3 +264,44 @@ def build_dry_run_risk_estimate(
         "estimated_round_trip_fee_usdt": _format_decimal(estimated_round_trip_fee),
         "estimated_sl_loss_usdt": _format_decimal(estimated_sl_loss),
     }
+
+def fetch_live_read_only_dry_run_snapshots(
+    client: Any,
+    *,
+    symbol: str,
+    settings: dict[str, Any],
+    raw_orderbook: dict[str, Any] | None = None,
+    observed_at_iso: str | None = None,
+) -> dict[str, Any]:
+    """Fetch read-only Nobitex account snapshots via injected client and adapt them.
+
+    Uses strictly read-only methods (wallets, active/past positions, open margin
+    order count, delegation limit). Never calls any write or order endpoint.
+    """
+    margin_wallet_resp = client.list_wallets("margin")
+    active_positions_resp = client.list_positions(status="active")
+    past_positions_resp = client.list_positions(status="past", dst_currency="usdt")
+    delegation_resp = client.get_delegation_limit(symbol)
+    open_orders_count = client.get_open_order_count("margin")
+
+    wallets = margin_wallet_resp.get("wallets") if isinstance(margin_wallet_resp, dict) else None
+    positions = active_positions_resp.get("positions") if isinstance(active_positions_resp, dict) else None
+    past_positions = past_positions_resp.get("positions") if isinstance(past_positions_resp, dict) else None
+    delegation_limits = delegation_resp.get("limits") if isinstance(delegation_resp, dict) else None
+
+    adapted_account = adapt_nobitex_account_snapshot(
+        wallets=wallets,
+        positions=positions,
+        open_orders=open_orders_count,
+        settings=settings,
+        past_positions=past_positions,
+        delegation_limits=delegation_limits,
+    )
+    adapted_book = adapt_nobitex_orderbook_snapshot(
+        raw_orderbook,
+        observed_at_iso=observed_at_iso,
+    )
+    return {
+        **adapted_account,
+        "order_book_snapshot": adapted_book,
+    }
