@@ -683,6 +683,7 @@ def run_paper_position_management():
     from api.database import engine
     from services.trading_bot_paper_worker import process_open_paper_positions
 
+    stats = None
     try:
         with Session(engine) as db:
             stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
@@ -703,6 +704,19 @@ def run_paper_position_management():
         if int(stats.get("errors") or 0) > 0 or int(stats.get("daily_baseline_errors") or 0) > 0:
             raise RuntimeError("paper_position_cycle_reported_errors")
     except Exception as exc:
+        if stats is None:
+            try:
+                write_worker_cycle_stats(
+                    "trading_bot_paper_position_manager",
+                    {"errors": 1},
+                    status="error",
+                    last_error=type(exc).__name__,
+                )
+            except Exception as status_exc:
+                logger.warning(
+                    "[PaperWorker] could not persist failure status: %s",
+                    type(status_exc).__name__,
+                )
         if _should_log_periodic_worker_cycle(
             "paper_position", {"errors": 1},
             meaningful_keys=(), error_keys=("errors",),
@@ -748,10 +762,11 @@ def run_paper_quote_exit_management():
     try:
         _ensure_nobitex_ws_thread()
         with Session(engine) as db:
-            stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
+            stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=50)
         cycle_status = "error" if int(stats.get("errors") or 0) > 0 else "success"
         write_worker_cycle_stats(
             "trading_bot_paper_quote_exit_manager", stats, status=cycle_status,
+            last_error=("quote_exit_cycle_errors" if cycle_status == "error" else None),
         )
         elapsed_ms = (time.monotonic() - started_at) * 1000
         if _should_log_paper_quote_worker_cycle(stats):
@@ -770,6 +785,7 @@ def run_paper_quote_exit_management():
                     "trading_bot_paper_quote_exit_manager",
                     {"errors": 1},
                     status="error",
+                    last_error=type(exc).__name__,
                 )
             except Exception as status_exc:
                 logger.warning(
@@ -791,13 +807,38 @@ def run_paper_opportunity_scan_cycle():
     from api.database import engine
     from services.trading_bot_background_scanner import process_background_opportunity_scans
 
+    started_at = time.monotonic()
+    stats = None
     try:
         with Session(engine) as db:
-            stats = process_background_opportunity_scans(db, max_sessions=5)
-        logger.info("[OpportunityScanner] cycle complete: %s", stats)
-        if int(stats.get("errors") or 0) > 0:
+            stats = process_background_opportunity_scans(db, max_sessions=20)
+        cycle_status = "error" if int(stats.get("errors") or 0) > 0 else "success"
+        write_worker_cycle_stats(
+            "trading_bot_opportunity_scanner",
+            stats,
+            status=cycle_status,
+            last_error=("opportunity_scan_cycle_errors" if cycle_status == "error" else None),
+        )
+        logger.info(
+            "[OpportunityScanner] cycle complete: %s duration_ms=%.1f",
+            stats, (time.monotonic() - started_at) * 1000,
+        )
+        if cycle_status == "error":
             raise RuntimeError("paper_opportunity_scan_cycle_reported_errors")
     except Exception as exc:
+        if stats is None:
+            try:
+                write_worker_cycle_stats(
+                    "trading_bot_opportunity_scanner",
+                    {"errors": 1},
+                    status="error",
+                    last_error=type(exc).__name__,
+                )
+            except Exception as status_exc:
+                logger.warning(
+                    "[OpportunityScanner] could not persist failure status: %s",
+                    type(status_exc).__name__,
+                )
         logger.error("[OpportunityScanner] cycle failed: %s", type(exc).__name__, exc_info=True)
         raise
 
