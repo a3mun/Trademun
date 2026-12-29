@@ -1,4 +1,15 @@
 # تحویل جاری پروژه Trademun
+
+## ارتقای طراحی مدرن و سلسله‌مراتب بصری ربات (2026-12-29)
+
+- **کامیت:** `234e08b` — `frontend/src/components/trading-bot/TradingBotPanel.tsx` (`+24 -24` خط، بدون تغییر منطق یا قفل‌های امنیتی).
+- **تغییرات بصری (همسو با پالت تیره/طلایی تریدمون، بدون بنفش/نئون):**
+  1. **هدر ربات:** گرادیانت بسیار ملایم طلایی-تیره، سایه‌روشن داخلی روی باکس آیکون، و نقطه‌وضعیت (`status dot`) داخل بج‌های حساب و وضعیت اجرا.
+  2. **نوار 5 تب:** پس‌زمینه نیمه‌شفاف `backdrop-blur-sm`، رنگ طلایی فعال `#d6ad60` با highlight داخلی ظریف و کنتراست خواناتر.
+  3. **سوییچر دمو/اصلی و وضعیت اتصال:** پس‌زمینه تیره یکدست، حاشیه رنگی ظریف روی حالت فعال، افکت hover آرام روی دکمه تنظیمات، و نقطه‌وضعیت داخل بج اتصال حساب اصلی.
+  4. **کارت‌های KPI و موجودی:** ارتفاع هم‌تراز `min-h-[96px]`، تایپوگرافی عددی قوی‌تر (`text-base sm:text-lg font-extrabold tracking-tight tabular-nums` با `dir="ltr"`)، نقطه‌وضعیت روی بج `Paper Trading · دمو` / `Nobitex · فقط‌خواندنی` و hover border ظریف روی کارت‌ها.
+- **قفل‌های امنیتی حفظ‌شده:** `execution_authorized=false`, `live_orders_enabled=false`, `mode="semi_auto"`, `manual_approval_required=true`, `withdrawals_enabled=false`.
+
 ## یکسان‌سازی ساختار و ظاهر UI دمو و اصلی (2026-12-29)
 
 - **کامیت:** `c3e1c8f` — `frontend/src/components/trading-bot/TradingBotPanel.tsx`
