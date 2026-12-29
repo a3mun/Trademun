@@ -1,4 +1,12 @@
 # تحویل جاری پروژه Trademun
+## مرحله 5A (PR 2E-prep): ارکستراتور ورود دستی و سیاست دروازه با تأیید مالک (29-12-2026)
+
+- **کامیت ارکستراتور:** `b9bdf04` (`services/trading_bot_main_orchestrator.py`)
+- **کامیت تست:** `2857746` (`tests/test_main_step5a_orchestrator.py`)
+- **خلاصه:** پیاده‌سازی `MainManualGatePolicy` (پیش‌فرض کاملاً fail-closed)، `evaluate_manual_gate`، `run_manual_entry_cycle` با تزریق وابستگی (صفر فراخوانی شبکه هاردکدشده) و `recover_position_after_restart`، همراه با تست‌های واحد برای مسیر Dry-Run، چرخه کامل ماک‌شده، خطاهای مبهم بدون تلاش مجدد، توقف میان‌دنباله OCO و تطبیق پس از ری‌استارت.
+- **وضعیت قفل‌های ایمنی (همگی قفل‌شده):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`.
+- **نکته:** `_TRADE_ALLOWLIST` در `NobitexApiKeyClient._send()` دست‌نخورده باقی مانده است.
+
 ## مرحله 4 (PR 2D): مجموعه تست چرخه سفارش، خطاهای مبهم و بازیابی پس از ری‌استارت (29-12-2026)
 
 - **کامیت تست:** `79ccc23` (`tests/test_main_step4_order_cycle_recovery.py`)
