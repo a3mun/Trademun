@@ -106,6 +106,15 @@ def reconcile_margin_entry_position(
     if matched_amount > order_amount:
         raise MainOrderReconciliationError("matched_amount_exceeds_order_amount")
     if matched_amount == 0:
+        if order_status == "canceled":
+            return {
+                "state": "entry_canceled_unfilled",
+                "position_id": None,
+                "matched_amount": "0",
+                "order_status": order_status,
+                "terminal": True,
+                "place_protective_oco": False,
+            }
         return {
             "state": "awaiting_fill",
             "position_id": None,
