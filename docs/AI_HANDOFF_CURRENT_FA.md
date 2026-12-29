@@ -1,4 +1,15 @@
 # تحویل جاری پروژه Trademun
+## به‌روزرسانی هم‌ترازی worker مستقل و تست fallback کاندیدها (2026-12-29) — HEAD قبلی `a2c8401`
+
+- **تایید قبلی کاربر روی `98a5f9d3`:** اجرای محلی pytest با نتیجه `65 passed in 7.69s` (`tests/test_frontend_api_dedup.py`, `tests/test_scheduler_worker_logging.py`, `tests/test_trading_bot_paper_worker.py`) و سبز شدن کامل CI روی `98a5f9d` (`52513164987` — 7/7 + Graphify `52513165047` — 1/1 = 8/8 سبز).
+- **کامیت‌های جدید:**
+  - `e5dec7d` — `api/paper_worker.py`: هم‌ترازی `max_positions_per_session=10` به `50` در `run_paper_quote_exit_cycle()` تا worker مستقل Paper با `api/scheduler_worker.py` هم‌سطح شود. (عدم import کردن `api.database` و محدودیت `configured_session_ids()` بدون تغییر حفظ شدند.)
+  - `a2c8401` — `tests/test_paper_auto_worker_candidate_fallback.py`: تست رگرسیون مستقل برای تایید حذف `candidates[:3]`، بررسی عبور به کاندید شماره 4 هنگام بلاک شدن کاندیدهای 1 تا 3 با `candidate_specific_blocks`، توقف فوری روی `duplicate` یا خطای جلسه‌ای، و هم‌ترازی `max_positions_per_session=50` بین `api/paper_worker.py` و `api/scheduler_worker.py`.
+- **موارد باقی‌مانده شفاف:**
+  - `api/paper_worker.py` عمداً `write_worker_cycle_stats` را فراخوانی نمی‌کند (worker مستقل بدون وابستگی به `api.database`)؛ ثبت `data/scheduler_status.json` متعلق به `api/scheduler_worker.py` است.
+  - بازبینی مستقیم `services/nobitex_api_key_client.py` و فایل‌های systemd/deploy روی سرور به‌دلیل محدودیت دسترسی مستقیم در نشست مرورگر انجام نشد.
+  - پس از `git pull` و ری‌استارت `api.scheduler_worker`، بررسی `last_cycle_error` واقعی برای `trading_bot_paper_position_manager` (`errors=2`) در `data/scheduler_status.json` همچنان برای بستن اثبات اجرای زنده دمو لازم است.
+
 ## چک‌لیست آمادگی ارائه به سرور و جمع‌بندی نهایی (2026-12-29) — HEAD قبلی `a12fbc9`
 
 ### کامیت‌های تکمیلی این دور (علاوه بر `86c5bbf`, `12db4b0`, `f72983b`, `5805e29`)
