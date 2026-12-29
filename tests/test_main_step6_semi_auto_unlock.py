@@ -88,7 +88,7 @@ def test_default_env_keeps_policy_gate_and_client_locked(monkeypatch: pytest.Mon
         api_client.add_margin_order(
             src_currency="btc",
             dst_currency="usdt",
-            order_type="buy",
+            side="buy",
             amount="0.001",
             price="50000",
         )
@@ -145,7 +145,7 @@ def test_nobitex_client_allows_trade_only_when_env_enabled_and_trade_permission_
     res = client_trade.add_margin_order(
         src_currency="btc",
         dst_currency="usdt",
-        order_type="buy",
+        side="buy",
         amount="0.001",
         price="50000",
     )
@@ -159,7 +159,7 @@ def test_nobitex_client_allows_trade_only_when_env_enabled_and_trade_permission_
         client_ro.add_margin_order(
             src_currency="btc",
             dst_currency="usdt",
-            order_type="buy",
+            side="buy",
             amount="0.001",
             price="50000",
         )
@@ -175,7 +175,7 @@ def test_nobitex_client_allows_trade_only_when_env_enabled_and_trade_permission_
             ambig_client.add_margin_order(
                 src_currency="btc",
                 dst_currency="usdt",
-                order_type="buy",
+                side="buy",
                 amount="0.001",
                 price="50000",
             )
