@@ -1,4 +1,13 @@
 # تحویل جاری پروژه Trademun
+## رفع ریشه‌ای `latest_closed_candle_stale` در `trading_bot_paper_position_manager` (2026-12-29)
+
+- **کشف زنده روی `7ec2281d`:** در `data/scheduler_status.json`، دقیقاً مقدار `last_cycle_error: "latest_closed_candle_stale"` ثبت شد (`sessions_seen=2`, `positions_seen=7`, `skipped=5`, `skip_no_new_closed_candles=5`, `errors=2`, `daily_baseline_errors=0`).
+- **علت دقیق:** در `services/trading_bot_paper_worker.py`، بررسی خط 1067 (`current - validated[-1].closed_at > timedelta(seconds=interval * 2)`) خطای `PaperWorkerError("latest_closed_candle_stale")` را پرتاب می‌کرد، اما بلوک `except PaperWorkerError` در خط 1194 فقط `"invalid_or_stale_closed_candle"` را به‌عنوان skip امن رد می‌کرد. در نتیجه کندل‌های قدیمی/فیلترشده (مانند حذف کندل‌های بدون حجم در نوبیتکس یا نمادهای کم‌حجم) به‌جای skip ایمن باعث `errors += 1` و `RuntimeError("paper_position_cycle_reported_errors")` و قرمز شدن کارت `مدیریت معاملات باز` می‌شدند.
+- **کامیت‌های اصلاحی:**
+  - `f491123` — `services/trading_bot_paper_worker.py`: افزودن شمارنده `skip_stale_closed_candles` به `stats` و قرار دادن `"latest_closed_candle_stale"` در همان مسیر skip ایمنِ `"invalid_or_stale_closed_candle"`. محافظ fail-closed خط 1067 کاملاً دست‌نخورده باقی ماند (روی کندل قدیمی هیچ تصمیم معاملاتی اجرا نمی‌شود).
+  - `07536a5` — `api/scheduler_worker.py`: افزودن `"skip_stale_closed_candles"` به `allowed_keys` در `write_worker_cycle_stats()` تا در `data/scheduler_status.json` ثبت و قابل مشاهده باشد.
+  - `e683d3f` — `tests/test_paper_stale_candle_skip.py`: تست رگرسیون برای تایید fail-closed ماندن `latest_closed_candle_stale`، انتقال به مسیر skip قابل مشاهده و حضور `skip_stale_closed_candles` در `allowed_keys`.
+
 
 ## کشف زنده روی `1dc5eec1` و شفاف‌سازی `RuntimeError` در `trading_bot_paper_position_manager` (2026-12-29)
 
