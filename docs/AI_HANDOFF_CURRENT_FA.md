@@ -1,4 +1,11 @@
 # تحویل جاری پروژهTrademun
+## مرحله 5C: آداپتور فقط‌خواندنی اسنپ‌شات نوبیتکس برای Dry-Run Preflight (2026-12-29)
+
+- **کامیت آداپتور:** `de5b8a8` (`services/trading_bot_main_snapshot_adapter.py`) — آداپتور خالص، بدون اثر جانبی و بدون تماس شبکه برای نرمال‌سازی `orderbook` و اسنپ‌شات حساب نوبیتکس و محاسبه `build_dry_run_risk_estimate` با کارمزد رفت‌وبرگشت.
+- **کامیت تست:** `dc4b7e5` (`tests/test_main_step5c_snapshot_adapter.py`) — پوشش کامل مسیر انتها-به-انتهای `dry_run=True` و حالت‌های fail-closed (دفتر سفارش خالی/crossed، `lastUpdate` نامعتبر، سفارش باز، کیف پول نامعتبر/مفقود، مقادیر غیرمتناهی و جهت نامعتبر SL).
+- **قفل‌های سخت ایمنی (بدون تغییر):** `execution_authorized=false`، `live_orders_enabled=false`، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`.
+- **تغییرناپذیر:** `_TRADE_ALLOWLIST` و `NobitexApiKeyClient._send()` بدون هیچ تغییری باقی مانده‌اند.
+
 ## مرحله 5B: اندپوینت فقط‌خواندنی Dry-Run Preview و اتصال مودال (2026-12-29)
 
 - **کامیت اندپوینت:** `fc320b9` (`api/routers/trading_bot.py`) — افزودن `POST /trading-bot/main/dry-run-preview` فقط‌خواندنی با بررسی preflight، تازگی دفتر سفارش و طرح OCO.
