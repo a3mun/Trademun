@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Lock, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -33,6 +33,10 @@ export interface MainOrderDryRunModalProps {
   gateBlocker?: string | null;
   loading?: boolean;
   error?: string | null;
+  executionAuthorized?: boolean;
+  liveOrdersEnabled?: boolean;
+  onConfirmManualEntry?: () => void;
+  submitting?: boolean;
 }
 
 const BLOCKER_LABELS_FA: Record<string, string> = {
@@ -113,8 +117,14 @@ export default function MainOrderDryRunModal({
   gateBlocker,
   loading = false,
   error,
+  executionAuthorized = false,
+  liveOrdersEnabled = false,
+  onConfirmManualEntry,
+  submitting = false,
 }: MainOrderDryRunModalProps) {
+  const [manualConfirmed, setManualConfirmed] = useState(false);
   useEffect(() => {
+    setManualConfirmed(false);
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -129,6 +139,10 @@ export default function MainOrderDryRunModal({
   const orderBookPassed = preflight?.order_book_checked === true;
   const finalRiskPassed = preflight?.final_risk_checked === true;
   const readyForReview = preflight?.ready_for_manual_review === true;
+  const canSubmitLive = Boolean(
+    executionAuthorized && liveOrdersEnabled && preflight?.ready_for_manual_review && onConfirmManualEntry,
+  );
+  const submitEnabled = canSubmitLive && manualConfirmed && !submitting;
   const roundTripFeePct = (feeRatePerSidePct * 2).toFixed(2);
   const sideLabel = direction === "long" ? "خرید" : direction === "short" ? "فروش" : "—";
   const sideClass =
@@ -326,13 +340,35 @@ export default function MainOrderDryRunModal({
         </div>
 
         <div className="flex flex-col gap-2 border-t border-white/[0.08] bg-[#07131c] p-4 sm:flex-row sm:items-center sm:justify-between">
+          {canSubmitLive ? (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-[11px] font-medium text-amber-100">
+              <input
+                type="checkbox"
+                checked={manualConfirmed}
+                onChange={(event) => setManualConfirmed(event.target.checked)}
+                disabled={submitting}
+                className="h-3.5 w-3.5 accent-[#d6ad60]"
+              />
+              <span>این سفارش واقعی را پس از بررسی قیمت، حجم، کارمزد و حد ضرر به‌صورت دستی تأیید می‌کنم</span>
+            </label>
+          ) : (
           <p className="text-[10px] leading-4 text-slate-400">
             اجرای واقعی قفل است تا تأیید نهایی مالک — فقط پیش‌نمایش
           </p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose} className="h-9 border-white/15 px-4 text-xs text-slate-200 hover:bg-white/[0.06]">
               بستن
             </Button>
+            {submitEnabled ? (
+              <Button
+                type="button"
+                onClick={onConfirmManualEntry}
+                className="h-9 border border-[#d6ad60]/40 bg-[#d6ad60] px-4 text-xs font-bold text-[#0b1722] hover:bg-[#e1bc74]"
+              >
+                {submitting ? "در حال ارسال…" : "تأیید و ارسال سفارش واقعی"}
+              </Button>
+            ) : (
             <Button
               type="button"
               disabled
@@ -342,6 +378,7 @@ export default function MainOrderDryRunModal({
               <Lock className="ml-1.5 h-3.5 w-3.5" />
               تأیید و ارسال سفارش واقعی
             </Button>
+            )}
           </div>
         </div>
       </div>
