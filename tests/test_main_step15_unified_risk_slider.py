@@ -25,8 +25,15 @@ def _base_payload(**overrides):
     return payload
 
 
+def _norm(payload):
+    return normalize_main_trading_settings(
+        payload,
+        is_admin=False,
+        valid_timeframes={"15m", "1h", "4h"},
+    )
+
 def test_step15_defaults_caps_and_hard_10x_ceiling():
-    ok = normalize_main_trading_settings(_base_payload())
+    ok = _norm(_base_payload())
     assert ok["max_concurrent_positions"] == 4
     assert ok["max_daily_trades"] == 8
     assert ok["max_leverage"] == 5
@@ -36,7 +43,7 @@ def test_step15_defaults_caps_and_hard_10x_ceiling():
     assert ok["manual_approval_required"] is True
     assert ok["withdrawals_enabled"] is False
 
-    maxed = normalize_main_trading_settings(
+    maxed = _norm(
         _base_payload(
             max_concurrent_positions=8,
             max_daily_trades=15,
@@ -49,16 +56,16 @@ def test_step15_defaults_caps_and_hard_10x_ceiling():
     assert maxed["max_daily_trades"] == 15
 
     with pytest.raises(ValueError, match="main_concurrent_position_limit_out_of_range"):
-        normalize_main_trading_settings(_base_payload(max_concurrent_positions=9))
+        _norm(_base_payload(max_concurrent_positions=9))
 
     with pytest.raises(ValueError, match="main_daily_entry_limit_out_of_range"):
-        normalize_main_trading_settings(_base_payload(max_daily_trades=16))
+        _norm(_base_payload(max_daily_trades=16))
 
     with pytest.raises(ValueError, match="main_risk_per_trade_out_of_range"):
-        normalize_main_trading_settings(_base_payload(risk_per_trade_pct="2.6"))
+        _norm(_base_payload(risk_per_trade_pct="2.6"))
 
     with pytest.raises(ValueError):
-        normalize_main_trading_settings(
+        _norm(
             _base_payload(
                 risk_profile="high_leverage",
                 max_leverage=20,
@@ -85,7 +92,7 @@ def test_step15_defaults_caps_and_hard_10x_ceiling():
 def test_step15_all_ten_slider_steps_valid_at_default_four_positions(
     step, profile, risk_pct, daily_loss, ack
 ):
-    result = normalize_main_trading_settings(
+    result = _norm(
         _base_payload(
             risk_profile=profile,
             max_leverage=step,
