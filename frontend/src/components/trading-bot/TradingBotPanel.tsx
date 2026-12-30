@@ -1697,7 +1697,7 @@ export function TradingBotPanel() {
     setConfirmation({
       title: switchingToMain ? "رفتن به حساب اصلی؟" : "بازگشت به حساب دمو؟",
       description: switchingToMain
-        ? "با این تغییر، اسکن و ورودهای جدید دمو متوقف می‌شوند؛ موقعیت‌های باز دمو همچنان مدیریت خواهند شد. حساب اصلی در این نسخه فقط‌خواندنی است و هیچ سفارش واقعی ثبت نمی‌شود. تنظیم قبلی ورود خودکار دمو حفظ می‌شود و با بازگشت به دمو دوباره قابل استفاده خواهد بود."
+        ? "با این تغییر، ورودهای جدید دمو متوقف می‌شوند و مدیریت موقعیت‌های باز دمو ادامه پیدا می‌کند. در حساب اصلی، فقط مسیر نیمه‌خودکار با پیش‌بررسی تازه و تأیید مستقیم شما مجاز است؛ ورود خودکار بدون تأیید و برداشت وجه فعال نیست. تنظیم قبلی ورود خودکار دمو حفظ می‌شود."
         : paperSession?.status === "active"
           ? "به محیط دمو برمی‌گردید. تنظیم قبلی ورود خودکار حفظ شده است؛ اگر قبلاً خودکار بوده، ورودهای دمو دوباره طبق همان تنظیم ادامه پیدا می‌کنند."
           : "حساب دمو فعال ندارید. برای استفاده از آن باید ابتدا یک نشست دمو ایجاد کنید.",
@@ -1730,7 +1730,7 @@ export function TradingBotPanel() {
         }
       }
       setActiveAccountMode(mode);
-      setNotice(mode === "paper" ? "حساب دمو انتخاب شد." : "حساب اصلی انتخاب شد؛ پایش دمو متوقف و سفارش واقعی همچنان غیرفعال است.");
+      setNotice(mode === "paper" ? "حساب دمو انتخاب شد." : "حساب اصلی انتخاب شد؛ ورود و بستن سفارش فقط طبق مجوز نیمه‌خودکار و با تأیید مستقیم شما انجام می‌شود.");
     } catch (err) {
       setError(networkAwareError(err, "تغییر نوع معاملات انجام نشد."));
     }
@@ -3055,7 +3055,7 @@ export function TradingBotPanel() {
             ) : (
               <>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
-                  <div><p className="text-xs font-bold text-amber-100">حساب اصلی فقط‌خواندنی است</p><p className="mt-1 text-[10px] leading-5 text-slate-400">اتصال برای مشاهده موجودی و موقعیت‌هاست؛ ثبت سفارش و برداشت توسط ربات غیرفعال است.</p></div>
+                  <div><p className="text-xs font-bold text-white">حساب اصلی · نیمه‌خودکار</p><p className="mt-1 text-[11px] leading-5 text-slate-400">{mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "ورود و بستن موقعیت پس از پیش‌بررسی و تأیید مستقیم شما به نوبیتکس ارسال می‌شود." : mainGateStatus ? "ارسال سفارش فعلاً قفل است؛ اتصال و مشاهده اطلاعات حساب فعال می‌ماند." : "در حال بررسی مجوز اجرای حساب اصلی…"}</p></div>
                   <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => { void openMainDryRunPreview(); }} className="border border-[#d6ad60]/40 bg-[#d6ad60]/10 text-[#e2c17e] hover:bg-[#d6ad60]/15 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors">پیش‌نمایش تأیید دستی (Dry-Run)</button>
                     <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300" : "border-rose-400/20 bg-rose-500/10 text-rose-300"}`}><span className={`h-1.5 w-1.5 rounded-full ${connection?.connected ? "bg-emerald-300" : "bg-rose-300"}`} />{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span></div>
                 </div>
@@ -3431,7 +3431,7 @@ export function TradingBotPanel() {
               <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === false} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === false} onClick={() => void setPaperAutoEntry(false)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled === false ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
               <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === true} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === true} onClick={() => void setPaperAutoEntry(true)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled === true ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به فعال‌بودن سرویس‌های پس‌زمینه سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
+            <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? (mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "حساب اصلی آماده اجرای نیمه‌خودکار است؛ هر سفارش نیازمند تأیید مستقیم شماست." : mainGateStatus ? "ارسال سفارش حساب اصلی قفل است؛ وضعیت مجوز اجرا را بررسی کنید." : "در حال دریافت وضعیت مجوز اجرای حساب اصلی…") : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به فعال‌بودن سرویس‌های پس‌زمینه سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b1822] p-3" aria-live="polite">
               <div className="min-w-0 flex-1">
@@ -3545,8 +3545,8 @@ export function TradingBotPanel() {
 
       {activeBotView === "settings" && activeAccountMode === "main" && mainSettingsDraft && (
         <section data-bot-section="main-settings" className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3>
               <p className="mt-1 max-w-3xl text-[11px] leading-6 text-slate-400">حساب اصلی در حالت نیمه‌خودکار کار می‌کند: هر ورود یا بستن موقعیت پس از بررسی شرایط و تأیید مستقیم شما به نوبیتکس ارسال می‌شود. ورود خودکار بدون تأیید و برداشت وجه فعال نیست.</p>
             </div>
@@ -3558,7 +3558,7 @@ export function TradingBotPanel() {
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">سرمایه معاملات اصلی</p></div><span className="text-[10px] text-slate-500">بدون انتقال وجه</span></div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                 <Button type="button" size="sm" variant={mainSettingsDraft.allocation_mode === "fixed" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, allocation_mode:"fixed"}) : v)} className={mainSettingsDraft.allocation_mode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
                 <Button type="button" size="sm" variant={mainSettingsDraft.allocation_mode === "wallet_pct" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, allocation_mode:"wallet_pct"}) : v)} className={mainSettingsDraft.allocation_mode === "wallet_pct" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصد از کیف‌پول تعهدی</Button>
               </div>
