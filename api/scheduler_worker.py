@@ -276,7 +276,7 @@ _last_maintenance_status: dict[str, Any] = {
 }
 
 def auto_backup():
-    """بک‌آپ خودکار روزانه؛ نگهداری حداکثر ۶۰ روز."""
+    """Create one verified daily database backup; retain archives for 60 days."""
     from api.config import BASE_DIR
     from api.database import engine, is_sqlite
     from services.backup import create_compressed_database_backup
@@ -290,6 +290,7 @@ def auto_backup():
         )
         cutoff = datetime.now(tehran_tz).timestamp() - (60 * 86400)
         removed = 0
+        cleanup_failures = 0
         for old_backup in backup_dir.glob("Trademun_Backup_*.gz"):
             if old_backup == archive_path:
                 continue
@@ -300,25 +301,19 @@ def auto_backup():
                     if sidecar.exists():
                         sidecar.unlink()
                     removed += 1
-            except OSError as cleanup_error:
-                logger.warning("[AutoBackup] Could not remove old backup %s: %s",
-                               old_backup.name, cleanup_error)
-        archive_size_mb = archive_path.stat().st_size / (1024 * 1024)
-        disk_free_gb = shutil.disk_usage(backup_dir).free / (1024 * 1024 * 1024)
-        logger.info(
-            "[AutoBackup] Backup created: %s | size_mb=%.2f | disk_free_gb=%.2f | old_backups_removed=%s",
-            archive_path.name, archive_size_mb, disk_free_gb, removed,
-        )
+            except OSError:
+                cleanup_failures += 1
+        if cleanup_failures:
+            logger.warning("[AutoBackup] retention cleanup incomplete: %s file(s)", cleanup_failures)
         _last_backup_status.update(
             ok=True, timestamp=timestamp, archive=archive_path.name, error=None
         )
     except Exception as exc:
-        logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
+        # Keep one concise failure record; the scheduler status stores the error class too.
+        logger.error("[AutoBackup] failed (%s)", type(exc).__name__)
         _last_backup_status.update(
             ok=False, timestamp=timestamp, archive=None, error=type(exc).__name__
         )
-
-
 
 
 
