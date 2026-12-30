@@ -4,7 +4,7 @@
 
 ## وضعیت مرجع — 2026-12-30
 
-- مخزن: `a3mun/Trademun`؛ شاخه کاری `fix/paper-quote-exit-local-worker`؛ HEAD بازبینی‌شده: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`.
+- مخزن: `a3mun/Trademun`؛ شاخه کاری `fix/paper-quote-exit-local-worker`؛ آخرین SHA کد/تست دارای CI سبز: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`. پس از آن فقط همگام‌سازی مستندات روی همین شاخه انجام شده است؛ HEAD زنده را پیش از هر اقدام از GitHub بخوانید.
 - PR #18 باز و Draft روی base `feature/trading-bot-nobitex-v1` است؛ GitHub آن را `dirty` و غیرقابل‌ادغام گزارش می‌کند. تعارض عمداً دست‌نخورده است.
 - CI همین SHA: Trading bot foundation validation، هر ۷ Job موفق؛ Graphify نیز موفق. لینک‌ها در `docs/AI_HANDOFF_MASTER_FA.md` ثبت شده‌اند.
 - Issue #17 باز است. تست‌های PostgreSQL و CI مسیرهای stale-write، replay و بخش‌هایی از Quote Exit را پوشش می‌دهند؛ اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و recovery واقعی هنوز اثبات نشده‌اند.
