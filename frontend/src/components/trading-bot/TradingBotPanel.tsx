@@ -1090,6 +1090,7 @@ export function TradingBotPanel() {
   const [mainDryRunError, setMainDryRunError] = useState<string | null>(null);
   const [mainDryRunData, setMainDryRunData] = useState<Record<string, unknown> | null>(null); const [mainGateStatus, setMainGateStatus] = useState<{ execution_authorized?: boolean; live_orders_enabled?: boolean; mode?: string; manual_approval_required?: boolean; withdrawals_enabled?: boolean; trade_allowlist_locked?: boolean; } | null>(null); useEffect(() => { if (activeAccountMode !== "main") return; let cancelled = false; api.get<{ execution_authorized?: boolean; live_orders_enabled?: boolean; mode?: string; manual_approval_required?: boolean; withdrawals_enabled?: boolean; trade_allowlist_locked?: boolean; }>("/trading-bot/main/gate-status").then((res) => { if (!cancelled) setMainGateStatus(res.data ?? null); }).catch(() => { if (!cancelled) setMainGateStatus(null); }); return () => { cancelled = true; }; }, [activeAccountMode]);
   const [mainEntrySubmitting, setMainEntrySubmitting] = useState(false);
+  const mainEntryIdempotencyKeys = useRef(new Map<string, string>());
 
   const handleConfirmMainManualEntry = async () => {
     if (
@@ -1128,6 +1129,21 @@ export function TradingBotPanel() {
           : 10,
       manual_approval_confirmed: true,
     };
+    const idempotencyScope = [
+      candidate.market_symbol,
+      candidate.direction,
+      String(candidate.entry_price),
+      String(candidate.stop_loss),
+      String(payload.leverage),
+      String(payload.margin_usdt),
+    ].join(":");
+    let idempotencyKey = mainEntryIdempotencyKeys.current.get(idempotencyScope);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      mainEntryIdempotencyKeys.current.set(idempotencyScope, idempotencyKey);
+    }
+    payload.idempotency_key = idempotencyKey;
+
     setMainEntrySubmitting(true);
     setMainDryRunError(null);
     try {
@@ -1135,7 +1151,11 @@ export function TradingBotPanel() {
         "/trading-bot/main/manual-entry",
         payload,
       );
-      setMainDryRunData(response.data ?? null);
+      const result = response.data ?? null;
+      if (result?.requires_manual_reconciliation !== true) {
+        mainEntryIdempotencyKeys.current.delete(idempotencyScope);
+      }
+      setMainDryRunData(result);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "خطا در ارسال سفارش واقعی";
