@@ -3886,9 +3886,12 @@ export function TradingBotPanel() {
                 {mainPositionDisplayMode === "cards" ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {sortedMainPositions.map((item) => (
                     <article key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className="rounded bg-slate-500/10 px-2 py-1 text-[9px] text-slate-400">خارجی · نوبیتکس</span></span>
-                        <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</span>
+                      <div className="flex items-start justify-between gap-1">
+                        <div className="min-w-0">
+                          <b className="block truncate font-mono text-[11px] text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                          <span className="text-[9px] text-slate-500">خارجی · نوبیتکس</span>
+                        </div>
+                        <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "shrink-0 rounded-md bg-rose-500/10 px-1.5 py-1 text-[9px] font-bold text-rose-300" : "shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-1 text-[9px] font-bold text-emerald-300"}>{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px]">
                         <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">وثیقه <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.collateral, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
