@@ -30,22 +30,17 @@ from services.trading_bot_profit_targets import (
 )
 
 from services.trading_bot_paper_engine import (
-    PaperFill,
-    PaperPosition,
     PaperUpdate,
     open_paper_position,
 )
 from services.trading_bot_paper_entry_guard import (
-    PaperEntryGuardError,
     evaluate_paper_entry_guard,
 )
 from services.trading_bot_paper_orderbook import (
-    PaperOrderBookError,
     fetch_nobitex_paper_orderbook,
     simulate_depth_fill,
 )
 from services.trading_bot_paper_persistence import (
-    PaperPersistenceError,
     persist_paper_update,
 )
 from services.trading_bot_paper_risk import (
