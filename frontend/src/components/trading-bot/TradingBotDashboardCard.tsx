@@ -126,7 +126,7 @@ export function TradingBotDashboardCard({
         : !paperSession
           ? "حساب دمو هنوز ساخته نشده"
           : selectedMain
-            ? "حساب اصلی · اطلاعات فقط‌خواندنی"
+            ? "حساب اصلی · نیمه‌خودکار با تأیید دستی"
             : paperSession.status === "active"
               ? "حساب دمو فعال"
               : "حساب دمو متوقف";
@@ -158,7 +158,7 @@ export function TradingBotDashboardCard({
       </span>
       <span className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
         <span className="flex min-w-0 items-center gap-1.5 text-[10px] text-slate-400">
-          <Layers3 className={`h-3 w-3 shrink-0 ${selectedMain ? "text-amber-300" : "text-sky-300"}`} />
+          <Layers3 className={`h-3 w-3 shrink-0 ${selectedMain ? "text-[#e2c17e]" : "text-[#d6ad60]"}`} />
           <span className="truncate">{selectedMain ? "موقعیت‌های باز اصلی" : "موقعیت‌های باز دمو"}</span>
           <b className="font-mono tabular-nums text-white" dir="ltr">{loading || guest || error ? "—" : selectedMain ? mainOpenPositions ?? "—" : paperSession?.open_positions_count ?? 0}</b>
         </span>
@@ -166,7 +166,7 @@ export function TradingBotDashboardCard({
           {subscriptionLabel}
         </span>
       </span>
-      {error && !guest ? <span role="status" className="mt-1 block text-right text-[9px] leading-4 text-amber-200">{error}</span> : null}
+      <span className="mt-2 flex w-full flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[9px] font-medium text-slate-300"><span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#e2c17e]"><span dir="ltr">5×</span>&nbsp;پیش‌فرض · سقف&nbsp;<span dir="ltr">10×</span></span><span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]"><span dir="ltr">4/8</span>&nbsp;هم‌زمان</span><span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]"><span dir="ltr">8/15</span>&nbsp;روزانه</span><span dir="ltr" className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 font-mono tabular-nums text-slate-300">15m / 1h</span></span> {error && !guest ? <span role="status" className="mt-1 block text-right text-[9px] leading-4 text-amber-200">{error}</span> : null}
     </button>
   );
 }
