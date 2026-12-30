@@ -3323,7 +3323,6 @@ export function TradingBotPanel() {
           .closed-paper-table th:nth-child(15), .closed-paper-table td:nth-child(15),
           .closed-paper-table th:nth-child(18), .closed-paper-table td:nth-child(18) { display:none; }
         }
-`;
         [data-trading-bot="true"] [data-bot-section]:not([data-bot-section="paper-engine-heading"]) {
           border-color: rgba(214,173,96,0.13);
           box-shadow: inset 0 1px 0 rgba(255,255,255,0.025), 0 6px 18px rgba(0,0,0,0.12);
