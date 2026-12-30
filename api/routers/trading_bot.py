@@ -5951,8 +5951,8 @@ def main_manual_entry(
 class MainManualClosePositionRequest(BaseModel):
     position_id: int = Field(gt=0)
     symbol: str | None = None
-    amount: str = Field(min_length=1, max_length=64)
-    price: str = Field(min_length=1, max_length=64)
+    amount: str | None = Field(default=None, min_length=1, max_length=64)
+    price: str | None = Field(default=None, min_length=1, max_length=64)
     manual_approval_confirmed: bool = False
 
 
@@ -6177,6 +6177,8 @@ def close_main_position_manually(
     permissions = {str(item).strip().upper() for item in getattr(client, "_granted_permissions", ())}
     if "WITHDRAW" in permissions:
         raise HTTPException(status_code=403, detail="nobitex_api_key_withdraw_permission_forbidden")
+    if "READ" not in permissions:
+        raise HTTPException(status_code=403, detail="read_permission_required")
     if "TRADE" not in permissions:
         raise HTTPException(status_code=403, detail="nobitex_api_key_trade_permission_required")
     quote = _fresh_external_position_close_quote(
