@@ -3,6 +3,13 @@
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
+## مرحله 18
+
+- `931c592`: `api/routers/trading_bot.py` — `_normalize_nobitex_past_position` computes `is_estimated_pnl` only when `entry_price`, `exit_price`, and `amount` are all present and positive (never guesses when `amount` is missing).
+- `d4e2b3a`: `frontend/src/components/trading-bot/TradingBotDashboardCard.tsx` — shows both **دمو** and **اصلی (نوبیتکس)** compactly; plain spaces fixing exact `5× پیش‌فرض · سقف 10×` test assertion.
+- `00fd924`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — unsaved-changes tab guard (`pendingTabSwitch`, `requestBotTabSwitch`, 3-button modal: **ذخیره و ادامه** / **نادیده گرفتن تغییرات** / **انصراف**), selectable trade history rows + Day/Week filter (**همه** / **امروز** / **7 روز اخیر**) + sum bar (**تعداد انتخاب‌شده** / **جمع سود/زیان انتخابی**), and 4-card inline SVG monitoring strip inside `وضعیت ربات` tab.
+- `e5d6e55`: `tests/test_main_step18_polish_guards.py` — regression tests covering `is_estimated_pnl`, both-account dashboard card, tab guard, and trade history summary.
+- Honest note: `TradingBotPanel.tsx` Main/Demo JSX physical card reordering and backend-persisted `auto_leverage` column (beyond `localStorage`) remain optional future enhancements if needed.
 ## مرحله 17
 
 - `d3a76bc`: `api/routers/trading_bot.py` — expanded `_normalize_nobitex_past_position` with `_first_non_empty` to map volume (`filledAmount`, `matchedAmount`, `size`, `quantity`, `totalAmount`, `liability`, `amount`) and PnL (`realizedPnl`, `realized_pnl`, `netProfit`, `net_profit`, `profit`, `totalProfit`, `pnl`).
