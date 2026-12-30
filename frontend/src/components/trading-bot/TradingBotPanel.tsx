@@ -3879,7 +3879,7 @@ export function TradingBotPanel() {
                 <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
               </div>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد، مقادیر محقق‌نشده اعلامی صرافی هستند و نه سود قطعی قابل برداشت؛ هزینه تمدید نیز جداگانه نمایش داده می‌شود. برای بستن، دکمه هر ردیف را بزنید؛ قیمت و مقدار از دفتر سفارش نوبیتکس تازه‌خوانی می‌شود و ثبت سفارش به تأیید نهایی شما نیاز دارد.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">موقعیت‌های خارجی در عملکرد ربات محاسبه نمی‌شوند. بستن با قیمت تازه دفتر سفارش و تأیید شما انجام می‌شود.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
@@ -3890,7 +3890,7 @@ export function TradingBotPanel() {
               <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-5 text-slate-400">در حال حاضر موقعیت تعهدی بازی در حساب نوبیتکس دریافت نشد.</p>
             ) : (
               <>
-                {mainPositionDisplayMode === "cards" ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                {mainPositionDisplayMode === "cards" ? <div className="grid grid-cols-1 min-[390px]:grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {sortedMainPositions.map((item) => (
                     <article key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2">
                       <div className="flex items-start justify-between gap-1">
@@ -3922,7 +3922,7 @@ export function TradingBotPanel() {
                   ))}
                 </div> : null}
                 {mainPositionDisplayMode === "table" ? <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
-                  <table className="w-max min-w-[1800px] table-auto border-collapse text-right text-[11px]">
+                  <table className="w-max min-w-[1600px] table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
                         <th className="whitespace-nowrap px-3 py-3">منبع</th><th className="whitespace-nowrap px-3 py-3">شناسه</th>
@@ -3960,7 +3960,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td><td className="whitespace-nowrap px-3 py-2"><Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 bg-rose-500/[0.05] px-2.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/10">بستن موقعیت</Button></td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td><td className="whitespace-nowrap px-3 py-2"><Button type="button" variant="outline" onClick={() => void openExternalPositionClose(item)} className="h-8 border-rose-400/20 bg-rose-500/[0.05] px-2.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/10">بستن موقعیت</Button></td>
                           
                         </tr>
                       ))}
