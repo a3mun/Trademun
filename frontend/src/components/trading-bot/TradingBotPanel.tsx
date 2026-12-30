@@ -1611,7 +1611,7 @@ export function TradingBotPanel() {
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(true);
       setMainPreflightResults({});
-      setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ ارسال سفارش واقعی همچنان غیرفعال است.");
+      setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ اجرای سفارش فقط با فعال‌بودن مجوز نیمه‌خودکار و تأیید مستقیم شما ممکن است.");
     } catch (err) {
       setError(networkAwareError(err, "ذخیره تنظیمات معاملات اصلی انجام نشد."));
     } finally {
@@ -3167,7 +3167,7 @@ export function TradingBotPanel() {
             </div>
             {activeAccountMode === "main" ? (
               <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
-                حساب اصلی فعلاً فقط‌خواندنی است؛ موجودی و موقعیت‌های نوبیتکس، عملکرد ربات نیستند. شاخص‌های عملکرد پس از فعال‌سازی ایمن و ثبت معاملات واقعی تکمیل می‌شوند.
+                موقعیت‌های نمایش‌داده‌شده مستقیماً از نوبیتکس دریافت شده‌اند و به عملکرد ربات منتسب نیستند. گزارش عملکرد اصلی فقط از سفارش‌هایی محاسبه می‌شود که در دفتر اجرای تریدمون ثبت و با صرافی تطبیق داده شده باشند.
               </p>
             ) : paperReport?.renewal_fee_scope_complete === false ? (
               <p className="mt-2 text-[10px] leading-4 text-slate-500">هزینه تمدید در سود/زیان خالص بالا لحاظ نشده است؛ اطلاعات تسویه آن کامل نیست.</p>
@@ -3834,7 +3834,7 @@ export function TradingBotPanel() {
                 <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
               </div>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد، مقادیر محقق‌نشده اعلامی صرافی هستند و نه سود قطعی قابل برداشت؛ هزینه تمدید نیز جداگانه نمایش داده می‌شود. برای سود نهایی، تاریخچه تسویه و PNL موقعیت بسته‌شده ملاک است.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد، مقادیر محقق‌نشده اعلامی صرافی هستند و نه سود قطعی قابل برداشت؛ هزینه تمدید نیز جداگانه نمایش داده می‌شود. پیش‌نمایش قیمت و مقدار آزاد برای بستن کامل هنوز تکمیل نشده و ارسال بستن از این بخش فعلاً غیرفعال است.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
@@ -3869,7 +3869,7 @@ export function TradingBotPanel() {
                           <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         </div>
                       </details>
-                      <Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="mt-3 h-9 w-full border-rose-400/20 bg-rose-500/[0.05] text-[11px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی و بستن موقعیت</Button>
+                      <Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="mt-3 h-9 w-full border-rose-400/20 bg-rose-500/[0.05] text-[11px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
                     </article>
                   ))}
                 </div> : null}
@@ -3913,7 +3913,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td>
-                          <td className="whitespace-nowrap px-3 py-3"><Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 px-2 text-[10px] text-rose-200">بررسی و بستن</Button></td>
+                          <td className="whitespace-nowrap px-3 py-3"><Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 px-2 text-[10px] text-rose-200">بررسی شرایط بستن</Button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -4042,7 +4042,7 @@ export function TradingBotPanel() {
               <a href="https://nobitex.ir" target="_blank" rel="noreferrer" className="mt-2 inline-flex h-9 items-center rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-200">ورود به پنل نوبیتکس</a>
             </div>
           </div>
-          <p className="text-[10px] leading-5 text-slate-500">نمایش موجودی و موقعیت‌ها فقط‌خواندنی است. سفارش واقعی، بستن موقعیت از طریق ربات و برداشت تا تکمیل آزمون مستقل غیرفعال می‌ماند.</p>
+          <p className="text-[10px] leading-5 text-slate-500">خواندن موجودی و موقعیت‌ها مستقل از مسیر اجرای نیمه‌خودکار است. ثبت و بستن سفارش فقط با مجوز اجرا، پیش‌بررسی تازه و تأیید مستقیم شما انجام می‌شود؛ برداشت و انتقال وجه غیرفعال‌اند.</p>
         </section>
       )}
       {activeBotView === "settings" && activeAccountMode === "paper" && !paperSession && (
