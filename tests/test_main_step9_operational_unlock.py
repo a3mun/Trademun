@@ -194,6 +194,83 @@ def _close_quote():
     }
 
 
+
+def test_external_position_close_quote_uses_best_bid_for_long(monkeypatch):
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from services import trading_bot_paper_orderbook
+
+    class _PositionClient:
+        def list_positions(self, *, status="active"):
+            return {
+                "status": "ok",
+                "hasNext": False,
+                "positions": [{
+                    "id": 456,
+                    "srcCurrency": "btc",
+                    "dstCurrency": "usdt",
+                    "side": "long",
+                    "status": "Open",
+                    "liability": "0.01",
+                    "liabilityInOrder": "0",
+                    "assetInOrder": "0",
+                }],
+            }
+
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_main_margin_market_catalog",
+        lambda _session, _user_id: {"markets": []},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda _catalog: [{"symbol": "BTCUSDT", "ticker": "BTCUSDT"}],
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_market_rules",
+        lambda **_kwargs: SimpleNamespace(price_step=Decimal("1")),
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_nobitex_paper_orderbook",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            observed_at=datetime.now(timezone.utc),
+            best_bid=Decimal("50000"),
+            best_ask=Decimal("50001"),
+            bids=((Decimal("50000"), Decimal("0.02")),),
+            asks=((Decimal("50001"), Decimal("0.02")),),
+        ),
+        raising=False,
+    )
+    # The helper imports the shared fetcher inside its body.
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_external_position_close_quote",
+        trading_bot._fresh_external_position_close_quote,
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_main_margin_market_catalog",
+        lambda _session, _user_id: {"markets": [{"symbol": "BTCUSDT", "ticker": "BTCUSDT"}]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_market_rules",
+        lambda **_kwargs: SimpleNamespace(price_step=Decimal("1")),
+    )
+    quote = trading_bot._fresh_external_position_close_quote(
+        client=_PositionClient(),
+        session=_FakeSession(),
+        user_id=1,
+        position_id=456,
+    )
+    assert quote["close_side"] == "sell"
+    assert quote["price"] == "50000"
+    assert quote["amount"] == "0.01"
+
+
 def test_close_preview_uses_fresh_orderbook_quote_without_submitting(monkeypatch):
     fake_client = _FakeNobitexClient({"READ"})
     monkeypatch.setattr(
