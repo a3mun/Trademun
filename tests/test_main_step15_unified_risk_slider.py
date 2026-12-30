@@ -66,6 +66,7 @@ def test_step15_defaults_caps_and_hard_10x_ceiling():
             risk_per_trade_pct="1.2",
             max_daily_loss_pct="10",
             max_leverage=5,
+            risk_profile="aggressive",
         )
     )
     assert maxed["max_concurrent_positions"] == 8
