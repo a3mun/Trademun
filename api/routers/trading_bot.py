@@ -6105,7 +6105,7 @@ def preview_main_external_position_close(
     client = _load_user_nobitex_client_for_main(user.id)
     permissions = {str(item).strip().upper() for item in getattr(client, "_granted_permissions", ())}
     if "WITHDRAW" in permissions:
-        raise HTTPException(status_code=403, detail="nobitex_api_key_withdraw_permission_forbidden")
+        raise HTTPException(status_code=403, detail={"blocker": "nobitex_api_key_withdraw_permission_forbidden"})
     if "READ" not in permissions:
         raise HTTPException(status_code=403, detail="read_permission_required")
     quote = _fresh_external_position_close_quote(
@@ -6180,7 +6180,7 @@ def close_main_position_manually(
     if "READ" not in permissions:
         raise HTTPException(status_code=403, detail="read_permission_required")
     if "TRADE" not in permissions:
-        raise HTTPException(status_code=403, detail="nobitex_api_key_trade_permission_required")
+        raise HTTPException(status_code=403, detail={"blocker": "nobitex_api_key_trade_permission_required"})
     quote = _fresh_external_position_close_quote(
         client=client,
         session=session,
