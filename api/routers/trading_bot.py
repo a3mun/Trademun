@@ -5728,6 +5728,44 @@ def main_manual_entry(
                         user_id=int(user.id),
                         reconciliation=reconciliation,
                     )
+                planned_oco = cycle.get("oco_plan")
+                position_id = reconciliation.get("position_id") if isinstance(reconciliation, dict) else None
+                if (
+                    isinstance(planned_oco, list)
+                    and len(planned_oco) == 3
+                    and isinstance(position_id, int)
+                    and not isinstance(position_id, bool)
+                    and position_id > 0
+                    and reconciliation.get("state") == "position_open_unprotected"
+                ):
+                    total_liability = sum(
+                        (Decimal(str(leg.get("amount"))) for leg in planned_oco if isinstance(leg, dict)),
+                        Decimal("0"),
+                    )
+                    persist_main_order_oco_plan(
+                        session,
+                        order_id=ledger_order.id,
+                        user_id=int(user.id),
+                        plan={
+                            "position_id": position_id,
+                            "total_liability": format(total_liability, "f"),
+                            "sum_of_leg_amounts": format(total_liability, "f"),
+                            "legs": planned_oco,
+                            "execution_authorized": False,
+                            "orders_submitted": False,
+                        },
+                    )
+                    submitted_oco = cycle.get("submitted_oco_legs")
+                    if isinstance(submitted_oco, list):
+                        for planned_leg, response in zip(planned_oco, submitted_oco):
+                            if isinstance(planned_leg, dict) and isinstance(response, dict):
+                                record_main_order_oco_pair_result(
+                                    session,
+                                    order_id=ledger_order.id,
+                                    user_id=int(user.id),
+                                    target=str(planned_leg.get("target") or ""),
+                                    response=response,
+                                )
         else:
             mark_main_order_rejected(
                 session,
