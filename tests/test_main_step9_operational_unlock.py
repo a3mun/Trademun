@@ -177,13 +177,59 @@ def test_close_position_withdraw_and_missing_trade_permissions_rejected_403(monk
     assert resp.json()["detail"]["blocker"] == "nobitex_api_key_trade_permission_required"
 
 
-def test_close_position_valid_mock_executes_once_with_redacted_audit(monkeypatch):
-    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
-    fake_client = _FakeNobitexClient({"TRADE"})
+def _close_quote():
+    return {
+        "position": {"id": 456},
+        "symbol": "BTCUSDT",
+        "side": "long",
+        "close_side": "sell",
+        "amount": "0.01",
+        "price": "50000",
+        "orderbook_observed_at": "2026-12-30T08:00:00+00:00",
+        "orderbook_age_ms": 150,
+        "depth_quantity_at_price": "0.02",
+        "unrealized_pnl": "0.25",
+        "unrealized_pnl_percent": "2.5",
+        "extension_fee": "0",
+    }
+
+
+def test_close_preview_uses_fresh_orderbook_quote_without_submitting(monkeypatch):
+    fake_client = _FakeNobitexClient({"READ"})
     monkeypatch.setattr(
         trading_bot,
         "_load_user_nobitex_client_for_main",
         lambda _user_id: fake_client,
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_external_position_close_quote",
+        lambda **_kwargs: _close_quote(),
+    )
+    client = _make_client()
+
+    resp = client.get("/trading-bot/main/positions/456/close-preview")
+    assert resp.status_code == 200
+    quote = resp.json()["quote"]
+    assert quote["price"] == "50000"
+    assert quote["amount"] == "0.01"
+    assert quote["price_source"] == "nobitex_orderbook_best_bid_ask"
+    assert resp.json()["live_order_submitted"] is False
+    assert fake_client.calls == []
+
+
+def test_close_position_valid_mock_executes_once_at_revalidated_orderbook_quote(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    fake_client = _FakeNobitexClient({"READ", "TRADE"})
+    monkeypatch.setattr(
+        trading_bot,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: fake_client,
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_external_position_close_quote",
+        lambda **_kwargs: _close_quote(),
     )
     client = _make_client()
 
@@ -201,7 +247,38 @@ def test_close_position_valid_mock_executes_once_with_redacted_audit(monkeypatch
     data = resp.json()
     assert data["ok"] is True
     assert len(fake_client.calls) == 1
+    assert fake_client.calls[0] == (456, {"amount": "0.01", "price": "50000"})
     assert data["mode"] == "semi_auto"
     assert data["manual_approval_required"] is True
     assert data["withdrawals_enabled"] is False
     assert isinstance(data["audit_events"], list) and len(data["audit_events"]) == 1
+
+
+def test_close_position_rejects_changed_orderbook_quote_without_submission(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    fake_client = _FakeNobitexClient({"READ", "TRADE"})
+    monkeypatch.setattr(
+        trading_bot,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: fake_client,
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_external_position_close_quote",
+        lambda **_kwargs: {**_close_quote(), "price": "50001"},
+    )
+    client = _make_client()
+
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={
+            "position_id": 456,
+            "symbol": "BTCUSDT",
+            "amount": "0.01",
+            "price": "50000",
+            "manual_approval_confirmed": True,
+        },
+    )
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "main_position_close_quote_changed"
+    assert fake_client.calls == []
