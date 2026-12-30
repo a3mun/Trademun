@@ -5342,15 +5342,19 @@ def _resolve_main_execution_callbacks(
 def main_manual_entry(
     body: MainManualEntryRequest,
     user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    """Gated live manual entry endpoint for a main account."""
+    """Gated live manual entry using server-fetched account and market snapshots."""
     from datetime import datetime, timezone
     from decimal import Decimal, ROUND_HALF_UP
+    from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_orchestrator import (
         load_main_manual_gate_policy_from_env,
         run_manual_entry_cycle,
     )
     from services.trading_bot_main_preflight import MainAccountPreflightError
+    from services.trading_bot_main_snapshot_adapter import fetch_live_read_only_dry_run_snapshots
+    from services.trading_bot_paper_orderbook import fetch_nobitex_paper_orderbook
 
     policy = load_main_manual_gate_policy_from_env()
     if not policy.execution_authorized or not policy.live_orders_enabled:
@@ -5375,12 +5379,45 @@ def main_manual_entry(
     symbol = body.symbol.strip().upper()
     if not symbol:
         raise HTTPException(status_code=422, detail="invalid_symbol")
-    if symbol.endswith("USDT") and len(symbol) > 4:
-        src_currency = symbol[:-4]
-        dst_currency = "USDT"
-    else:
-        src_currency = symbol
-        dst_currency = "USDT"
+
+    settings_row = session.exec(
+        _select(TradingBotMainSettings).where(
+            TradingBotMainSettings.user_id == user.id
+        )
+    ).first()
+    if settings_row is None:
+        raise HTTPException(status_code=409, detail="main_settings_required")
+    try:
+        stored_settings = json.loads(settings_row.settings_json or "{}")
+        if not isinstance(stored_settings, dict):
+            raise ValueError("invalid_main_settings_storage")
+        settings_payload = normalize_main_trading_settings(
+            stored_settings,
+            is_admin=bool(user.is_admin),
+            valid_timeframes=set(TIMEFRAME_SPECS),
+        )
+    except (TypeError, ValueError, json.JSONDecodeError, MainTradingSettingsError):
+        raise HTTPException(status_code=409, detail="main_settings_require_review") from None
+
+    if symbol not in settings_payload["symbols"]:
+        raise HTTPException(status_code=409, detail="main_symbol_not_selected")
+    if settings_payload["direction"] not in {"both", body.side}:
+        raise HTTPException(status_code=409, detail="main_direction_not_selected")
+
+    try:
+        market_catalog = _fresh_main_margin_market_catalog(session, user.id)
+        available_markets = available_nobitex_margin_symbols(market_catalog)
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
+
+    market_row = next(
+        (row for row in available_markets if row.get("symbol") == symbol),
+        None,
+    )
+    if market_row is None:
+        raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
 
     entry_price = Decimal(str(body.entry_price))
     stop_loss = Decimal(str(body.stop_loss))
@@ -5388,6 +5425,44 @@ def main_manual_entry(
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
     if body.side == "short" and stop_loss <= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
+
+    leverage = Decimal(str(body.leverage))
+    margin_usdt = Decimal(str(body.margin_usdt))
+    fee_rate = Decimal(str(settings_payload["fee_rate"]))
+    notional_usdt = margin_usdt * leverage
+    position_size = notional_usdt / entry_price
+    exchange_side = "buy" if body.side == "long" else "sell"
+
+    try:
+        client = _load_user_nobitex_client_for_main(user.id)
+        callbacks = _resolve_main_execution_callbacks(
+            user=user,
+            body=body,
+            client_loader=lambda _user_id: client,
+        )
+        orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
+        raw_orderbook = {
+            "bids": [[str(price), str(quantity)] for price, quantity in orderbook.bids],
+            "asks": [[str(price), str(quantity)] for price, quantity in orderbook.asks],
+            "lastUpdate": int(orderbook.observed_at.timestamp() * 1000),
+        }
+        live_snapshot = fetch_live_read_only_dry_run_snapshots(
+            client,
+            symbol=symbol,
+            settings=settings_payload,
+            raw_orderbook=raw_orderbook,
+        )
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except (PaperOrderBookError, ValueError, TypeError):
+        raise HTTPException(status_code=409, detail="main_live_preflight_snapshot_unavailable") from None
+    except Exception:
+        logger.error(
+            "[TradingBot] Main manual-entry snapshot failed (user_id=%s, symbol=%s)",
+            user.id,
+            symbol,
+        )
+        raise HTTPException(status_code=502, detail="main_live_preflight_unavailable") from None
 
     price_step = Decimal(str(body.price_step))
 
@@ -5407,61 +5482,11 @@ def main_manual_entry(
         tps_dec = [Decimal(str(tp)) for tp in body.take_profits]
     tps = [float(tp) for tp in tps_dec]
 
-    leverage = Decimal(str(body.leverage))
-    margin_usdt = Decimal(str(body.margin_usdt))
-    fee_rate = Decimal(str(body.fee_rate_per_side))
-    notional_usdt = margin_usdt * leverage
-    position_size = notional_usdt / entry_price
-    exchange_side = "buy" if body.side == "long" else "sell"
-
-    snapshot = body.account_snapshot if isinstance(body.account_snapshot, dict) else {}
-    market_input = body.market if isinstance(body.market, dict) else {}
     market = {
-        "symbol": symbol,
-        "src_currency": src_currency,
-        "dst_currency": dst_currency,
-        "market_active": market_input.get("market_active", True),
-        "pool_status": market_input.get("pool_status", "active"),
-        "buy_enabled": market_input.get("buy_enabled", True),
-        "sell_enabled": market_input.get("sell_enabled", True),
-        "max_leverage": market_input.get("max_leverage", float(leverage)),
+        **market_row,
+        "src_currency": symbol.removesuffix("USDT"),
+        "dst_currency": "USDT",
     }
-
-    settings_input = snapshot.get("settings") if isinstance(snapshot.get("settings"), dict) else {}
-    settings_payload = {
-        "symbols": settings_input.get("symbols", [symbol]),
-        "direction": settings_input.get("direction", body.side),
-        "max_leverage": settings_input.get("max_leverage", str(leverage)),
-        "allocation_usdt": settings_input.get("allocation_usdt", str(margin_usdt)),
-        "max_margin_per_trade_usdt": settings_input.get("max_margin_per_trade_usdt", str(margin_usdt)),
-        "max_concurrent_positions": settings_input.get("max_concurrent_positions", 1),
-        "risk_per_trade_pct": settings_input.get("risk_per_trade_pct", "2.0"),
-        "max_daily_loss_pct": settings_input.get("max_daily_loss_pct", "5.0"),
-        "fee_rate": settings_input.get("fee_rate", str(fee_rate)),
-    }
-
-    margin_wallet_payload = snapshot.get("margin_wallet_payload") or {
-        "status": "ok",
-        "simulated_input": True,
-        "wallets": [{"currency": "usdt", "activeBalance": str(margin_usdt)}],
-    }
-    positions_payload = snapshot.get("positions_payload") or {
-        "status": "ok",
-        "hasNext": False,
-        "positions": [],
-    }
-    past_positions_payload = snapshot.get("past_positions_payload") or {
-        "status": "ok",
-        "hasNext": False,
-        "positions": [],
-    }
-    default_limit = notional_usdt if exchange_side == "buy" else position_size
-    delegation_payload = snapshot.get("delegation_payload") or {
-        "status": "ok",
-        "limits": {exchange_side: [{"leverage": str(leverage), "limit": str(default_limit)}]},
-    }
-    open_margin_orders = snapshot.get("open_margin_orders", 0)
-
     risk_estimate = {
         "entry_price": str(entry_price),
         "stop_loss_price": str(stop_loss),
@@ -5469,19 +5494,18 @@ def main_manual_entry(
         "required_margin_usdt": str(margin_usdt),
         "fee_rate_per_side": str(fee_rate),
     }
-
     preflight_kwargs = {
         "market": market,
         "direction": body.side,
         "leverage": str(leverage),
         "settings": settings_payload,
-        "margin_wallet_payload": margin_wallet_payload,
-        "positions_payload": positions_payload,
-        "past_positions_payload": past_positions_payload,
-        "delegation_payload": delegation_payload,
-        "open_margin_orders": open_margin_orders,
+        "margin_wallet_payload": live_snapshot["margin_wallet_payload"],
+        "positions_payload": live_snapshot["positions_payload"],
+        "past_positions_payload": live_snapshot["past_positions_payload"],
+        "delegation_payload": live_snapshot["delegation_payload"],
+        "open_margin_orders": live_snapshot["open_margin_orders"],
         "now": datetime.now(timezone.utc),
-        "order_book_snapshot": body.order_book_snapshot,
+        "order_book_snapshot": live_snapshot["order_book_snapshot"],
         "risk_estimate": risk_estimate,
         "max_order_book_age_seconds": 15,
     }
@@ -5496,8 +5520,6 @@ def main_manual_entry(
         "min_notional": str(body.min_notional),
         "liability_in_order": "0",
     }
-
-    callbacks = _resolve_main_execution_callbacks(user=user, body=body)
 
     try:
         cycle = run_manual_entry_cycle(
@@ -5543,6 +5565,7 @@ def main_manual_entry(
         "execution_authorized": policy.execution_authorized,
         "live_orders_enabled": policy.live_orders_enabled,
     }
+
 
 class MainManualClosePositionRequest(BaseModel):
     position_id: int = Field(gt=0)
