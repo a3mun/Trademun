@@ -219,11 +219,6 @@ def test_external_position_close_quote_uses_best_bid_for_long(monkeypatch):
 
     monkeypatch.setattr(
         trading_bot,
-        "_fresh_main_margin_market_catalog",
-        lambda _session, _user_id: {"markets": []},
-    )
-    monkeypatch.setattr(
-        trading_bot,
         "available_nobitex_margin_symbols",
         lambda _catalog: [{"symbol": "BTCUSDT", "ticker": "BTCUSDT"}],
     )
