@@ -22,7 +22,7 @@ from sqlmodel import Session, select
 
 from api.config import BASE_DIR, settings
 from api.database import engine, get_session
-from api.deps import get_current_user_detached, rate_limit, rate_limit_for, require_admin
+from api.deps import get_current_user_detached, rate_limit_for, rate_limit_user, require_admin
 from api.models import User, TradingBotMainSettings, TradingBotMainOrderEvent
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
@@ -535,7 +535,7 @@ def save_main_trading_settings(
     session: Session = Depends(get_session),
 ):
     """Persist isolated main-account policy; this endpoint never enables orders."""
-    rate_limit(f"trading_bot_main_settings_user:{user.id}", limit=20, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_settings_user", user.id, limit=20, window_sec=60)
     owner = session.exec(_select(User).where(User.id == user.id).with_for_update()).first()
     if owner is None:
         raise HTTPException(status_code=404, detail="user_not_found")
@@ -644,7 +644,7 @@ def get_main_opportunities(
 ):
     """Run Trademun's swing analyzer for main-account settings, without paper sessions or orders."""
     rate_limit_for(request, "trading_bot_main_opportunities_ip", limit=4, window_sec=3600)
-    rate_limit(f"trading_bot_main_opportunities_user:{user.id}", limit=1, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_opportunities_user", user.id, limit=1, window_sec=60)
 
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_opportunity_selector import rank_opportunity_candidates
@@ -857,7 +857,7 @@ def preflight_main_account_candidate(
 ):
     """Check fresh account, delegation and capacity constraints; never places an order."""
     rate_limit_for(request, "trading_bot_main_preflight_ip", limit=4, window_sec=3600)
-    rate_limit(f"trading_bot_main_preflight_user:{user.id}", limit=2, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_preflight_user", user.id, limit=2, window_sec=60)
 
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_preflight import (
@@ -949,7 +949,7 @@ def preview_main_account_risk(
     """Re-analyze one candidate and calculate a read-only account-backed risk estimate."""
     if not getattr(request.state, "_main_order_prepare_internal", False):
         rate_limit_for(request, "trading_bot_main_risk_preview_ip", limit=3, window_sec=3600)
-        rate_limit(f"trading_bot_main_risk_preview_user:{user.id}", limit=1, window_sec=60)
+        rate_limit_user(request, "trading_bot_main_risk_preview_user", user.id, limit=1, window_sec=60)
 
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_preflight import (
@@ -1403,7 +1403,7 @@ def prepare_main_order_review(
 ):
     """Persist a read-only review snapshot; this endpoint cannot authorize or submit."""
     rate_limit_for(request, "trading_bot_main_order_prepare_ip", limit=3, window_sec=3600)
-    rate_limit(f"trading_bot_main_order_prepare_user:{user.id}", limit=1, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_order_prepare_user", user.id, limit=1, window_sec=60)
     idempotency_key = str(request.headers.get("Idempotency-Key") or "").strip()
     if not idempotency_key:
         raise HTTPException(status_code=400, detail="idempotency_key_required")
@@ -1520,7 +1520,7 @@ def get_main_order_review(
 ):
     """Return a user's own review snapshot and audit events; never returns token hashes."""
     rate_limit_for(request, "trading_bot_main_order_read_ip", limit=30, window_sec=3600)
-    rate_limit(f"trading_bot_main_order_read_user:{user.id}", limit=20, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_order_read_user", user.id, limit=20, window_sec=60)
     try:
         order = get_user_main_order(session, order_id=order_id, user_id=user.id)
     except MainOrderLedgerError as exc:
@@ -1580,7 +1580,7 @@ def confirm_main_order_review(
 ):
     """Record the user's one-time confirmation after a fresh risk recheck; never sends an order."""
     rate_limit_for(request, "trading_bot_main_order_confirm_ip", limit=3, window_sec=3600)
-    rate_limit(f"trading_bot_main_order_confirm_user:{user.id}", limit=1, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_order_confirm_user", user.id, limit=1, window_sec=60)
     try:
         order = get_user_main_order(session, order_id=order_id, user_id=user.id)
     except MainOrderLedgerError as exc:
@@ -1677,7 +1677,7 @@ def reconcile_main_order_position(
 ):
     """Read Nobitex order/position state and persist a fail-closed association only."""
     rate_limit_for(request, "trading_bot_main_order_reconcile_ip", limit=6, window_sec=3600)
-    rate_limit(f"trading_bot_main_order_reconcile_user:{user.id}", limit=1, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_order_reconcile_user", user.id, limit=1, window_sec=60)
     try:
         order = get_user_main_order(session, order_id=order_id, user_id=user.id)
     except MainOrderLedgerError as exc:
@@ -1786,7 +1786,7 @@ def reconcile_main_order_oco(
 ):
     """Read all six persisted OCO orders and verify their reservation against the exact Position snapshot."""
     rate_limit_for(request, "trading_bot_main_oco_reconcile_ip", limit=3, window_sec=3600)
-    rate_limit(f"trading_bot_main_oco_reconcile_user:{user.id}", limit=1, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_oco_reconcile_user", user.id, limit=1, window_sec=60)
     try:
         order = get_user_main_order(session, order_id=order_id, user_id=user.id)
     except MainOrderLedgerError as exc:
@@ -1939,7 +1939,7 @@ def connect_nobitex(
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_credential_write_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_credential_write_user:{user.id}", limit=4, window_sec=3600)
+    rate_limit_user(request, "trading_bot_credential_write_user", user.id, limit=4, window_sec=3600)
     try:
         connection = register_nobitex_credential(
             session,
@@ -1965,8 +1965,8 @@ def get_wallet_snapshot(
 ):
     # Two private wallet-list requests per refresh; stay below Nobitex's
     # documented per-account wallet-list rate limit.
-    rate_limit_for(request, "trading_bot_wallets_ip", limit=12, window_sec=120)
-    rate_limit(f"trading_bot_wallets_user:{user.id}", limit=8, window_sec=120)
+    rate_limit_for(request, "trading_bot_wallets_ip", limit=60, window_sec=120)
+    rate_limit_user(request, "trading_bot_wallets_user", user.id, limit=4, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
@@ -2001,8 +2001,8 @@ def get_active_margin_positions(
     session: Session = Depends(get_session),
 ):
     """Return the authenticated user's active margin positions (read-only)."""
-    rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=120)
-    rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
+    rate_limit_for(request, "trading_bot_positions_ip", limit=60, window_sec=120)
+    rate_limit_user(request, "trading_bot_positions_user", user.id, limit=6, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
@@ -2061,7 +2061,7 @@ def get_margin_market_capabilities(
 ):
     """Return supported USDT margin markets; use account-specific leverage metadata when connected."""
     rate_limit_for(request, "trading_bot_margin_markets_ip", limit=6, window_sec=3600)
-    rate_limit(f"trading_bot_margin_markets_user:{user.id}", limit=1, window_sec=60)
+    rate_limit_user(request, "trading_bot_margin_markets_user", user.id, limit=1, window_sec=60)
 
     try:
         catalog = _margin_market_catalog_for_user(session, user.id)
@@ -2357,7 +2357,7 @@ def update_paper_account_mode(
 ):
     """Pause new demo scanning/entries in main mode; open demo positions remain managed by exit workers."""
     rate_limit_for(request, "trading_bot_account_mode_ip", limit=20, window_sec=3600)
-    rate_limit(f"trading_bot_account_mode_user:{user.id}", limit=10, window_sec=3600)
+    rate_limit_user(request, "trading_bot_account_mode_user", user.id, limit=10, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -2418,7 +2418,7 @@ def start_paper_session(
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_paper_session_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_session_user:{user.id}", limit=3, window_sec=3600)
+    rate_limit_user(request, "trading_bot_paper_session_user", user.id, limit=3, window_sec=3600)
     capital_source: dict[str, Any] = {"mode": "fixed"}
     initial_equity = body.initial_equity
     if body.initial_equity_mode == "wallet_pct":
@@ -3086,11 +3086,12 @@ def get_paper_positions(
 @router.get("/paper/positions/export")
 def export_paper_positions_excel(
     session_id: int,
+    request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Export a bounded, tenant-scoped closed-position history as an Excel workbook."""
-    rate_limit(f"trading_bot_paper_export_user:{user.id}", limit=3, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_export_user", user.id, limit=3, window_sec=60)
     first_page = get_paper_positions(
         session_id=session_id,
         status_filter="closed",
@@ -3221,7 +3222,7 @@ def get_paper_event_history(
     session: Session = Depends(get_session),
 ):
     """Return a bounded, tenant-scoped, newest-first audit timeline for a paper session."""
-    rate_limit(f"trading_bot_paper_events_user:{user.id}", limit=30, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_events_user", user.id, limit=30, window_sec=60)
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="invalid_limit")
     if before_id is not None and before_id <= 0:
@@ -3284,7 +3285,7 @@ def get_paper_cost_ledger(
     session: Session = Depends(get_session),
 ):
     """Return tenant-scoped immutable cost evidence; no PnL posting occurs here."""
-    rate_limit(f"trading_bot_paper_cost_events_user:{user.id}", limit=30, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_cost_events_user", user.id, limit=30, window_sec=60)
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="invalid_limit")
     if before_id is not None and before_id <= 0:
@@ -3372,7 +3373,7 @@ def stop_user_paper_session(
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_paper_stop_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_stop_user:{user.id}", limit=5, window_sec=3600)
+    rate_limit_user(request, "trading_bot_paper_stop_user", user.id, limit=5, window_sec=3600)
     try:
         row = stop_paper_session(session, user_id=user.id, session_id=session_id)
     except PaperPersistenceError as exc:
@@ -3404,7 +3405,7 @@ def get_paper_market_universe(
 ):
     """Return only active public Nobitex USDT margin markets supported by Trademun OHLCV."""
     rate_limit_for(request, "trading_bot_market_universe_ip", limit=20, window_sec=3600)
-    rate_limit(f"trading_bot_market_universe_user:{user.id}", limit=10, window_sec=3600)
+    rate_limit_user(request, "trading_bot_market_universe_user", user.id, limit=10, window_sec=3600)
     try:
         catalog = _margin_market_catalog_for_user(session, user.id)
         markets = available_nobitex_margin_symbols(catalog)
@@ -3431,7 +3432,7 @@ def get_paper_opportunity_preferences(
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
-    rate_limit(f"trading_bot_opportunity_preferences_user:{user.id}", limit=20, window_sec=60)
+    rate_limit_user(request, "trading_bot_opportunity_preferences_user", user.id, limit=20, window_sec=60)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -3498,7 +3499,7 @@ def update_paper_opportunity_preferences(
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_opportunity_preferences_write_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_opportunity_preferences_write_user:{user.id}", limit=5, window_sec=3600)
+    rate_limit_user(request, "trading_bot_opportunity_preferences_write_user", user.id, limit=5, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -3558,7 +3559,7 @@ def set_paper_opportunity_background_scan(
 ):
     """Enable or disable observation-only scheduled scans for the user's active paper session."""
     rate_limit_for(request, "trading_bot_background_scan_write_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_background_scan_write_user:{user.id}", limit=5, window_sec=3600)
+    rate_limit_user(request, "trading_bot_background_scan_write_user", user.id, limit=5, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -3798,7 +3799,7 @@ def get_paper_opportunities(
     def compute_market_analysis() -> dict[str, Any]:
         # Only a cache miss consumes the expensive-analysis rate limit.
         rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=20, window_sec=3600)
-        rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
+        rate_limit_user(request, "trading_bot_paper_opportunities_user", user.id, limit=1, window_sec=60)
         found: list[dict[str, Any]] = []
         errors: list[dict[str, str]] = []
         diagnostics: list[dict[str, Any]] = []
@@ -4051,7 +4052,7 @@ def update_paper_execution_costs(
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_paper_costs_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_costs_user:{user.id}", limit=5, window_sec=3600)
+    rate_limit_user(request, "trading_bot_paper_costs_user", user.id, limit=5, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -4174,7 +4175,7 @@ def update_paper_risk_settings(
 ):
     """Persist validated paper risk limits; this does not enable automation."""
     rate_limit_for(request, "trading_bot_paper_risk_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_risk_user:{user.id}", limit=5, window_sec=3600)
+    rate_limit_user(request, "trading_bot_paper_risk_user", user.id, limit=5, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -4232,7 +4233,7 @@ def get_paper_daily_risk_status(
     session: Session = Depends(get_session),
 ):
     """Read the stored Tehran-day baseline used by the paper daily-loss guard."""
-    rate_limit(f"trading_bot_paper_risk_status_user:{user.id}", limit=30, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_risk_status_user", user.id, limit=30, window_sec=60)
     try:
         risk_status = read_daily_paper_baseline(
             session, user_id=user.id, session_id=session_id
@@ -4270,7 +4271,7 @@ def preview_paper_position_size(
     session: Session = Depends(get_session),
 ):
     """Calculate a risk-capped size preview without reserving funds or opening a position."""
-    rate_limit(f"trading_bot_paper_preview_user:{user.id}", limit=20, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_preview_user", user.id, limit=20, window_sec=60)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -4463,7 +4464,7 @@ def preview_paper_position_close_quote(
 ):
     """Return a read-only estimate from fresh visible order-book depth."""
     rate_limit_for(request, "trading_bot_paper_close_preview_ip", limit=60, window_sec=3600)
-    rate_limit(f"trading_bot_paper_close_preview_user:{user.id}", limit=20, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_close_preview_user", user.id, limit=20, window_sec=60)
     try:
         quote = preview_paper_position_close(
             session,
@@ -4501,7 +4502,7 @@ def close_paper_position(
 ):
     """Manually close all available paper depth; partial depth remains open explicitly."""
     rate_limit_for(request, "trading_bot_paper_close_ip", limit=20, window_sec=3600)
-    rate_limit(f"trading_bot_paper_close_user:{user.id}", limit=10, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_close_user", user.id, limit=10, window_sec=60)
     active_session = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -4564,7 +4565,7 @@ def update_paper_auto_entry(
 ):
     """Enable or disable scheduled paper entries; default is always disabled."""
     rate_limit_for(request, "trading_bot_paper_auto_entry_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_auto_entry_user:{user.id}", limit=5, window_sec=3600)
+    rate_limit_user(request, "trading_bot_paper_auto_entry_user", user.id, limit=5, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -4662,7 +4663,7 @@ def update_paper_kill_switch(
 ):
     """Stop or resume new paper entries; existing paper positions remain managed."""
     rate_limit_for(request, "trading_bot_paper_kill_switch_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_kill_switch_user:{user.id}", limit=10, window_sec=3600)
+    rate_limit_user(request, "trading_bot_paper_kill_switch_user", user.id, limit=10, window_sec=3600)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -4712,7 +4713,7 @@ def open_confirmed_paper_position(
     """Open one explicitly confirmed paper position after fresh server-side checks."""
     def enforce_new_entry_limits() -> None:
         rate_limit_for(request, "trading_bot_paper_entry_ip", limit=10, window_sec=3600)
-        rate_limit(f"trading_bot_paper_entry_user:{user.id}", limit=5, window_sec=60)
+        rate_limit_user(request, "trading_bot_paper_entry_user", user.id, limit=5, window_sec=60)
 
     try:
         result = create_confirmed_paper_entry(
@@ -4833,7 +4834,7 @@ def get_paper_performance_report(
     session: Session = Depends(get_session),
 ):
     """Return tenant-scoped simulated performance metrics for one paper session."""
-    rate_limit(f"trading_bot_paper_report_user:{user.id}", limit=30, window_sec=60)
+    rate_limit_user(request, "trading_bot_paper_report_user", user.id, limit=30, window_sec=60)
     owner_session = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.id == session_id,
@@ -6100,7 +6101,7 @@ def preview_main_external_position_close(
 ) -> dict[str, Any]:
     """Return a short-lived order-book price for a manually confirmed external-position close."""
     rate_limit_for(request, "trading_bot_main_close_preview_ip", limit=8, window_sec=60)
-    rate_limit(f"trading_bot_main_close_preview_user:{user.id}", limit=4, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_close_preview_user", user.id, limit=4, window_sec=60)
     client = _load_user_nobitex_client_for_main(user.id)
     permissions = {str(item).strip().upper() for item in getattr(client, "_granted_permissions", ())}
     if "WITHDRAW" in permissions:
@@ -6151,7 +6152,7 @@ def close_main_position_manually(
     )
 
     rate_limit_for(request, "trading_bot_main_close_submit_ip", limit=30, window_sec=60)
-    rate_limit(f"trading_bot_main_close_submit_user:{user.id}", limit=20, window_sec=60)
+    rate_limit_user(request, "trading_bot_main_close_submit_user", user.id, limit=20, window_sec=60)
     policy = load_main_manual_gate_policy_from_env()
     if not policy.execution_authorized or not policy.live_orders_enabled:
         raise HTTPException(
