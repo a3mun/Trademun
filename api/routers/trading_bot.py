@@ -5268,6 +5268,18 @@ def main_dry_run_preview(
     fee_rate_per_side_pct = float(fee_rate * Decimal("100"))
     round_trip_fee_pct = float(fee_rate * Decimal("200"))
     estimated_round_trip_fee_usdt = float(notional_usdt * fee_rate * Decimal("2"))
+    account_preflight = pf.get("checks") if isinstance(pf.get("checks"), dict) else {}
+    raw_free_margin = pf.get("free_margin_usdt")
+    if raw_free_margin in (None, ""):
+        raw_free_margin = account_preflight.get("free_margin_usdt")
+    available_margin_dec: Decimal | None = None
+    if raw_free_margin not in (None, ""):
+        try:
+            available_margin_dec = Decimal(str(raw_free_margin))
+        except (InvalidOperation, ValueError, TypeError):
+            available_margin_dec = None
+    insufficient_margin = bool(available_margin_dec is not None and margin_usdt > available_margin_dec)
+    margin_shortfall_dec = (margin_usdt - available_margin_dec) if (available_margin_dec is not None and margin_usdt > available_margin_dec) else Decimal("0")
 
     return {
         "ok": True,
@@ -5301,6 +5313,10 @@ def main_dry_run_preview(
             "estimated_round_trip_fee_usdt": estimated_round_trip_fee_usdt,
             "take_profits": tps,
             "oco_legs": cycle.get("oco_plan", []),
+            "available_margin_usdt": format(available_margin_dec, "f") if available_margin_dec is not None else None,
+            "min_notional_usdt": format(min_notional, "f"),
+            "insufficient_margin": insufficient_margin,
+            "margin_shortfall_usdt": format(margin_shortfall_dec, "f"),
         },
         "order_submitted": False,
         "execution_authorized": False,
