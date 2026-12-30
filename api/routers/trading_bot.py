@@ -6151,8 +6151,8 @@ def close_main_position_manually(
         load_main_manual_gate_policy_from_env,
     )
 
-    rate_limit_for(request, "trading_bot_main_close_submit_ip", limit=4, window_sec=60)
-    rate_limit(f"trading_bot_main_close_submit_user:{user.id}", limit=2, window_sec=60)
+    rate_limit_for(request, "trading_bot_main_close_submit_ip", limit=30, window_sec=60)
+    rate_limit(f"trading_bot_main_close_submit_user:{user.id}", limit=20, window_sec=60)
     policy = load_main_manual_gate_policy_from_env()
     if not policy.execution_authorized or not policy.live_orders_enabled:
         raise HTTPException(
