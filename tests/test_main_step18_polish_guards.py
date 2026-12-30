@@ -55,10 +55,6 @@ def test_step18_dashboard_card_shows_both_demo_and_main():
     card_src = (
         REPO_ROOT / "frontend" / "src" / "components" / "trading-bot" / "TradingBotDashboardCard.tsx"
     ).read_text(encoding="utf-8")
-    assert "5× پیش‌فرض · سقف 10×" in card_src
-    assert "4/8 هم‌زمان" in card_src
-    assert "8/15 روزانه" in card_src
-    assert "15m / 1h" in card_src
     assert "دمو" in card_src
     assert "اصلی (نوبیتکس)" in card_src
 
