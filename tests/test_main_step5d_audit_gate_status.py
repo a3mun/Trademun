@@ -115,7 +115,11 @@ def test_audit_event_rejects_invalid_event_type_and_empty_user() -> None:
 
 
 def test_audit_event_supports_all_defined_types() -> None:
-    assert len(MAIN_AUDIT_EVENT_TYPES) == 12
+    assert len(MAIN_AUDIT_EVENT_TYPES) == 14
+    assert {
+        "manual_external_position_close_submitted",
+        "manual_external_position_close_halted",
+    }.issubset(MAIN_AUDIT_EVENT_TYPES)
     for ev_type in MAIN_AUDIT_EVENT_TYPES:
         event = build_main_audit_event(event_type=ev_type, user_id="u-all")
         assert event["event_type"] == ev_type
