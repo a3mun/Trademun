@@ -3832,7 +3832,7 @@ export function TradingBotPanel() {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/[0.06] text-amber-200"><Wallet className="h-4 w-4" /></span>
               <div className="min-w-0">
                 <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">حساب اصلی نوبیتکس</h3>
-                <p className="mt-0.5 text-[10px] text-slate-400">اطلاعات زنده حساب و موقعیت‌های واقعی · فقط‌خواندنی</p>
+                <p className="mt-0.5 text-[10px] text-slate-400">اطلاعات حساب و موقعیت‌های خارجی · بستن با تأیید</p>
               </div>
             </div>
             <span className={`rounded-md border px-2 py-1 text-[10px] font-bold ${connection?.connected ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : "border-amber-500/20 bg-amber-500/[0.06] text-amber-200"}`}>
@@ -4138,7 +4138,7 @@ export function TradingBotPanel() {
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "1"}</span>
-              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال امن برای خواندن موجودی، موقعیت‌ها و محدودیت‌های بازار برقرار است." : "اتصال فقط‌خواندنی برای دریافت اطلاعات حساب و بررسی محدودیت‌های بازار استفاده می‌شود."}</p></div>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال امن برای خواندن موجودی، موقعیت‌ها و محدودیت‌های بازار برقرار است." : "اتصال نوبیتکس برای دریافت اطلاعات حساب و بررسی محدودیت‌های بازار استفاده می‌شود."}</p></div>
             </div>
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "2"}</span>
