@@ -36,6 +36,7 @@ const NOBITEX_SYMBOL_MAP: Record<string, string> = {
   CARDANOTETHER: "ADA/USDT",
   DOGECOINTETHER: "DOGE/USDT",
   TRON: "TRX",
+  XAUTTETHER: "XAUT/USDT",
 };
 
 function formatNobitexSymbol(raw?: string | null): string {
@@ -99,6 +100,20 @@ function formatNobitexOrderStatus(raw?: string | null): string {
     default:
       return raw?.trim() || "—";
   }
+}
+
+function formatNobitexPositionStatus(raw?: string | null): { label: string; cls: string } {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "closed" || v === "done" || v === "settled") {
+    return { label: "بسته‌شده", cls: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300" };
+  }
+  if (v === "liquidated" || v === "liquidation") {
+    return { label: "لیکوییدشده", cls: "border-rose-500/25 bg-rose-500/10 text-rose-300" };
+  }
+  if (v === "open" || v === "active") {
+    return { label: "باز", cls: "border-[#d6ad60]/30 bg-[#d6ad60]/10 text-[#e2c17e]" };
+  }
+  return { label: v || "—", cls: "border-white/10 bg-white/5 text-slate-300" };
 }
 
 function formatOrderPrice(raw?: string | number | null): string {
@@ -697,23 +712,6 @@ const toRiskProfileId = (value: "conservative" | "aggressive" | "high_leverage")
   value === "conservative" ? "conservative" : value === "high_leverage" ? "aggressive" : "balanced";
 const fromRiskProfileId = (value: RiskProfileId): "conservative" | "aggressive" | "high_leverage" =>
   value === "conservative" ? "conservative" : value === "aggressive" ? "high_leverage" : "aggressive";
-
-function LockedFloatingLeverageOption() {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-500/20 bg-[#0b1722] p-3" aria-label="اهرم خودکار شناور؛ در حال توسعه">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-slate-300">اهرم خودکار (شناور)</p>
-          <p className="mt-1 text-[10px] leading-5 text-slate-500">انتخاب اهرم بر اساس شرایط سیگنال و ریسک؛ در نسخه آینده</p>
-        </div>
-        <button type="button" disabled aria-disabled="true" aria-label="اهرم خودکار شناور؛ فعلاً غیرفعال" className="inline-flex min-h-9 shrink-0 cursor-not-allowed items-center gap-1.5 rounded-lg border border-slate-500/20 bg-slate-500/[0.06] px-3 text-[10px] font-semibold text-slate-500 opacity-80">
-          <LockKeyhole className="h-3.5 w-3.5" />
-          به‌زودی
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function networkAwareError(error: unknown, fallback: string): string {
   if (error instanceof TypeError && /failed to fetch|networkerror|load failed|network error/i.test(error.message)) {
@@ -3660,18 +3658,32 @@ export function TradingBotPanel() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.05]">
-                      {mainTradeHistory.map((trade, idx) => (
-                        <tr key={String(trade.position_id ?? idx)}>
-                          <td className="py-2 pl-2 font-mono tabular-nums text-white" dir="ltr">{trade.symbol ?? "-"}</td>
-                          <td className="py-2 px-2 text-slate-200">{trade.side ?? "-"}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums text-slate-300" dir="ltr">{trade.leverage ?? "-"}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.entry_price ?? "-"}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.exit_price ?? "-"}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.amount ?? "-"}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.realized_pnl ?? "-"}</td>
-                          <td className="py-2 pr-2 text-slate-300">{trade.status ?? "-"}</td>
-                        </tr>
-                      ))}
+                      {mainTradeHistory.map((trade, idx) => {
+                        const side = formatNobitexOrderSide(trade.side);
+                        const status = formatNobitexPositionStatus(trade.status);
+                        const rawPnl = trade.realized_pnl;
+                        const hasPnl = rawPnl !== null && rawPnl !== undefined && String(rawPnl).trim() !== "";
+                        const numPnl = hasPnl ? Number(rawPnl) : NaN;
+                        const pnlCls = !hasPnl
+                          ? "text-slate-400"
+                          : Number.isFinite(numPnl) && numPnl > 0
+                            ? "text-emerald-300"
+                            : Number.isFinite(numPnl) && numPnl < 0
+                              ? "text-rose-300"
+                              : "text-slate-200";
+                        return (
+                          <tr key={String(trade.position_id ?? idx)}>
+                            <td className="py-2 pl-2 font-mono tabular-nums text-white" dir="ltr">{formatNobitexSymbol(trade.symbol)}</td>
+                            <td className="py-2 px-2 whitespace-nowrap"><span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold ${side.cls}`}>{side.label}</span></td>
+                            <td className="py-2 px-2 font-mono tabular-nums text-slate-300" dir="ltr">{trade.leverage ?? "—"}×</td>
+                            <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{formatOrderPrice(trade.entry_price)}</td>
+                            <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{formatOrderPrice(trade.exit_price)}</td>
+                            <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.amount && String(trade.amount).trim() !== "" ? trade.amount : "—"}</td>
+                            <td className={`py-2 px-2 font-mono tabular-nums ${pnlCls}`} dir="ltr">{hasPnl ? rawPnl : "—"}</td>
+                            <td className="py-2 pr-2 whitespace-nowrap"><span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span></td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -3861,6 +3873,8 @@ export function TradingBotPanel() {
             <RiskProfileSlider
               value={toRiskProfileId(mainSettingsDraft.risk_profile)}
               autoLeverage={mainAutoLeverage}
+              onSaveAdvanced={() => void saveMainSettings()}
+              advancedSaving={mainSettingsSaving}
               onAutoLeverageChange={setMainAutoLeverage}
               leverageStep={Number(mainSettingsDraft.max_leverage) || 5}
               onChange={(profile, preset) =>
@@ -3888,7 +3902,6 @@ export function TradingBotPanel() {
                 <div className="mt-1 flex justify-between text-[10px] text-slate-500" dir="ltr"><span>{mainSettingsDraft.risk_profile === "conservative" ? "1x" : mainSettingsDraft.risk_profile === "aggressive" ? "3x" : "6x"}</span><span>{mainSettingsDraft.risk_profile === "conservative" ? "3x" : mainSettingsDraft.risk_profile === "aggressive" ? "5.5x" : "10x"}</span></div>
                 <p className="mt-2 text-[10px] leading-5 text-slate-500">سقف واقعی هر نماد، جهت و ظرفیت حساب نوبیتکس می‌تواند کمتر از این مقدار باشد.</p>
               </div>
-              <div className="mt-2"><LockedFloatingLeverageOption /></div>
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-[#0d1b27] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.risk_per_trade_pct}%</b></div>
@@ -4577,6 +4590,8 @@ export function TradingBotPanel() {
                 <RiskProfileSlider
                   value={toRiskProfileId(paperRiskDraft.risk_profile)}
                   autoLeverage={paperAutoLeverage}
+                  onSaveAdvanced={() => void saveAllBotSettings()}
+                  advancedSaving={paperLoading}
                   onAutoLeverageChange={setPaperAutoLeverage}
                   leverageStep={Number(paperRiskDraft.max_leverage) || 5}
                   onChange={(profile, preset) =>
@@ -4609,7 +4624,6 @@ export function TradingBotPanel() {
                       <input aria-label="اهرم مجاز" type="range" min={paperRiskDraft.risk_profile === "conservative" ? 1 : paperRiskDraft.risk_profile === "aggressive" ? 3 : 6} max={paperRiskDraft.risk_profile === "conservative" ? 3 : paperRiskDraft.risk_profile === "aggressive" ? 5.5 : 10} step="0.5" value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-4 h-2 w-full cursor-pointer accent-[#d6ad60]" />
                       <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500" dir="ltr"><span>{paperRiskDraft.risk_profile === "conservative" ? "1x" : paperRiskDraft.risk_profile === "aggressive" ? "3x" : "6x"}</span><span>{paperRiskDraft.risk_profile === "conservative" ? "3x" : paperRiskDraft.risk_profile === "aggressive" ? "5.5x" : "10x"}</span></div>
                       <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">اهرم ثابت است و در صورت مغایرت با محدودیت بازار تغییر نمی‌کند (جزئیات در تب راهنما).</p>
-                      <div className="mt-2"><LockedFloatingLeverageOption /></div>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-white">سقف وجه تضمین هر موقعیت</span><div className="inline-flex rounded-lg border border-white/10 bg-black/20 p-1"><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "percentage"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "percentage" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "percentage" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>درصدی</button><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "fixed"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "fixed" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "fixed" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>مبلغ ثابت</button></div></div>
