@@ -5373,9 +5373,6 @@ def main_manual_entry(
     from services.trading_bot_main_snapshot_adapter import fetch_live_read_only_dry_run_snapshots
     from services.trading_bot_paper_orderbook import fetch_nobitex_paper_orderbook
 
-    rate_limit_for(request, "trading_bot_main_manual_entry_ip", limit=2, window_sec=60)
-    rate_limit(f"trading_bot_main_manual_entry_user:{user.id}", limit=1, window_sec=15)
-
     policy = load_main_manual_gate_policy_from_env()
     if not policy.execution_authorized or not policy.live_orders_enabled:
         raise HTTPException(
