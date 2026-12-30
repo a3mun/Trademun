@@ -1,4 +1,15 @@
 # تحویل جاری پروژه Trademun
+## مرحله 15: اسلایدر یکپارچه پروفایل ریسک و رفع خطای کمبود مارجین
+
+- `716950a` (`services/trading_bot_main_settings.py`): به‌روزرسانی مقادیر پیش‌فرض و سقف‌ها (`risk_per_trade_pct` پیش‌فرض `1.5%` / حداکثر `2.5%`، `max_daily_loss_pct` پیش‌فرض `6%`، `max_concurrent_positions` پیش‌فرض `4` / حداکثر `8`، `max_daily_trades` پیش‌فرض `8` / حداکثر `15`، `max_leverage` پیش‌فرض `4` / حداکثر `10`).
+- `9b66933` (`frontend/src/components/trading-bot/RiskProfileSlider.tsx`): ایجاد اسلایدر سه‌پله‌ای تیره/طلایی (محتاط `3x` / متعادل `4x` / جسورتر `10x`) با بخش «تنظیمات پیشرفته» بسته به‌صورت پیش‌فرض.
+- `5bf42f2` (`frontend/src/components/trading-bot/MainOrderDryRunModal.tsx`): نمایش مقادیر دقیق `availableMarginUsdt` / `minNotionalUsdt`، بنر هشدار کمبود مارجین و غیرفعال‌سازی دکمه ثبت هنگام کمبود مارجین.
+- `a8df498` (`api/routers/trading_bot.py`): بازگرداندن مقادیر دقیق `available_margin_usdt`، `min_notional_usdt`، `insufficient_margin` و `margin_shortfall_usdt` در `main_dry_run_preview` بدون گرد کردن به بالا.
+- `81db207` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): اتصال یکسان `RiskProfileSlider` به تنظیمات دمو و اصلی و ارسال پراپ‌های کمبود مارجین به `MainOrderDryRunModal`.
+- `c2f1273` (`tests/test_trading_bot_main_settings.py`): به‌روزرسانی assertionهای قدیمی سقف‌ها (`8`/`15`/`2.5`).
+- `f116251` (`tests/test_main_step15_unified_risk_slider.py`): افزودن تست‌های مربوطه شامل بررسی رگرسیون کمبود مارجین `2.8` در برابر `3.0` USDT.
+- **قفل‌های امنیتی (Hard-locks):** تمام قفل‌های سخت بدون تغییر و فعال باقی مانده‌اند (`TRADEMUN_LIVE_SEMI_AUTO_ENABLED` پیش‌فرض `false`، `mode="semi_auto"`، `manual_approval_required=True`، `withdrawals_enabled=False`).
+
 ## مرحله 14: نمای جدولی پیش‌فرض، ثبت دستی از فرصت‌ها، سفارشات باز و تفکیک گزارش‌ها
 
 - `ad8e48b`: افزودن اندپوینت‌های خواندنی `/trading-bot/main/open-orders` و `/trading-bot/main/trade-history` با خروجی ایمن و بدون دسترسی نوشتن روی نوبیتکس.
