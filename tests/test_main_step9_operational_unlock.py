@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from api.routers import trading_bot
+
+
+class _FakeExecResult:
+    def first(self):
+        return None
+
+
+class _FakeSession:
+    def exec(self, *_args, **_kwargs):
+        return _FakeExecResult()
+
+
+def _make_client(*, authenticated: bool = True) -> TestClient:
+    app = FastAPI()
+    app.include_router(trading_bot.router)
+
+    def _fake_session():
+        yield _FakeSession()
+
+    app.dependency_overrides[trading_bot.get_session] = _fake_session
+    if authenticated:
+        user = SimpleNamespace(id="user-1", is_admin=True)
+        app.dependency_overrides[trading_bot.get_current_user_detached] = lambda: user
+        app.dependency_overrides[trading_bot.require_bot_subscription] = lambda: user
+    return TestClient(app)
+
+
+class _FakeNobitexClient:
+    def __init__(self, permissions: set[str]):
+        self._granted_permissions = permissions
+        self.calls: list[tuple[int, dict]] = []
+
+    def close_position(self, position_id: int, **kwargs):
+        self.calls.append((position_id, kwargs))
+        return {"status": "ok", "positionId": position_id}
+
+
+def test_main_settings_default_env_stays_locked(monkeypatch):
+    monkeypatch.delenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", raising=False)
+    client = _make_client()
+
+    resp = client.get("/trading-bot/main/settings")
+    assert resp.status_code == 200
+    data = resp.json()
+    settings = data["settings"]
+
+    assert data["execution_authorized"] is False
+    assert data["live_orders_enabled"] is False
+    assert settings["execution_authorized"] is False
+    assert settings["live_orders_enabled"] is False
+    assert settings["mode"] == "semi_auto"
+    assert settings["manual_approval_required"] is True
+    assert settings["withdrawals_enabled"] is False
+
+
+def test_main_settings_env_enabled_overlays_execution_flags(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    client = _make_client()
+
+    resp = client.get("/trading-bot/main/settings")
+    assert resp.status_code == 200
+    data = resp.json()
+    settings = data["settings"]
+
+    assert data["execution_authorized"] is True
+    assert data["live_orders_enabled"] is True
+    assert settings["execution_authorized"] is True
+    assert settings["live_orders_enabled"] is True
+    assert settings["mode"] == "semi_auto"
+    assert settings["manual_approval_required"] is True
+    assert settings["withdrawals_enabled"] is False
+
+
+def test_close_position_requires_auth():
+    client = _make_client(authenticated=False)
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={"position_id": 123, "manual_approval_confirmed": True},
+    )
+    assert resp.status_code in (401, 403)
+
+
+def test_close_position_locked_by_default_env(monkeypatch):
+    monkeypatch.delenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", raising=False)
+    client = _make_client()
+
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={"position_id": 123, "manual_approval_confirmed": True},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["blocker"] == "execution_not_authorized"
+
+
+def test_close_position_requires_manual_approval_confirmed(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    client = _make_client()
+
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={"position_id": 123, "manual_approval_confirmed": False},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["blocker"] == "manual_approval_not_confirmed"
+
+
+def test_close_position_missing_key_returns_409(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+
+    def _missing_key(_user_id):
+        raise HTTPException(
+            status_code=409,
+            detail={"blocker": "nobitex_api_key_not_configured"},
+        )
+
+    monkeypatch.setattr(trading_bot, "_load_user_nobitex_client_for_main", _missing_key)
+    client = _make_client()
+
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={"position_id": 123, "manual_approval_confirmed": True},
+    )
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["blocker"] == "nobitex_api_key_not_configured"
+
+
+def test_close_position_withdraw_and_missing_trade_permissions_rejected_403(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    client = _make_client()
+
+    withdraw_client = _FakeNobitexClient({"READ", "TRADE", "WITHDRAW"})
+    monkeypatch.setattr(
+        trading_bot,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: withdraw_client,
+    )
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={"position_id": 123, "manual_approval_confirmed": True},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["blocker"] == "nobitex_api_key_withdraw_permission_forbidden"
+
+    read_only_client = _FakeNobitexClient({"READ"})
+    monkeypatch.setattr(
+        trading_bot,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: read_only_client,
+    )
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={"position_id": 123, "manual_approval_confirmed": True},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["blocker"] == "nobitex_api_key_trade_permission_required"
+
+
+def test_close_position_valid_mock_executes_once_with_redacted_audit(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    fake_client = _FakeNobitexClient({"TRADE"})
+    monkeypatch.setattr(
+        trading_bot,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: fake_client,
+    )
+    client = _make_client()
+
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={
+            "position_id": 456,
+            "symbol": "BTCUSDT",
+            "amount": "0.01",
+            "price": "50000",
+            "manual_approval_confirmed": True,
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["ok"] is True
+    assert len(fake_client.calls) == 1
+    assert data["mode"] == "semi_auto"
+    assert data["manual_approval_required"] is True
+    assert data["withdrawals_enabled"] is False
+    assert isinstance(data["audit_events"], list) and len(data["audit_events"]) == 1
