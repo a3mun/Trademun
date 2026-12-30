@@ -5805,7 +5805,14 @@ def main_manual_entry(
         "exchange_order_id": cycle.get("exchange_order_id"),
         "ledger_order_id": ledger_order.id,
         "ledger_state": ledger_order.state,
-        "requires_manual_reconciliation": bool(cycle.get("requires_manual_reconciliation", False)),
+        "requires_manual_reconciliation": bool(
+            cycle.get("requires_manual_reconciliation", False)
+            or (
+                cycle.get("order_submitted") is True
+                and cycle.get("status") != "entry_canceled_unfilled"
+            )
+            or ledger_order.state == "reconciliation_required"
+        ),
         "place_protective_oco": bool(cycle.get("place_protective_oco", False)),
         "reconciliation": cycle.get("reconciliation"),
         "submitted_oco_legs": cycle.get("submitted_oco_legs", []),
