@@ -1177,6 +1177,7 @@ export function TradingBotPanel() {
         mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== ""
           ? Number(mainSettings.max_leverage)
           : undefined,
+      use_live_read_only_snapshot: Boolean(connection?.connected),
     };
     setMainDryRunLoading(true);
     try {
