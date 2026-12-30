@@ -3486,8 +3486,8 @@ export function TradingBotPanel() {
         </section>
       )}
       <div className="grid grid-cols-1 items-start gap-2">
-        <div data-bot-section="setup-cards" className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
-        <section data-bot-section="mode-selector" className="min-w-0 rounded-xl border border-white/[0.08] bg-[#142232] p-2.5 sm:p-3">
+        <div data-bot-section="setup-cards" className="grid grid-cols-1 items-stretch gap-2 lg:grid-cols-2">
+        <section data-bot-section="mode-selector" className="flex h-full min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[#101d2a] p-2.5 sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-white sm:text-sm">فعال‌سازی ربات</h3>
             <span className="rounded-md border border-white/[0.08] bg-[#0b1822] px-2 py-1 text-[10px] text-slate-400">{activeAccountMode === "paper" ? "حساب دمو" : "حساب اصلی"}</span>
@@ -3502,8 +3502,8 @@ export function TradingBotPanel() {
               {activeAccountMode === "main" ? <span className="rounded-md bg-white/[0.05] px-2 py-1 text-[9px] text-slate-400">تأیید دستی</span> : <span className={`rounded-md px-2 py-1 text-[9px] ${paperDailyRisk?.paper_auto_entry_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار" : "نیمه‌خودکار"}</span>}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-1.5">
-              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === false} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === false} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-md border px-2 py-1.5 text-[10px] font-semibold leading-4 sm:text-[11px] ${paperDailyRisk?.paper_auto_entry_enabled === false ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200" : "border-white/[0.07] bg-[#182a3b] text-slate-300"} disabled:opacity-40`}>نیمه‌خودکار</button>
-              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === true} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === true} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-md border px-2 py-1.5 text-[10px] font-semibold leading-4 sm:text-[11px] ${paperDailyRisk?.paper_auto_entry_enabled === true ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200" : "border-white/[0.07] bg-[#182a3b] text-slate-300"} disabled:opacity-40`}>خودکار</button>
+              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === false} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === false} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 w-full rounded-md border px-2 py-1.5 text-[10px] font-bold leading-4 sm:text-[11px] ${paperDailyRisk?.paper_auto_entry_enabled === false ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-[#d6ad60]/30 bg-[#d6ad60]/[0.06] text-[#e2c17e] hover:bg-[#d6ad60]/10"} disabled:opacity-40`}>نیمه‌خودکار</button>
+              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === true} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === true} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 w-full rounded-md border px-2 py-1.5 text-[10px] font-bold leading-4 sm:text-[11px] ${paperDailyRisk?.paper_auto_entry_enabled === true ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-[#d6ad60]/30 bg-[#d6ad60]/[0.06] text-[#e2c17e] hover:bg-[#d6ad60]/10"} disabled:opacity-40`}>خودکار</button>
             </div>
             <p className="mt-2 text-[10px] leading-4 text-slate-500">{activeAccountMode === "main" ? (mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "هر سفارش اصلی با تأیید شما ارسال می‌شود." : mainGateStatus ? "مجوز ارسال سفارش فعال نیست." : "در حال بررسی مجوز حساب…") : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است." : "ورود پس از تأیید شما انجام می‌شود."}</p>
           </div>
@@ -3518,7 +3518,7 @@ export function TradingBotPanel() {
             </Button>
           </div>
         </section>
-        <div data-bot-section="account" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-3 shadow-[inset_2px_2px_7px_rgba(0,0,0,.18),inset_-2px_-2px_7px_rgba(255,255,255,.025)] sm:p-4">
+        <div data-bot-section="account" className="flex h-full min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[#101d2a] p-2.5 sm:p-3">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
               <KeyRound className="h-4 w-4 text-[#d6ad60]" />
@@ -3536,25 +3536,25 @@ export function TradingBotPanel() {
           </div>
 
           {connection?.connected ? (
-            <div className="space-y-2">
-              <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] p-3">
-                <p className="text-xs text-slate-400">کلید عمومی متصل</p>
+            <div className="flex flex-1 flex-col gap-2">
+              <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.04] p-2 sm:grid-cols-2">
+                <p className="text-[10px] text-slate-400">کلید عمومی</p>
                 <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
-                <p className="mt-2 text-xs text-slate-400">
-                  مجوزهای ثبت‌شده اتصال: {(connection.permissions || ["READ"]).join("، ")}
+                <p className="mt-1 text-[10px] text-slate-400">
+                  مجوز: {(connection.permissions || ["READ"]).join("، ")}
                 </p>
                 {connection.last_verified_at && (
-                  <p className="mt-1 text-xs text-slate-400">
-                    آخرین اعتبارسنجی: {new Date(connection.last_verified_at).toLocaleString("fa-IR-u-nu-latn")}
+                  <p className="mt-1 text-[10px] text-slate-400">
+                    اعتبارسنجی: {new Date(connection.last_verified_at).toLocaleString("fa-IR-u-nu-latn")}
                   </p>
                 )}
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button type="button" onClick={() => void loadWallets()} disabled={walletLoading} variant="outline" className="flex-1 border-white/10 text-white hover:bg-white/5">
+              <div className="mt-auto grid grid-cols-2 gap-1.5">
+                <Button type="button" onClick={() => void loadWallets()} disabled={walletLoading} variant="outline" className="h-9 min-w-0 border-[#d6ad60]/30 px-2 text-[10px] text-[#e2c17e] hover:bg-[#d6ad60]/10">
                   {walletLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                   به‌روزرسانی موجودی
                 </Button>
-                <Button type="button" onClick={() => void handleDisconnect()} disabled={disconnecting} variant="destructive" className="flex-1">
+                <Button type="button" onClick={() => void handleDisconnect()} disabled={disconnecting} variant="destructive" className="h-9 min-w-0 px-2 text-[10px]">
                   {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
                   قطع اتصال
                 </Button>
@@ -3565,7 +3565,7 @@ export function TradingBotPanel() {
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
                 <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-300">برای اتصال حساب اصلی و استفاده از مسیر معاملات نیمه‌خودکار، مجوزهای READ و TRADE را فعال کنید. مجوز WITHDRAW لازم نیست؛ IP سرور تریدمون را نیز در فهرست IPهای مجاز نوبیتکس ثبت کنید.</p>
+                <p className="mt-1 text-[10px] leading-4 text-slate-300">کلیدهای API را با دسترسی READ و TRADE بسازید؛ دسترسی برداشت لازم نیست.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
@@ -3594,13 +3594,13 @@ export function TradingBotPanel() {
                   className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
                 />
               </div>
-              <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
+              <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-2 text-[10px] leading-4 text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
-                <p>برای اتصال حساب اصلی، دسترسی‌های <bdi dir="ltr" className="font-mono text-white">READ</bdi> و <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> را فعال کنید؛ READ برای دریافت اطلاعات حساب و TRADE برای مسیر ثبت و مدیریت سفارش‌ها استفاده می‌شود. دسترسی <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> لازم نیست و نباید فعال شود.</p>
-                <p className="mt-2">IP سرور تریدمون برای مجازسازی در نوبیتکس: <bdi dir="ltr" className="rounded bg-black/30 px-2 py-1 font-mono text-white">185.128.139.24</bdi></p>
-                <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
+                <p>دسترسی‌های <bdi dir="ltr" className="font-mono text-white">READ</bdi> و <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> لازم‌اند؛ <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> را فعال نکنید.</p>
+                <p className="mt-1">IP مجاز سرور: <bdi dir="ltr" className="rounded bg-black/30 px-2 py-1 font-mono text-white">185.128.139.24</bdi></p>
+                <p className="mt-1">انتقال وجه فقط از پنل نوبیتکس و توسط خودتان انجام می‌شود.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
               
@@ -3621,7 +3621,7 @@ export function TradingBotPanel() {
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3>
-              <p className="mt-1 max-w-3xl text-[11px] leading-6 text-slate-400">هر سفارش اصلی پس از بررسی شرایط، با تأیید شما ارسال می‌شود.</p>
+              <p className="mt-1 text-[10px] leading-4 text-slate-400">ثبت هر سفارش با تأیید شماست.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span>
