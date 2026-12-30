@@ -9,17 +9,31 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.deps import get_current_user_detached
+from api.database import get_session
 from api.routers import trading_bot as trading_bot_router
+from services import trading_bot_main_order_ledger, trading_bot_main_snapshot_adapter, trading_bot_paper_orderbook
 from api.routers.trading_bot import require_bot_subscription, router
+
+
+class _FakeSession:
+    def exec(self, *_args, **_kwargs):
+        return SimpleNamespace(first=lambda: SimpleNamespace(settings_json="{}"))
+
+    def commit(self):
+        return None
+
+    def rollback(self):
+        return None
 
 
 def _build_app(*, authenticated: bool) -> FastAPI:
     app = FastAPI()
     app.include_router(router)
     if authenticated:
-        fake_user = SimpleNamespace(id="user-1", is_admin=True)
+        fake_user = SimpleNamespace(id=1, is_admin=True)
         app.dependency_overrides[get_current_user_detached] = lambda: fake_user
         app.dependency_overrides[require_bot_subscription] = lambda: fake_user
+        app.dependency_overrides[get_session] = lambda: _FakeSession()
     return app
 
 
@@ -33,6 +47,7 @@ def _valid_payload(*, observed_at: str, manual_approval_confirmed: bool = False)
         "margin_usdt": 100,
         "min_notional": 5,
         "manual_approval_confirmed": manual_approval_confirmed,
+        "idempotency_key": "manual-entry-test-0001",
         "order_book_snapshot": {
             "observed_at": observed_at,
             "best_bid": "49995",
@@ -138,6 +153,55 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
         }
 
     monkeypatch.setattr(trading_bot_router, "_resolve_main_execution_callbacks", _fake_resolve_callbacks)
+    monkeypatch.setattr(trading_bot_router, "_load_user_nobitex_client_for_main", lambda _user_id: SimpleNamespace(_granted_permissions={"READ", "TRADE"}))
+    monkeypatch.setattr(trading_bot_router, "normalize_main_trading_settings", lambda *_args, **_kwargs: {
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["5m"],
+        "direction": "both",
+        "max_leverage": "3",
+        "allocation_usdt": "2000",
+        "max_margin_per_trade_usdt": "100",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 10,
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "fee_rate": "0.0013",
+        "slippage_rate": "0.0005",
+    })
+    monkeypatch.setattr(trading_bot_router, "_fresh_main_margin_market_catalog", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(trading_bot_router, "available_nobitex_margin_symbols", lambda _catalog: [{
+        "symbol": "BTCUSDT",
+        "ticker": "BTC",
+        "market_active": True,
+        "pool_status": "active",
+        "buy_enabled": True,
+        "sell_enabled": True,
+        "max_leverage": "10",
+    }])
+    monkeypatch.setattr(trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook", lambda *_args, **_kwargs: SimpleNamespace(
+        bids=((Decimal("49995"), Decimal("1")),),
+        asks=((Decimal("50005"), Decimal("1")),),
+        observed_at=now,
+    ))
+    monkeypatch.setattr(trading_bot_main_snapshot_adapter, "fetch_live_read_only_dry_run_snapshots", lambda *_args, **_kwargs: {
+        "margin_wallet_payload": {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]},
+        "positions_payload": {"status": "ok", "hasNext": False, "positions": []},
+        "past_positions_payload": {"status": "ok", "hasNext": False, "positions": []},
+        "delegation_payload": {"status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "500"}]}},
+        "open_margin_orders": 0,
+        "order_book_snapshot": {
+            "observed_at": now.isoformat(),
+            "best_bid": "49995",
+            "best_ask": "50005",
+            "best_bid_qty": "1",
+            "best_ask_qty": "1",
+            "top_liquidity_usdt": "49995",
+        },
+    })
+    ledger_order = SimpleNamespace(id=123, state="awaiting_confirmation")
+    monkeypatch.setattr(trading_bot_main_order_ledger, "create_pending_main_order", lambda *_args, **_kwargs: (ledger_order, True))
+    monkeypatch.setattr(trading_bot_main_order_ledger, "claim_main_order_submission", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitting") or ledger_order))
+    monkeypatch.setattr(trading_bot_main_order_ledger, "mark_main_order_submitted", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitted") or ledger_order))
 
     client = TestClient(_build_app(authenticated=True))
     payload = _valid_payload(
