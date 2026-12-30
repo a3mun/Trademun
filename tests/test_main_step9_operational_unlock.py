@@ -233,7 +233,7 @@ def test_external_position_close_quote_uses_best_bid_for_long(monkeypatch):
         lambda **_kwargs: SimpleNamespace(price_step=Decimal("1")),
     )
     monkeypatch.setattr(
-        trading_bot,
+        trading_bot_paper_orderbook,
         "fetch_nobitex_paper_orderbook",
         lambda *_args, **_kwargs: SimpleNamespace(
             observed_at=datetime.now(timezone.utc),
@@ -242,13 +242,6 @@ def test_external_position_close_quote_uses_best_bid_for_long(monkeypatch):
             bids=((Decimal("50000"), Decimal("0.02")),),
             asks=((Decimal("50001"), Decimal("0.02")),),
         ),
-        raising=False,
-    )
-    # The helper imports the shared fetcher inside its body.
-    monkeypatch.setattr(
-        trading_bot,
-        "_fresh_external_position_close_quote",
-        trading_bot._fresh_external_position_close_quote,
     )
     monkeypatch.setattr(
         trading_bot,
