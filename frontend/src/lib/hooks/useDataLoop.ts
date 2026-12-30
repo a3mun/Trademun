@@ -149,7 +149,10 @@ export function useDataLoop(enabled: boolean) {
     // Returning to a recently viewed market should reuse its complete cache instead
     // of immediately repeating the same multi-timeframe request.
     const debounceTimer = hasFreshStrategyCache ? null : setTimeout(fetchStream, 180);
-    const timerId = setInterval(fetchStream, interval);
+    const timerId = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetchStream();
+    }, interval);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && !cancelled) fetchStream();
