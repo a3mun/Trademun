@@ -9,21 +9,23 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def _base_payload(**overrides):
     payload = {
-        "symbols": ["BTCUSDT"],
-        "timeframes": ["15m"],
-        "allocation_usdt": "100",
-        "max_margin_per_trade_usdt": "10",
-        "max_concurrent_positions": 4,
-        "max_daily_trades": 8,
-        "risk_profile": "aggressive",
-        "max_leverage": 5,
-        "risk_per_trade_pct": "1.25",
-        "max_daily_loss_pct": "5.5",
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 5,
+        "max_leverage": 3,
+        "risk_profile": "conservative",
         "risk_acknowledged": False,
-        "mode": "semi_auto",
+        "fee_rate": "0.0013",
+        "slippage_rate": "0.0005",
+        "symbols": ["BTCUSDT", "ETHUSDT"],
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+        "move_stop_to_breakeven_after_tp1": True,
         "manual_approval_required": True,
-        "withdrawals_enabled": False,
-        "live_orders_enabled": False,
     }
     payload.update(overrides)
     return payload
