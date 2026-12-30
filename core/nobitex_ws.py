@@ -43,6 +43,7 @@ NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 NOBITEX_REST_ORDERBOOK_ALL_URL = "https://apiv2.nobitex.ir/v3/orderbook/all"
 NOBITEX_REST_ORDERBOOK_REFRESH_SECONDS = 5.0
 NOBITEX_REST_ORDERBOOK_TIMEOUT = (2, 3)
+NOBITEX_REST_ORDERBOOK_STALE_SECONDS = 15.0
 
 # کش‌های سراسری
 _nobitex_prices: dict[str, float] = {}
@@ -645,10 +646,11 @@ def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dic
             ticker = _nobitex_to_standard(symbol)
             observed = _nobitex_book_observed_at.get(ticker)
             timestamp_source = _nobitex_book_timestamp_sources.get(ticker)
+            # Already-bootstrapped WS books tolerate 15s quiet periods before bulk /v3/orderbook/all fallback to save bandwidth while preserving instant WS updates and immediate bootstrap for new/missing symbols.
             if (
                 timestamp_source != "exchange_last_update"
                 or observed is None
-                or (now - observed).total_seconds() > 5.0
+                or (now - observed).total_seconds() > NOBITEX_REST_ORDERBOOK_STALE_SECONDS
                 or (now - observed).total_seconds() < 0
             ):
                 stale.add(symbol)
@@ -660,7 +662,7 @@ def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dic
             return {"status": "rate_limited", "requested": len(stale), "updated": 0}
         _nobitex_rest_refresh_last_attempt = mono
         try:
-            response = requests.get(NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json"})
+            response = requests.get(NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json", "Accept-Encoding": "gzip, deflate"})
             response.raise_for_status()
             payload = response.json()
         except Exception as exc:
