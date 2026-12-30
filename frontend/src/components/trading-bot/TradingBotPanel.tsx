@@ -3146,7 +3146,7 @@ export function TradingBotPanel() {
                 <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[11px] font-semibold text-slate-300">موقعیت‌های باز نوبیتکس</p>
-                    <span className="shrink-0 rounded-md bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200">فقط‌خواندنی</span>
+                    <span className="shrink-0 rounded-md bg-white/[0.05] px-2 py-1 text-[9px] text-slate-400">خارج از ربات</span>
                   </div>
                   <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{positionsLoaded && !positionsLoadError ? sortedMainPositions.length : "—"}</p>
                   <p className="mt-0.5 text-[10px] text-slate-500">موقعیت‌های شخصی حساب؛ خارج از عملکرد ربات</p>
@@ -3154,7 +3154,7 @@ export function TradingBotPanel() {
                 <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[11px] font-semibold text-slate-300">آخرین بررسی فرصت‌های اصلی</p>
-                    <span className="shrink-0 rounded-md bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200">اجرای واقعی قفل است</span>
+                    <span className={`shrink-0 rounded-md px-2 py-1 text-[9px] ${mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>{mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "تأیید دستی" : "اجرای سفارش قفل"}</span>
                   </div>
                   {mainOpportunities ? (
                     <>
@@ -3179,7 +3179,7 @@ export function TradingBotPanel() {
                 </p>
               </div>
               <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/[0.06] text-sky-200" : "border-amber-400/20 bg-amber-400/[0.06] text-amber-200"}`}><span className={`h-1.5 w-1.5 rounded-full ${activeAccountMode === "paper" ? "bg-sky-300" : "bg-amber-300"}`} />
-                {activeAccountMode === "paper" ? "Paper Trading · دمو" : "Nobitex · فقط‌خواندنی"}
+                {activeAccountMode === "paper" ? "Paper Trading · دمو" : mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "Nobitex · نیمه‌خودکار" : "Nobitex · مشاهده حساب"}
               </span>
             </div>
             <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="سرمایه و بازده حساب">
@@ -3212,7 +3212,7 @@ export function TradingBotPanel() {
             </div>
             {activeAccountMode === "main" ? (
               <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
-                موقعیت‌های نمایش‌داده‌شده مستقیماً از نوبیتکس دریافت شده‌اند و به عملکرد ربات منتسب نیستند. گزارش عملکرد اصلی فقط از سفارش‌هایی محاسبه می‌شود که در دفتر اجرای تریدمون ثبت و با صرافی تطبیق داده شده باشند.
+                موقعیت‌های خارجی از عملکرد ربات جدا هستند؛ گزارش ربات فقط سفارش‌های ثبت و تطبیق‌شده تریدمون را شامل می‌شود.
               </p>
             ) : paperReport?.renewal_fee_scope_complete === false ? (
               <p className="mt-2 text-[10px] leading-4 text-slate-500">هزینه تمدید در سود/زیان خالص بالا لحاظ نشده است؛ اطلاعات تسویه آن کامل نیست.</p>
@@ -3468,7 +3468,7 @@ export function TradingBotPanel() {
           <h3 className="text-sm font-bold text-white">روش ورود و فعال‌سازی ربات</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
-            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-amber-300/40 bg-amber-300/15 text-amber-100" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
+            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
           </div>
           <div className="mt-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
             <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
