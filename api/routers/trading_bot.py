@@ -5464,6 +5464,22 @@ def main_manual_entry(
         )
         raise HTTPException(status_code=502, detail="main_live_preflight_unavailable") from None
 
+    book = live_snapshot.get("order_book_snapshot")
+    if not isinstance(book, dict):
+        raise HTTPException(status_code=409, detail="main_live_orderbook_unavailable")
+    try:
+        executable_reference = Decimal(
+            str(book.get("best_ask" if exchange_side == "buy" else "best_bid"))
+        )
+        max_entry_drift_pct = Decimal(str(settings_payload.get("slippage_rate", "0.0005"))) * Decimal("100")
+    except (InvalidOperation, TypeError, ValueError):
+        raise HTTPException(status_code=409, detail="main_live_orderbook_invalid") from None
+    if not executable_reference.is_finite() or executable_reference <= 0:
+        raise HTTPException(status_code=409, detail="main_live_orderbook_invalid")
+    entry_drift_pct = abs(entry_price - executable_reference) / executable_reference * Decimal("100")
+    if entry_drift_pct > max_entry_drift_pct:
+        raise HTTPException(status_code=409, detail="main_entry_price_drift_exceeded")
+
     price_step = Decimal(str(body.price_step))
 
     def _round_price(value: Decimal) -> Decimal:
