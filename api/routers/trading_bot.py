@@ -6448,34 +6448,40 @@ def _normalize_nobitex_past_position(row: Any) -> dict[str, Any]:
     src = str(row.get("srcCurrency") or "").strip().upper()
     dst = str(row.get("dstCurrency") or "").strip().upper()
     symbol = f"{src}{dst}" if src and dst else str(row.get("market") or "").strip().upper()
+    side = str(row.get("side") or "").strip().lower()
+    entry_price = _first_non_empty(row, "entryPrice", "entry_price", "openPrice", "open_price")
+    exit_price = _first_non_empty(row, "exitPrice", "exit_price", "closePrice", "close_price")
+    amount = _first_non_empty(row, "filledAmount", "matchedAmount", "size", "quantity", "totalAmount", "liability", "amount")
+    realized_pnl = _first_non_empty(row, "realizedPnl", "realized_pnl", "netProfit", "net_profit", "profit", "totalProfit", "pnl")
+    is_estimated_pnl = False
+    if realized_pnl == "" and entry_price != "" and exit_price != "" and amount != "":
+        try:
+            entry_dec = Decimal(entry_price)
+            exit_dec = Decimal(exit_price)
+            amount_dec = Decimal(amount)
+            if amount_dec > Decimal("0") and entry_dec > Decimal("0") and exit_dec > Decimal("0"):
+                if side in {"buy", "long"}:
+                    est = (exit_dec - entry_dec) * amount_dec
+                elif side in {"sell", "short"}:
+                    est = (entry_dec - exit_dec) * amount_dec
+                else:
+                    est = None
+                if est is not None:
+                    realized_pnl = format(est.quantize(Decimal("0.0001")), "f").rstrip("0").rstrip(".") or "0"
+                    is_estimated_pnl = True
+        except (InvalidOperation, ValueError, TypeError):
+            pass
     return {
         "position_id": row.get("id") or row.get("position_id"),
         "symbol": symbol,
-        "side": str(row.get("side") or "").strip().lower(),
+        "side": side,
         "leverage": _first_non_empty(row, "leverage") or "1",
-        "entry_price": _first_non_empty(row, "entryPrice", "entry_price", "openPrice", "open_price"),
-        "exit_price": _first_non_empty(row, "exitPrice", "exit_price", "closePrice", "close_price"),
-        "amount": _first_non_empty(
-            row,
-            "filledAmount",
-            "matchedAmount",
-            "size",
-            "quantity",
-            "totalAmount",
-            "liability",
-            "amount",
-        ),
+        "entry_price": entry_price,
+        "exit_price": exit_price,
+        "amount": amount,
         "collateral": _first_non_empty(row, "collateral", "margin"),
-        "realized_pnl": _first_non_empty(
-            row,
-            "realizedPnl",
-            "realized_pnl",
-            "netProfit",
-            "net_profit",
-            "profit",
-            "totalProfit",
-            "pnl",
-        ),
+        "realized_pnl": realized_pnl,
+        "is_estimated_pnl": is_estimated_pnl,
         "status": str(row.get("status") or "").strip().lower(),
         "closed_at": row.get("closedAt") or row.get("closed_at") or row.get("createdAt"),
     }
