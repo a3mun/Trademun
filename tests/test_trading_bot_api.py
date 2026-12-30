@@ -313,7 +313,7 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
 
 def test_margin_market_capabilities_return_all_mapped_markets_without_per_market_account_calls(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
@@ -391,7 +391,7 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
         lambda db, user_id, provider="nobitex": FakeReadClient(),
     )
     monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
     response = client.get("/trading-bot/account/positions")
@@ -418,7 +418,7 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
     from datetime import datetime, timezone
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     now = datetime.now(timezone.utc)
     own = TradingBotPaperSession(
         user_id=user.id,
@@ -549,7 +549,7 @@ def test_paper_opportunities_uses_configured_production_aggregate_benchmark(monk
 
     client, session, engine, user = build_test_client(monkeypatch)
     mock_required_margin_markets(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot.settings,
@@ -644,7 +644,7 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
         "_margin_market_catalog_for_user",
         lambda session, user_id: catalog,
     )
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     paper = TradingBotPaperSession(
         user_id=user.id,
@@ -803,7 +803,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
         created_at=now,
     ))
     session.commit()
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: pytest.fail("background cache must not consume fresh scan quota"))
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: pytest.fail("background cache must not consume fresh scan quota"))
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: pytest.fail("background cache must not consume IP scan quota"))
 
     with patch("services.trading_bot_signal_provider.analyze_bot_symbol", side_effect=AssertionError("cached background scan must not reanalyze")):
@@ -831,7 +831,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
         rate_limit_calls.append(args[0] if args else "unknown")
         if len(rate_limit_calls) > 1:
             raise AssertionError("cached opportunity scans must not consume the fresh-scan rate limit")
-    monkeypatch.setattr(trading_bot, "rate_limit", guarded_rate_limit)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", guarded_rate_limit)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     paper = TradingBotPaperSession(
         user_id=user.id,
@@ -897,7 +897,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
 
 def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     paper = TradingBotPaperSession(
         user_id=user.id,
         provider="nobitex",
@@ -1319,7 +1319,7 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
 
 def test_main_account_preflight_accepts_10x_when_market_and_delegation_allow_it(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
@@ -1410,7 +1410,7 @@ def test_main_account_preflight_accepts_10x_when_market_and_delegation_allow_it(
 
 def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
@@ -1488,7 +1488,7 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
     from services import trading_bot_signal_provider, trading_bot_paper_orderbook, trading_bot_paper_market_data
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot_paper_market_data,
@@ -1671,7 +1671,7 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     from services import trading_bot_signal_provider, trading_bot_paper_orderbook, trading_bot_paper_market_data
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     # Keep this contract test independent of live Nobitex candle availability.
     monkeypatch.setattr(trading_bot_paper_market_data, "get_latest_closed_nobitex_candle", lambda *args, **kwargs: {"close": 100.0})
@@ -1819,7 +1819,7 @@ def test_main_order_prepare_returns_non_executable_review_draft(monkeypatch):
     assert read_response.json()["confirmation_available"] is False
     assert "confirmation_hash" not in read_response.text
 
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     confirm_response = client.post(
         f"/trading-bot/main/orders/{order.id}/confirm",
@@ -1842,7 +1842,7 @@ def test_main_order_reconcile_route_reads_exchange_and_persists_unique_position(
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     submitted_at = datetime.now(timezone.utc)
     session.add(TradingBotMainOrder(
@@ -1927,7 +1927,7 @@ def test_main_order_reconcile_route_keeps_open_partial_entry_unassociated(monkey
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     submitted_at = datetime.now(timezone.utc)
     session.add(TradingBotMainOrder(
@@ -1985,7 +1985,7 @@ def test_main_order_reconcile_route_records_ambiguous_position_without_guessing(
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     submitted_at = datetime.now(timezone.utc)
     session.add(TradingBotMainOrder(
@@ -2097,7 +2097,7 @@ def test_main_oco_reconcile_route_reads_all_six_orders_and_verifies_position(mon
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     order = _create_main_oco_reconciliation_order(session, user.id)
 
@@ -2159,7 +2159,7 @@ def test_main_oco_reconcile_route_keeps_parent_unresolved_when_position_reservat
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     order = _create_main_oco_reconciliation_order(session, user.id)
 
@@ -2208,7 +2208,7 @@ def test_main_oco_reconcile_route_rejects_incomplete_ids_before_exchange_access(
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     order = _create_main_oco_reconciliation_order(session, user.id)
     pairs = json.loads(order.exit_orders_json)
@@ -2239,7 +2239,7 @@ def test_main_oco_reconcile_route_fails_closed_on_read_error_without_partial_per
     from services.nobitex_api_key_client import NobitexApiKeyError
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     order = _create_main_oco_reconciliation_order(session, user.id)
     before_events = session.exec(
@@ -2284,7 +2284,7 @@ def test_main_oco_reconcile_route_fails_closed_on_read_error_without_partial_per
 
 def test_main_oco_reconcile_route_isolated_from_other_users_orders(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     other_user = User(id=404, phone="09120000004", is_active=True, is_admin=False)
     session.add(other_user)
