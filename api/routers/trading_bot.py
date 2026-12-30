@@ -4990,20 +4990,16 @@ def main_dry_run_preview(
         dst_currency = "USDT"
 
     price_step = Decimal(str(body.price_step))
-    raw_entry_price = Decimal(str(body.entry_price))
-    raw_stop_loss = Decimal(str(body.stop_loss))
     entry_price = round_price_to_step(
-        raw_entry_price,
+        Decimal(str(body.entry_price)),
         price_step,
         direction="up" if body.side == "long" else "down",
     )
     stop_loss = round_price_to_step(
-        raw_stop_loss,
+        Decimal(str(body.stop_loss)),
         price_step,
         direction="down" if body.side == "long" else "up",
     )
-    if entry_price != raw_entry_price or stop_loss != raw_stop_loss:
-        raise HTTPException(status_code=409, detail="main_market_precision_changed_review_again")
     if body.side == "long" and stop_loss >= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
     if body.side == "short" and stop_loss <= entry_price:
@@ -5025,13 +5021,10 @@ def main_dry_run_preview(
     else:
         if len(body.take_profits) != 3:
             raise HTTPException(status_code=422, detail="take_profits_must_have_3_targets")
-        raw_take_profits = [Decimal(str(tp)) for tp in body.take_profits]
         tps_dec = [
-            round_price_to_step(tp, price_step, direction=tp_rounding_direction)
-            for tp in raw_take_profits
+            round_price_to_step(Decimal(str(tp)), price_step, direction=tp_rounding_direction)
+            for tp in body.take_profits
         ]
-        if tps_dec != raw_take_profits:
-            raise HTTPException(status_code=409, detail="main_market_precision_changed_review_again")
     tps = [float(tp) for tp in tps_dec]
 
     leverage = Decimal(str(body.leverage))
@@ -5594,16 +5587,20 @@ def main_manual_entry(
     if price_step is None:
         raise HTTPException(status_code=503, detail="main_market_price_precision_unavailable")
 
+    raw_entry_price = Decimal(str(body.entry_price))
+    raw_stop_loss = Decimal(str(body.stop_loss))
     entry_price = round_price_to_step(
-        Decimal(str(body.entry_price)),
+        raw_entry_price,
         price_step,
         direction="up" if body.side == "long" else "down",
     )
     stop_loss = round_price_to_step(
-        Decimal(str(body.stop_loss)),
+        raw_stop_loss,
         price_step,
         direction="down" if body.side == "long" else "up",
     )
+    if entry_price != raw_entry_price or stop_loss != raw_stop_loss:
+        raise HTTPException(status_code=409, detail="main_market_precision_changed_review_again")
     if body.side == "long" and stop_loss >= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
     if body.side == "short" and stop_loss <= entry_price:
@@ -5682,10 +5679,13 @@ def main_manual_entry(
     else:
         if len(body.take_profits) != 3:
             raise HTTPException(status_code=422, detail="take_profits_must_have_3_targets")
+        raw_take_profits = [Decimal(str(tp)) for tp in body.take_profits]
         tps_dec = [
-            round_price_to_step(Decimal(str(tp)), price_step, direction=tp_rounding_direction)
-            for tp in body.take_profits
+            round_price_to_step(tp, price_step, direction=tp_rounding_direction)
+            for tp in raw_take_profits
         ]
+        if tps_dec != raw_take_profits:
+            raise HTTPException(status_code=409, detail="main_market_precision_changed_review_again")
     tps = [float(tp) for tp in tps_dec]
 
     market = {
