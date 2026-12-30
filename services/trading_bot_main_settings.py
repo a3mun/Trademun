@@ -141,6 +141,9 @@ def normalize_main_trading_settings(
     move_to_breakeven = payload.get("move_stop_to_breakeven_after_tp1", True)
     if not isinstance(move_to_breakeven, bool):
         raise MainTradingSettingsError("invalid_main_breakeven_setting")
+        auto_leverage = payload.get("auto_leverage", False)
+        if not isinstance(auto_leverage, bool):
+        raise MainTradingSettingsError("invalid_main_auto_leverage_setting")
 
     return {
         "mode": "semi_auto",
@@ -162,6 +165,7 @@ def normalize_main_trading_settings(
         "direction": direction,
         "analysis_risk_profile": analysis_profile,
         "move_stop_to_breakeven_after_tp1": move_to_breakeven,
+        "auto_leverage": auto_leverage,
         "manual_approval_required": True,
         "live_orders_enabled": False,
         "withdrawals_enabled": False,
