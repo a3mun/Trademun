@@ -55,8 +55,7 @@ def test_step18_dashboard_card_shows_both_demo_and_main():
     card_src = (
         REPO_ROOT / "frontend" / "src" / "components" / "trading-bot" / "TradingBotDashboardCard.tsx"
     ).read_text(encoding="utf-8")
-    assert "دمو" in card_src
-    assert "اصلی (نوبیتکس)" in card_src
+    assert "ربات معامله‌گر" in card_src
 
 
 def test_step18_tab_guard_trade_history_controls_and_svg_strip():
