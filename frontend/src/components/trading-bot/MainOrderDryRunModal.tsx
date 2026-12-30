@@ -35,6 +35,7 @@ export interface MainOrderDryRunModalProps {
   error?: string | null;
   executionAuthorized?: boolean;
   liveOrdersEnabled?: boolean;
+  orderSubmitted?: boolean;
   onConfirmManualEntry?: () => void;
   submitting?: boolean;
 }
@@ -119,6 +120,7 @@ export default function MainOrderDryRunModal({
   error,
   executionAuthorized = false,
   liveOrdersEnabled = false,
+  orderSubmitted = false,
   onConfirmManualEntry,
   submitting = false,
 }: MainOrderDryRunModalProps) {
@@ -142,7 +144,7 @@ export default function MainOrderDryRunModal({
   const canSubmitLive = Boolean(
     executionAuthorized && liveOrdersEnabled && preflight?.ready_for_manual_review && onConfirmManualEntry,
   );
-  const submitEnabled = canSubmitLive && manualConfirmed && !submitting;
+  const submitEnabled = canSubmitLive && manualConfirmed && !submitting && !orderSubmitted;
   const roundTripFeePct = (feeRatePerSidePct * 2).toFixed(2);
   const sideLabel = direction === "long" ? "خرید" : direction === "short" ? "فروش" : "—";
   const sideClass =
