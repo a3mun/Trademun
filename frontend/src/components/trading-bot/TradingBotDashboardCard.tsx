@@ -41,6 +41,7 @@ export function TradingBotDashboardCard({
 }: Props) {
   const [paperSession, setPaperSession] = useState<PaperSessionSummary | null>(null);
   const [mainOpenPositions, setMainOpenPositions] = useState<number | null>(null);
+  const [nobitexBalance, setNobitexBalance] = useState<string | number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [guest, setGuest] = useState(false);
@@ -57,6 +58,7 @@ export function TradingBotDashboardCard({
         if (!cancelled) {
           setPaperSession(null);
           setMainOpenPositions(null);
+          setNobitexBalance(null);
           setGuest(true);
           setError("");
           setLoading(false);
@@ -74,6 +76,28 @@ export function TradingBotDashboardCard({
         if (!cancelled) {
           const nextSession = payload.session ?? null;
           setPaperSession(nextSession);
+          try {
+            const balanceResponse = await fetch(`${API_URL}/trading-bot/account/balances`, {
+              headers: { Authorization: `Bearer ${token}` },
+              cache: "no-store",
+            });
+            if (balanceResponse.ok) {
+              const balancePayload = await balanceResponse.json().catch(() => ({}));
+              const rawBalance = (balancePayload as { margin_active_usdt?: unknown })?.margin_active_usdt;
+              if (
+                typeof rawBalance === "number" ||
+                (typeof rawBalance === "string" && rawBalance.trim() !== "")
+              ) {
+                setNobitexBalance(rawBalance);
+              } else {
+                setNobitexBalance(null);
+              }
+            } else {
+              setNobitexBalance(null);
+            }
+          } catch {
+            setNobitexBalance(null);
+          }
           if (nextSession?.selected_account_mode === "main") {
             const positionsResponse = await fetch(`${API_URL}/trading-bot/account/positions`, {
               headers: { Authorization: `Bearer ${token}` },
@@ -180,6 +204,12 @@ export function TradingBotDashboardCard({
             {guest || loading || error ? "—" : "نیمه‌خودکار با تأیید دستی"}
             {!guest && !loading && !error && mainOpenPositions !== null ? ` (${mainOpenPositions})` : ""}
           </span>
+        </span>
+      </span>
+      <span className="mt-1.5 flex w-full items-center justify-between gap-2 border-t border-white/[0.06] pt-1.5 text-[10px]">
+        <span className="font-bold text-slate-300">موجودی نوبیتکس:</span>
+        <span dir="ltr" className="font-mono tabular-nums text-[#e2c17e]">
+          {nobitexBalance !== null ? `${nobitexBalance} USDT` : "—"}
         </span>
       </span>
       {error && !guest ? <span role="status" className="mt-1 block text-right text-[9px] leading-4 text-amber-200">{error}</span> : null}
