@@ -644,8 +644,8 @@ def get_main_opportunities(
     session: Session = Depends(get_session),
 ):
     """Run Trademun's swing analyzer for main-account settings, without paper sessions or orders."""
-    rate_limit_for(request, "trading_bot_main_opportunities_ip", limit=4, window_sec=3600)
-    rate_limit_user(request, "trading_bot_main_opportunities_user", user.id, limit=1, window_sec=60)
+    rate_limit_for(request, "trading_bot_main_opportunities_ip", limit=60, window_sec=3600)
+    rate_limit_user(request, "trading_bot_main_opportunities_user", user.id, limit=12, window_sec=60)
 
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_opportunity_selector import rank_opportunity_candidates
@@ -1968,7 +1968,7 @@ def get_wallet_snapshot(
     # documented per-account wallet-list rate limit.
     rate_limit_for(request, "trading_bot_wallets_ip", limit=60, window_sec=120)
     # This is an exchange-account safety budget, so it also applies to admins.
-    rate_limit(f"nobitex_wallet_snapshot_account:{user.id}", limit=4, window_sec=120)
+    rate_limit(f"nobitex_wallet_snapshot_account:{user.id}", limit=30, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
@@ -2005,7 +2005,7 @@ def get_active_margin_positions(
     """Return the authenticated user's active margin positions (read-only)."""
     rate_limit_for(request, "trading_bot_positions_ip", limit=60, window_sec=120)
     # Keep a per-exchange-account budget even for admins; this protects Nobitex quotas.
-    rate_limit(f"nobitex_margin_positions_account:{user.id}", limit=6, window_sec=120)
+    rate_limit(f"nobitex_margin_positions_account:{user.id}", limit=30, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
@@ -2063,8 +2063,8 @@ def get_margin_market_capabilities(
     session: Session = Depends(get_session),
 ):
     """Return supported USDT margin markets; use account-specific leverage metadata when connected."""
-    rate_limit_for(request, "trading_bot_margin_markets_ip", limit=6, window_sec=3600)
-    rate_limit_user(request, "trading_bot_margin_markets_user", user.id, limit=1, window_sec=60)
+    rate_limit_for(request, "trading_bot_margin_markets_ip", limit=60, window_sec=3600)
+    rate_limit_user(request, "trading_bot_margin_markets_user", user.id, limit=12, window_sec=60)
 
     try:
         catalog = _margin_market_catalog_for_user(session, user.id)
