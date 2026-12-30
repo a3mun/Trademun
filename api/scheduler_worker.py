@@ -11,9 +11,7 @@ api/scheduler_worker.py
 import logging
 import json
 import os
-import gzip
 import shutil
-import subprocess
 import time
 import tempfile
 import threading
