@@ -1085,26 +1085,7 @@ export function TradingBotPanel() {
   const [externalCloseSubmitting, setExternalCloseSubmitting] = useState(false);
   const [externalCloseError, setExternalCloseError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    setExternalCloseQuote(null);
-    setExternalCloseError(null);
-    if (!selectedExternalClosePosition) {
-      setExternalClosePreviewLoading(false);
-      return;
-    }
-    setExternalClosePreviewLoading(true);
-    api.get<{ quote: ExternalPositionCloseQuote }>(
-      `/trading-bot/main/positions/${encodeURIComponent(selectedExternalClosePosition.id)}/close-preview`,
-    ).then((response) => {
-      if (!cancelled) setExternalCloseQuote(response.data.quote ?? null);
-    }).catch((err) => {
-      if (!cancelled) setExternalCloseError(networkAwareError(err, "دریافت قیمت خروج از دفتر سفارش انجام نشد."));
-    }).finally(() => {
-      if (!cancelled) setExternalClosePreviewLoading(false);
-    });
-    return () => { cancelled = true; };
-  }, [selectedExternalClosePosition?.id]);
+  const externalCloseRequestId = useRef(0);
 
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
@@ -1701,6 +1682,32 @@ export function TradingBotPanel() {
 
 
 
+
+  const openExternalPositionClose = async (position: ExternalNobitexPosition) => {
+    const requestId = ++externalCloseRequestId.current;
+    setSelectedExternalClosePosition(position);
+    setExternalCloseQuote(null);
+    setExternalCloseError(null);
+    setExternalClosePreviewLoading(true);
+    try {
+      const response = await api.get<{ quote: ExternalPositionCloseQuote }>(
+        `/trading-bot/main/positions/${encodeURIComponent(position.id)}/close-preview`,
+      );
+      if (requestId === externalCloseRequestId.current) setExternalCloseQuote(response.data.quote ?? null);
+    } catch (err) {
+      if (requestId === externalCloseRequestId.current) setExternalCloseError(networkAwareError(err, "دریافت قیمت خروج از دفتر سفارش انجام نشد."));
+    } finally {
+      if (requestId === externalCloseRequestId.current) setExternalClosePreviewLoading(false);
+    }
+  };
+
+  const dismissExternalPositionClose = () => {
+    externalCloseRequestId.current += 1;
+    setSelectedExternalClosePosition(null);
+    setExternalCloseQuote(null);
+    setExternalCloseError(null);
+    setExternalClosePreviewLoading(false);
+  };
 
   const confirmExternalPositionClose = async (position: ExternalNobitexPosition) => {
     if (!externalCloseQuote || externalCloseSubmitting) return;
@@ -3910,7 +3917,7 @@ export function TradingBotPanel() {
                           <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         </div>
                       </details>
-                      <Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="mt-2 h-8 w-full border-rose-400/20 bg-rose-500/[0.05] px-2 text-[10px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
+                      <Button type="button" variant="outline" onClick={() => void openExternalPositionClose(item)} className="mt-2 h-8 w-full border-rose-400/20 bg-rose-500/[0.05] px-2 text-[10px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
                     </article>
                   ))}
                 </div> : null}
@@ -5091,11 +5098,7 @@ export function TradingBotPanel() {
         previewError={externalCloseError}
         canClose={Boolean(externalCloseQuote) && !externalClosePreviewLoading && !externalCloseError}
         submitting={externalCloseSubmitting}
-        onClose={() => {
-          setSelectedExternalClosePosition(null);
-          setExternalCloseQuote(null);
-          setExternalCloseError(null);
-        }}
+        onClose={dismissExternalPositionClose}
         onConfirm={confirmExternalPositionClose}
       />
           <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
