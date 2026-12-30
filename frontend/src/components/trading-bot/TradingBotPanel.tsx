@@ -1099,43 +1099,52 @@ export function TradingBotPanel() {
     ) {
       return;
     }
-    const candidate = (mainOpportunities?.ranked_candidates ?? []).find(
-      (item) =>
-        Boolean(item.market_symbol) &&
-        (item.direction === "long" || item.direction === "short") &&
-        item.entry_price !== null &&
-        item.entry_price !== undefined &&
-        String(item.entry_price).trim() !== "" &&
-        item.stop_loss !== null &&
-        item.stop_loss !== undefined &&
-        String(item.stop_loss).trim() !== "",
-    );
-    if (!candidate) {
+    const reviewedPlan =
+      mainDryRunData && typeof mainDryRunData.plan === "object" && mainDryRunData.plan !== null
+        ? (mainDryRunData.plan as Record<string, unknown>)
+        : null;
+    const reviewedPreflight =
+      mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null
+        ? (mainDryRunData.preflight as Record<string, unknown>)
+        : null;
+    if (!reviewedPlan || reviewedPreflight?.ready_for_manual_review !== true) {
+      return;
+    }
+    const symbol = typeof reviewedPlan.symbol === "string" ? reviewedPlan.symbol : "";
+    const direction = reviewedPlan.direction;
+    const entryPrice = Number(reviewedPlan.entry_price);
+    const stopLoss = Number(reviewedPlan.stop_loss);
+    const leverage = Number(reviewedPlan.leverage);
+    const marginUsdt = Number(reviewedPlan.margin_usdt);
+    if (
+      !symbol ||
+      (direction !== "long" && direction !== "short") ||
+      !Number.isFinite(entryPrice) ||
+      !Number.isFinite(stopLoss) ||
+      !Number.isFinite(leverage) ||
+      !Number.isFinite(marginUsdt)
+    ) {
       return;
     }
     const payload: Record<string, unknown> = {
-      symbol: candidate.market_symbol,
-      side: candidate.direction,
-      entry_price: Number(candidate.entry_price),
-      stop_loss: Number(candidate.stop_loss),
-      leverage:
-        mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== ""
-          ? Number(mainSettings.max_leverage)
-          : 1,
-      margin_usdt:
-        mainSettings?.max_margin_per_trade_usdt !== undefined &&
-        mainSettings?.max_margin_per_trade_usdt !== ""
-          ? Number(mainSettings.max_margin_per_trade_usdt)
-          : 10,
+      symbol,
+      side: direction,
+      entry_price: entryPrice,
+      stop_loss: stopLoss,
+      leverage,
+      margin_usdt: marginUsdt,
+      take_profits: Array.isArray(reviewedPlan.take_profits)
+        ? reviewedPlan.take_profits.map((value) => Number(value))
+        : undefined,
       manual_approval_confirmed: true,
     };
     const idempotencyScope = [
-      candidate.market_symbol,
-      candidate.direction,
-      String(candidate.entry_price),
-      String(candidate.stop_loss),
-      String(payload.leverage),
-      String(payload.margin_usdt),
+      symbol,
+      direction,
+      String(entryPrice),
+      String(stopLoss),
+      String(leverage),
+      String(marginUsdt),
     ].join(":");
     let idempotencyKey = mainEntryIdempotencyKeys.current.get(idempotencyScope);
     if (!idempotencyKey) {
@@ -1155,7 +1164,11 @@ export function TradingBotPanel() {
       if (result?.requires_manual_reconciliation !== true) {
         mainEntryIdempotencyKeys.current.delete(idempotencyScope);
       }
-      setMainDryRunData(result);
+      setMainDryRunData({
+        ...(mainDryRunData ?? {}),
+        ...(result ?? {}),
+        plan: reviewedPlan,
+      });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "خطا در ارسال سفارش واقعی";
@@ -1190,13 +1203,18 @@ export function TradingBotPanel() {
     }
     const payload: Record<string, unknown> = {
       symbol: candidate.market_symbol,
-      direction: candidate.direction,
+      side: candidate.direction,
       entry_price: candidate.entry_price,
       stop_loss: candidate.stop_loss,
       leverage:
         mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== ""
           ? Number(mainSettings.max_leverage)
-          : undefined,
+          : 1,
+      margin_usdt:
+        mainSettings?.max_margin_per_trade_usdt !== undefined &&
+        mainSettings?.max_margin_per_trade_usdt !== ""
+          ? Number(mainSettings.max_margin_per_trade_usdt)
+          : 10,
       use_live_read_only_snapshot: Boolean(connection?.connected),
     };
     setMainDryRunLoading(true);
