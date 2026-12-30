@@ -34,6 +34,7 @@ from services.nobitex_margin_market_catalog import (
     validate_margin_leverage,
 )
 from services.nobitex_market_rules import (
+    MARGIN_POSITION_CLOSE_AMOUNT_STEP,
     USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
     NobitexMarketRulesError,
     fetch_public_market_rules,
@@ -5950,23 +5951,208 @@ def main_manual_entry(
 class MainManualClosePositionRequest(BaseModel):
     position_id: int = Field(gt=0)
     symbol: str | None = None
-    amount: str | None = None
-    price: str | None = None
+    amount: str = Field(min_length=1, max_length=64)
+    price: str = Field(min_length=1, max_length=64)
     manual_approval_confirmed: bool = False
+
+
+def _fresh_external_position_close_quote(
+    *,
+    client: Any,
+    session: Session,
+    user_id: int,
+    position_id: int,
+) -> dict[str, Any]:
+    """Build a short-lived, read-only full-close quote from Nobitex position and order book."""
+    from services.trading_bot_paper_orderbook import fetch_nobitex_paper_orderbook
+
+    try:
+        payload = client.list_positions(status="active")
+    except Exception:
+        raise HTTPException(status_code=502, detail="main_position_snapshot_unavailable") from None
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise HTTPException(status_code=409, detail="main_position_snapshot_invalid")
+    if payload.get("hasNext") is True:
+        raise HTTPException(status_code=409, detail="main_position_snapshot_incomplete")
+    rows = payload.get("positions")
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=409, detail="main_position_snapshot_invalid")
+    position = next(
+        (
+            item for item in rows
+            if isinstance(item, dict)
+            and str(item.get("id") or "") == str(position_id)
+            and str(item.get("status") or "").strip().lower() in {"open", "active"}
+        ),
+        None,
+    )
+    if position is None:
+        raise HTTPException(status_code=409, detail="main_position_not_open")
+
+    src_currency = str(position.get("srcCurrency") or "").strip().upper()
+    dst_currency = str(position.get("dstCurrency") or "").strip().upper()
+    symbol = f"{src_currency}{dst_currency}"
+    if not src_currency or dst_currency != "USDT":
+        raise HTTPException(status_code=409, detail="main_position_close_market_unsupported")
+    raw_side = str(position.get("side") or "").strip().lower()
+    if raw_side in {"short", "sell"}:
+        close_side = "buy"
+    elif raw_side in {"long", "buy"}:
+        close_side = "sell"
+    else:
+        raise HTTPException(status_code=409, detail="main_position_side_unavailable")
+
+    try:
+        liability_raw = position.get("liability")
+        if liability_raw is None:
+            liability_raw = position.get("remainingAmount") or position.get("delegatedAmount")
+        liability = Decimal(str(liability_raw))
+        liability_in_order = Decimal(str(position.get("liabilityInOrder") or "0"))
+        asset_in_order = Decimal(str(position.get("assetInOrder") or "0"))
+        if (
+            not liability.is_finite()
+            or liability <= 0
+            or not liability_in_order.is_finite()
+            or liability_in_order < 0
+            or not asset_in_order.is_finite()
+            or asset_in_order < 0
+        ):
+            raise InvalidOperation
+    except (InvalidOperation, TypeError, ValueError):
+        raise HTTPException(status_code=409, detail="main_position_amount_unverified") from None
+
+    # Existing exchange orders may already reserve part of the position. Do not
+    # submit a second close against an ambiguous/partially reserved liability.
+    if liability_in_order > 0 or asset_in_order > 0:
+        raise HTTPException(status_code=409, detail="main_position_close_has_open_orders")
+    try:
+        amount = round_quantity_down(liability, MARGIN_POSITION_CLOSE_AMOUNT_STEP)
+    except NobitexMarketRulesError:
+        raise HTTPException(status_code=409, detail="main_position_close_amount_invalid") from None
+
+    try:
+        catalog = _fresh_main_margin_market_catalog(session, user_id)
+        markets = available_nobitex_margin_symbols(catalog)
+        market = next(
+            (item for item in markets if isinstance(item, dict) and str(item.get("symbol") or "").upper() == symbol),
+            None,
+        )
+        if market is None or not isinstance(market.get("ticker"), str) or not market["ticker"]:
+            raise HTTPException(status_code=409, detail="main_position_close_market_unsupported")
+        with requests.Session() as market_rules_session:
+            market_rules = fetch_public_market_rules(
+                session=market_rules_session,
+                symbol=symbol,
+                force_refresh=True,
+            )
+        if market_rules.price_step is None:
+            raise HTTPException(status_code=409, detail="main_position_close_price_precision_unavailable")
+        book = fetch_nobitex_paper_orderbook(market["ticker"], depth=20)
+    except HTTPException:
+        raise
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except (NobitexMarketDataError, OpportunityPreferencesError, NobitexMarketRulesError, PaperOrderBookError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="main_position_close_market_data_unavailable") from None
+    except Exception:
+        logger.error("[TradingBot] External position close quote failed (user_id=%s, position_id=%s)", user_id, position_id)
+        raise HTTPException(status_code=502, detail="main_position_close_quote_unavailable") from None
+
+    age_seconds = (datetime.now(timezone.utc) - book.observed_at).total_seconds()
+    if age_seconds < 0 or age_seconds > 8:
+        raise HTTPException(status_code=409, detail="main_position_close_quote_stale")
+    levels = book.asks if close_side == "buy" else book.bids
+    price = book.best_ask if close_side == "buy" else book.best_bid
+    if not levels or levels[0][0] != price or levels[0][1] < amount:
+        raise HTTPException(status_code=409, detail="main_position_close_depth_insufficient")
+    try:
+        rounded_price = round_price_to_step(
+            price,
+            market_rules.price_step,
+            direction="up" if close_side == "buy" else "down",
+        )
+    except NobitexMarketRulesError:
+        raise HTTPException(status_code=409, detail="main_position_close_price_invalid") from None
+    if rounded_price != price:
+        raise HTTPException(status_code=409, detail="main_position_close_price_precision_changed")
+
+    return {
+        "position": position,
+        "symbol": symbol,
+        "side": raw_side,
+        "close_side": close_side,
+        "amount": format(amount, "f"),
+        "price": format(price, "f"),
+        "orderbook_observed_at": book.observed_at.isoformat(),
+        "orderbook_age_ms": int(age_seconds * 1000),
+        "depth_quantity_at_price": format(levels[0][1], "f"),
+        "unrealized_pnl": position.get("unrealizedPNL"),
+        "unrealized_pnl_percent": position.get("unrealizedPNLPercent"),
+        "extension_fee": position.get("extensionFee"),
+    }
+
+
+@router.get("/main/positions/{position_id}/close-preview")
+def preview_main_external_position_close(
+    position_id: int,
+    request: Request,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """Return a short-lived order-book price for a manually confirmed external-position close."""
+    rate_limit_for(request, "trading_bot_main_close_preview_ip", limit=8, window_sec=60)
+    rate_limit(f"trading_bot_main_close_preview_user:{user.id}", limit=4, window_sec=60)
+    client = _load_user_nobitex_client_for_main(user.id)
+    permissions = {str(item).strip().upper() for item in getattr(client, "_granted_permissions", ())}
+    if "WITHDRAW" in permissions:
+        raise HTTPException(status_code=403, detail="nobitex_api_key_withdraw_permission_forbidden")
+    if "READ" not in permissions:
+        raise HTTPException(status_code=403, detail="read_permission_required")
+    quote = _fresh_external_position_close_quote(
+        client=client,
+        session=session,
+        user_id=int(user.id),
+        position_id=position_id,
+    )
+    return {
+        "ok": True,
+        "quote": {
+            "position_id": position_id,
+            "symbol": quote["symbol"],
+            "side": quote["side"],
+            "close_side": quote["close_side"],
+            "amount": quote["amount"],
+            "price": quote["price"],
+            "orderbook_observed_at": quote["orderbook_observed_at"],
+            "orderbook_age_ms": quote["orderbook_age_ms"],
+            "depth_quantity_at_price": quote["depth_quantity_at_price"],
+            "unrealized_pnl": quote["unrealized_pnl"],
+            "unrealized_pnl_percent": quote["unrealized_pnl_percent"],
+            "extension_fee": quote["extension_fee"],
+            "full_close": True,
+            "price_source": "nobitex_orderbook_best_bid_ask",
+        },
+        "execution_authorized": False,
+        "live_order_submitted": False,
+    }
 
 
 @router.post("/main/close-position")
 def close_main_position_manually(
     body: MainManualClosePositionRequest,
+    request: Request,
     user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    """Manually close an open margin position with explicit confirmation and zero auto-retry."""
+    """Submit one manually confirmed close at the exact fresh opposing best order-book price."""
     from services.trading_bot_main_audit_log import build_main_audit_event
     from services.trading_bot_main_orchestrator import (
         AMBIGUOUS_ERROR_CODES,
         load_main_manual_gate_policy_from_env,
     )
 
+    rate_limit_for(request, "trading_bot_main_close_submit_ip", limit=4, window_sec=60)
+    rate_limit(f"trading_bot_main_close_submit_user:{user.id}", limit=2, window_sec=60)
     policy = load_main_manual_gate_policy_from_env()
     if not policy.execution_authorized or not policy.live_orders_enabled:
         raise HTTPException(
@@ -5988,101 +6174,51 @@ def close_main_position_manually(
         )
 
     client = _load_user_nobitex_client_for_main(user.id)
-    raw_perms = getattr(client, "_granted_permissions", ())
-    permissions = {str(item).strip().upper() for item in raw_perms}
+    permissions = {str(item).strip().upper() for item in getattr(client, "_granted_permissions", ())}
     if "WITHDRAW" in permissions:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "blocker": "nobitex_api_key_withdraw_permission_forbidden",
-                "execution_authorized": False,
-                "live_orders_enabled": False,
-            },
-        )
+        raise HTTPException(status_code=403, detail="nobitex_api_key_withdraw_permission_forbidden")
     if "TRADE" not in permissions:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "blocker": "nobitex_api_key_trade_permission_required",
-                "execution_authorized": False,
-                "live_orders_enabled": False,
-            },
-        )
-
-    try:
-        positions_payload = client.list_positions(status="active")
-    except Exception:
-        raise HTTPException(status_code=502, detail="main_position_snapshot_unavailable") from None
-    if not isinstance(positions_payload, dict) or positions_payload.get("status") != "ok":
-        raise HTTPException(status_code=409, detail="main_position_snapshot_invalid")
-    if positions_payload.get("hasNext") is True:
-        raise HTTPException(status_code=409, detail="main_position_snapshot_incomplete")
-    positions = positions_payload.get("positions")
-    if not isinstance(positions, list):
-        raise HTTPException(status_code=409, detail="main_position_snapshot_invalid")
-    position = next(
-        (
-            item for item in positions
-            if isinstance(item, dict)
-            and str(item.get("id") or "") == str(body.position_id)
-            and str(item.get("status") or "").strip().lower() in {"open", "active"}
-        ),
-        None,
+        raise HTTPException(status_code=403, detail="nobitex_api_key_trade_permission_required")
+    quote = _fresh_external_position_close_quote(
+        client=client,
+        session=session,
+        user_id=int(user.id),
+        position_id=body.position_id,
     )
-    if position is None:
-        raise HTTPException(status_code=409, detail="main_position_not_open")
-    position_symbol = str(
-        position.get("symbol")
-        or (
-            f"{str(position.get('srcCurrency') or '').upper()}"
-            f"{str(position.get('dstCurrency') or '').upper()}"
-        )
-    ).replace("-", "").replace("_", "")
-    if body.symbol and position_symbol and body.symbol.upper().replace("-", "").replace("_", "") != position_symbol:
+    if body.symbol and body.symbol.strip().upper() != quote["symbol"]:
         raise HTTPException(status_code=409, detail="main_position_symbol_mismatch")
-
-    close_kwargs: dict[str, Any] = {}
-    if body.amount is not None:
-        try:
-            requested_amount = Decimal(str(body.amount))
-            available_amount_raw = (
-                position.get("remainingAmount")
-                or position.get("liability")
-                or position.get("delegatedAmount")
-                or position.get("amount")
-            )
-            available_amount = Decimal(str(available_amount_raw))
-        except (InvalidOperation, TypeError, ValueError):
-            raise HTTPException(status_code=409, detail="main_position_amount_unverified") from None
-        if (
-            not requested_amount.is_finite()
-            or requested_amount <= 0
-            or not available_amount.is_finite()
-            or available_amount <= 0
-            or requested_amount > available_amount
-        ):
-            raise HTTPException(status_code=422, detail="main_position_close_amount_invalid")
-        close_kwargs["amount"] = format(requested_amount, "f")
-    if body.price is not None:
-        try:
-            requested_price = Decimal(str(body.price))
-        except (InvalidOperation, TypeError, ValueError):
-            raise HTTPException(status_code=422, detail="main_position_close_price_invalid") from None
-        if not requested_price.is_finite() or requested_price <= 0:
-            raise HTTPException(status_code=422, detail="main_position_close_price_invalid")
-        close_kwargs["price"] = format(requested_price, "f")
+    try:
+        requested_amount = Decimal(str(body.amount))
+        requested_price = Decimal(str(body.price))
+        quoted_amount = Decimal(quote["amount"])
+        quoted_price = Decimal(quote["price"])
+    except (InvalidOperation, TypeError, ValueError):
+        raise HTTPException(status_code=409, detail="main_position_close_preview_required") from None
+    if (
+        not requested_amount.is_finite()
+        or not requested_price.is_finite()
+        or requested_amount != quoted_amount
+        or requested_price != quoted_price
+    ):
+        raise HTTPException(status_code=409, detail="main_position_close_quote_changed")
 
     audit_events: list[dict[str, Any]] = []
     try:
-        exchange_resp = client.close_position(body.position_id, **close_kwargs)
+        exchange_resp = client.close_position(
+            body.position_id,
+            amount=quote["amount"],
+            price=quote["price"],
+        )
+        if not isinstance(exchange_resp, dict) or str(exchange_resp.get("status") or "").lower() not in {"ok", "success"}:
+            raise RuntimeError("exchange_close_response_unconfirmed")
     except Exception as exc:
         code = str(exc).strip() or exc.__class__.__name__
         is_ambiguous = isinstance(exc, TimeoutError) or code in AMBIGUOUS_ERROR_CODES
         audit_events.append(
             build_main_audit_event(
-                event_type="ambiguous_entry_halted" if is_ambiguous else "oco_leg_failed",
+                event_type="manual_external_position_close_halted",
                 user_id=str(user.id),
-                symbol=body.symbol,
+                symbol=quote["symbol"],
                 status="close_position_halted",
                 blocker=code,
                 metadata={"position_id": body.position_id, "requires_manual_reconciliation": is_ambiguous},
@@ -6099,18 +6235,26 @@ def close_main_position_manually(
 
     audit_events.append(
         build_main_audit_event(
-            event_type="position_protected",
+            event_type="manual_external_position_close_submitted",
             user_id=str(user.id),
-            symbol=body.symbol,
+            symbol=quote["symbol"],
             status="close_position_submitted",
-            metadata={"position_id": body.position_id},
+            metadata={
+                "position_id": body.position_id,
+                "amount": quote["amount"],
+                "price": quote["price"],
+                "orderbook_observed_at": quote["orderbook_observed_at"],
+            },
         )
     )
     return {
         "ok": True,
         "status": "close_position_submitted",
         "position_id": body.position_id,
-        "exchange_response": exchange_resp if isinstance(exchange_resp, dict) else {},
+        "symbol": quote["symbol"],
+        "amount": quote["amount"],
+        "price": quote["price"],
+        "exchange_response": exchange_resp,
         "audit_events": audit_events,
         "mode": "semi_auto",
         "manual_approval_required": True,
