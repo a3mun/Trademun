@@ -22,7 +22,7 @@ from sqlmodel import Session, select
 
 from api.config import BASE_DIR, settings
 from api.database import engine, get_session
-from api.deps import get_current_user_detached, rate_limit_for, rate_limit_user, require_admin
+from api.deps import _is_verified_admin_request, get_current_user_detached, rate_limit, rate_limit_for, require_admin
 from api.models import User, TradingBotMainSettings, TradingBotMainOrderEvent
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
@@ -131,6 +131,13 @@ router = APIRouter(
     tags=["Trading Bot"],
     dependencies=[Depends(require_bot_subscription)],
 )
+
+
+def rate_limit_user(request: Request, scope: str, user_id: int | str, limit: int, window_sec: int = 60) -> None:
+    """Apply a per-user feature limit while exempting verified active admins."""
+    if _is_verified_admin_request(request):
+        return
+    rate_limit(f"{scope}:{user_id}", limit, window_sec)
 
 
 def _paper_auto_entry_worker_configured() -> bool:
