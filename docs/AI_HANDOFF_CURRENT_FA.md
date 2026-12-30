@@ -3,7 +3,11 @@
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
-
+## مرحله 21
+- `22f4c4b`: `frontend/src/components/trading-bot/TradingBotOverview.tsx` — wired live `/trading-bot/main/gate-status`, `/trading-bot/account/balances`, and `/trading-bot/account/positions` fallbacks so `ارزش کل دارایی` and `موقعیت تعهدی باز` show real numbers when connected, and `وضعیت اجرا` dynamically switches between **نیمه‌خودکار · تأیید دستی** and **فقط‌خواندنی**.
+- `0c5f54f`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — aligned `dashboard-svg-strip` to `mt-1 grid w-full min-w-0 grid-cols-2 gap-3 lg:grid-cols-4` matching `TradingBotOverview.tsx`, and localized visible `allowlist:` to `لیست مجاز:`.
+- `006e8c1`, `778fa34`, `93ee7e8`: `tests/test_main_step21_overview_sync.py` and updated `lg:grid-cols-4` assertions in Steps 19/20.
+- 
 ## مرحله 20
 
 - `86e8169`: `services/trading_bot_main_settings.py` — optional `auto_leverage: bool` (default `False`) persisted in `normalize_main_trading_settings`.
