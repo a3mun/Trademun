@@ -45,7 +45,7 @@ function remainingDays(endDate?: string | null) {
 
 function formatUsdt(value: string | null) {
   if (value === null || !Number.isFinite(Number(value))) return "—";
-  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value));
+  return new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(Number(value));
 }
 
 export function TradingBotOverview({
