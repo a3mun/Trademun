@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -140,7 +141,7 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
     now = datetime.now(timezone.utc)
     submitted_legs: list[dict[str, str]] = []
 
-    def _fake_resolve_callbacks(*, user, body):
+    def _fake_resolve_callbacks(*, user, body, client_loader=None):
         del user, body
         return {
             "submit_entry_fn": lambda: {"order_id": 7001},
