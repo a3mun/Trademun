@@ -38,6 +38,7 @@ HEADERS = {
     # 🔴 نوبیتکس فقط User-Agent از نوع TraderBot/... رو قبول می‌کنه
     "User-Agent": "TraderBot/Trademun-1.0.0",
     "Accept": "application/json",
+    "Accept-Encoding": "gzip, deflate",
 }
 
 
