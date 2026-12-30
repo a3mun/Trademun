@@ -5396,6 +5396,8 @@ def main_manual_entry(
             },
         )
 
+    client = _load_user_nobitex_client_for_main(user.id)
+
     symbol = body.symbol.strip().upper()
     if not symbol:
         raise HTTPException(status_code=422, detail="invalid_symbol")
@@ -5454,7 +5456,6 @@ def main_manual_entry(
     exchange_side = "buy" if body.side == "long" else "sell"
 
     try:
-        client = _load_user_nobitex_client_for_main(user.id)
         callbacks = _resolve_main_execution_callbacks(
             user=user,
             body=body,
