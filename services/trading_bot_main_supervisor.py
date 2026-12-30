@@ -70,6 +70,8 @@ def compute_fee_aware_breakeven_stop(
     current_stop = _to_decimal(current_stop_price, field="current_stop_price", positive=True)
     step = _to_decimal(price_step, field="price_step", positive=True)
     fee_rate = _to_decimal(fee_rate_per_side, field="fee_rate_per_side", positive=False)
+    if fee_rate >= Decimal("0.5"):
+        raise MainSupervisorError("invalid_fee_rate_per_side")
 
     round_trip_fee = fee_rate * Decimal("2")
     if normalized_side == "long":
@@ -79,6 +81,8 @@ def compute_fee_aware_breakeven_stop(
 
     raw_be = entry * (Decimal("1") - round_trip_fee)
     target = _round_to_step(raw_be, step, round_up=False)
+    if raw_be <= Decimal("0") or target <= Decimal("0"):
+        raise MainSupervisorError("invalid_breakeven_stop")
     return current_stop if current_stop <= target else target
 
 
