@@ -88,7 +88,7 @@ def test_step17_overview_inline_svg_dashboard_card_and_admin_refresh():
     ).read_text(encoding="utf-8")
     assert "text-sky-300" not in card_src
     assert "#d6ad60" in card_src
-        assert "نیمه‌خودکار با تأیید دستی" in card_src
+    assert "نیمه‌خودکار با تأیید دستی" in card_src
 
     admin_src = (
         REPO_ROOT / "frontend" / "src" / "components" / "admin" / "TradingBotDiagnosticsPanel.tsx"
