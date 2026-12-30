@@ -5,7 +5,7 @@
 ## وضعیت زنده شاخه — 2026-12-30
 
 - مخزن: `a3mun/Trademun`؛ شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`.
-- آخرین HEAD تأییدشده هنگام این بازبینی: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`.
+- آخرین SHA کد/تست دارای CI سبز در این بازبینی: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`. پس از این SHA، فقط همگام‌سازی مستندات روی همین شاخه انجام شده است؛ HEAD زنده را پیش از هر اقدام مستقیماً از GitHub بخوانید.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` با SHA `4d5ca1f59edff60ddc97f8258157d48410bc5461`. GitHub وضعیت `mergeable=false` و `mergeable_state=dirty` گزارش می‌کند؛ تعارض عمداً حل‌نشده باقی می‌ماند.
 - اعتبارسنجی همین HEAD: [Trading bot foundation validation — Run 52734562734](https://github.com/a3mun/Trademun/actions/runs/52734562734)، هر ۷ Job موفق؛ [Graphify — Run 52734562712](https://github.com/a3mun/Trademun/actions/runs/52734562712)، موفق.
 - آخرین تغییر کد در این HEAD: اصلاح پارامتر `Request` در ذخیره تنظیمات حساب اصلی و کم‌کردن لاگ روتین بک‌آپ؛ خطای بک‌آپ یک لاگ کوتاه بدون traceback می‌دهد و موفقیت عادی بک‌آپ لاگ پرتکرار ندارد.
