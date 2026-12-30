@@ -4995,8 +4995,6 @@ def main_dry_run_preview(
     if body.side == "short" and stop_loss <= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
 
-    price_step = Decimal(str(body.price_step))
-
     def _round_price(value: Decimal) -> Decimal:
         steps = (value / price_step).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
         return steps * price_step
@@ -5178,9 +5176,9 @@ def main_dry_run_preview(
         "current_price": str(entry_price),
         "stop_price": str(stop_loss),
         "take_profit_prices": [str(tp) for tp in tps],
-        "amount_step": str(body.amount_step),
-        "price_step": str(body.price_step),
-        "min_notional": str(body.min_notional),
+        "amount_step": str(amount_step),
+        "price_step": str(price_step),
+        "min_notional": str(min_notional),
         "liability_in_order": "0",
     }
 
@@ -5501,6 +5499,20 @@ def main_manual_entry(
     )
     if market_row is None:
         raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
+    try:
+        with requests.Session() as market_rules_session:
+            market_rules = fetch_public_market_rules(
+                session=market_rules_session,
+                symbol=symbol,
+                force_refresh=True,
+            )
+    except NobitexMarketRulesError:
+        raise HTTPException(status_code=503, detail="main_market_rules_unavailable") from None
+    price_step = market_rules.price_step
+    amount_step = market_rules.amount_step
+    min_notional = USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT
+    if price_step is None:
+        raise HTTPException(status_code=503, detail="main_market_price_precision_unavailable")
 
     entry_price = Decimal(str(body.entry_price))
     stop_loss = Decimal(str(body.stop_loss))
