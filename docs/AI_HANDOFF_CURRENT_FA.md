@@ -3,6 +3,15 @@
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
+
+## مرحله 20
+
+- `86e8169`: `services/trading_bot_main_settings.py` — optional `auto_leverage: bool` (default `False`) persisted in `normalize_main_trading_settings`.
+- `ae04425`: `api/routers/trading_bot.py` — added `totalGain`/`volume`/`orderAmount` keys and `collateral * leverage / entry_price` estimated PnL fallback when Nobitex omits `amount` and `pnl`.
+- `4825fdc`: `frontend/src/components/trading-bot/TradingBotDashboardCard.tsx` — compact read-only real Nobitex free wallet balance line (`موجودی نوبیتکس:` from `/trading-bot/account/balances`).
+- `ef3d93c`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — removed duplicate wallet strip from Bot Status, fixed Demo-data leak on Main SVG cards (`روند سرمایه`، `مصرف حد زیان روزانه`، `اسلات‌های فعال`), switched to `md:grid-cols-4` (4-col desktop / 2×2 mobile), added `تاریخ بسته‌شدن` column + subtle zebra row contrast (`odd:bg-white/[0.015]`).
+- `d592978`, `2516e63`: `tests/test_main_step20_polish_data_integrity.py` and aligned Step 19 assertions.
+
 ## مرحله19  
 
 - `32e77af`: `api/routers/trading_bot.py` — Admin Emergency Global Pause kill switch (`GET/POST /admin/emergency-pause` with `require_admin`, `status_code=423` fail-closed on `main_manual_entry`, open positions untouched) + extended Nobitex margin keys (`averagePrice`, `settlementPrice`, `markPrice`, `totalVolume`, `gain`).
