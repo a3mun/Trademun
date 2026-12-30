@@ -5346,7 +5346,6 @@ def _resolve_main_execution_callbacks(
 @router.post("/main/manual-entry")
 def main_manual_entry(
     body: MainManualEntryRequest,
-    request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
