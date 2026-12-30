@@ -5660,6 +5660,25 @@ def main_manual_entry(
                     entry_order_id=exchange_order_id,
                     response_payload={"status": "ok", "order_id": exchange_order_id},
                 )
+                reconciliation = cycle.get("reconciliation")
+                if isinstance(reconciliation, dict) and reconciliation.get("state") in {
+                    "awaiting_fill",
+                    "entry_order_remainder_open",
+                    "order_status_unresolved",
+                    "order_timestamp_mismatch",
+                    "position_not_found",
+                    "position_not_yet_visible",
+                    "position_match_ambiguous",
+                    "position_open_unprotected",
+                    "position_closed_pre_protection",
+                    "position_status_unresolved",
+                }:
+                    record_main_order_reconciliation(
+                        session,
+                        order_id=ledger_order.id,
+                        user_id=int(user.id),
+                        reconciliation=reconciliation,
+                    )
         else:
             mark_main_order_rejected(
                 session,
