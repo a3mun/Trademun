@@ -1188,6 +1188,29 @@ export function TradingBotPanel() {
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
   const [mainAutoLeverage, setMainAutoLeverage] = useState(false);
   const [paperAutoLeverage, setPaperAutoLeverage] = useState(false);
+  const [savedMainAutoLeverage, setSavedMainAutoLeverage] = useState(false);
+  const [savedPaperAutoLeverage, setSavedPaperAutoLeverage] = useState(false);
+  const mainAutoLeverageDirty = mainAutoLeverage !== savedMainAutoLeverage;
+  const paperAutoLeverageDirty = paperAutoLeverage !== savedPaperAutoLeverage;
+
+  useEffect(() => {
+    try {
+      const storedMain = window.localStorage.getItem("trademun_main_auto_leverage");
+      if (storedMain !== null) {
+        const value = storedMain === "true";
+        setMainAutoLeverage(value);
+        setSavedMainAutoLeverage(value);
+      }
+      const storedPaper = window.localStorage.getItem("trademun_paper_auto_leverage");
+      if (storedPaper !== null) {
+        const value = storedPaper === "true";
+        setPaperAutoLeverage(value);
+        setSavedPaperAutoLeverage(value);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   useEffect(() => {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -1719,6 +1742,16 @@ export function TradingBotPanel() {
 
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
+    if (!mainSettingsDraftDirty && mainAutoLeverageDirty) {
+      try {
+        window.localStorage.setItem("trademun_main_auto_leverage", String(mainAutoLeverage));
+      } catch {
+        // Ignore storage access errors
+      }
+      setSavedMainAutoLeverage(mainAutoLeverage);
+      setNotice("تنظیمات اهرم خودکار معاملات اصلی ذخیره شد.");
+      return;
+    }
     const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5.5] : [6, 10];
     const integerLimitsValid = Number.isFinite(Number(mainSettingsDraft.max_leverage)) && Math.abs(Number(mainSettingsDraft.max_leverage) * 2 - Math.round(Number(mainSettingsDraft.max_leverage) * 2)) < 1e-8 && Number(mainSettingsDraft.max_leverage) >= leverageRange[0] && Number(mainSettingsDraft.max_leverage) <= leverageRange[1]
       && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 8
@@ -1773,6 +1806,12 @@ export function TradingBotPanel() {
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(true);
       setMainPreflightResults({});
+      try {
+        window.localStorage.setItem("trademun_main_auto_leverage", String(mainAutoLeverage));
+      } catch {
+        // Ignore storage access errors
+      }
+      setSavedMainAutoLeverage(mainAutoLeverage);
       setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ اجرای سفارش فقط با فعال‌بودن مجوز نیمه‌خودکار و تأیید مستقیم شما ممکن است.");
     } catch (err) {
       setError(networkAwareError(err, "ذخیره تنظیمات معاملات اصلی انجام نشد."));
@@ -2211,7 +2250,7 @@ export function TradingBotPanel() {
   const paperExecutionCostDraftDirty = !paperExecutionCosts
     || paperExecutionCostDraft.fee_pct !== (Number(paperExecutionCosts.fee_rate) * 100).toString()
     || paperExecutionCostDraft.exit_slippage_pct !== (Number(paperExecutionCosts.exit_slippage_rate) * 100).toString();
-  const settingsDirty = paperRiskDraftDirty || paperExecutionCostDraftDirty || opportunitySave?.dirty === true;
+  const settingsDirty = paperRiskDraftDirty || paperExecutionCostDraftDirty || opportunitySave?.dirty === true || paperAutoLeverageDirty;
 
   const discardAllBotSettings = () => {
     if (paperRiskSettings) setPaperRiskDraft({
@@ -2228,6 +2267,7 @@ export function TradingBotPanel() {
       exit_slippage_pct: (Number(paperExecutionCosts.exit_slippage_rate) * 100).toString(),
     });
     opportunitySave?.reset();
+    setPaperAutoLeverage(savedPaperAutoLeverage);
     setError("");
     setNotice("تغییرات ذخیره‌نشده کنار گذاشته شد.");
   };
@@ -2246,6 +2286,12 @@ export function TradingBotPanel() {
       // when their panel is not mounted (there is no unsaved child draft to persist).
       const preferencesOk = opportunitySave ? (opportunitySave.dirty ? await opportunitySave.save() : true) : true;
       if (!preferencesOk) return;
+      try {
+        window.localStorage.setItem("trademun_paper_auto_leverage", String(paperAutoLeverage));
+      } catch {
+        // Ignore storage access errors
+      }
+      setSavedPaperAutoLeverage(paperAutoLeverage);
       setNotice("همه تنظیمات ریسک، هزینه و پایش با موفقیت ذخیره شدند.");
     } finally {
       setSettingsSaving(false);
@@ -4013,7 +4059,7 @@ export function TradingBotPanel() {
             <div className="min-w-0"><p className="text-xs font-bold text-white">ذخیره تنظیمات حساب اصلی</p></div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => setMainSettingsDraft(mainSettings)} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettings} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
-              <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100)) || (mainSettingsDraft.max_margin_per_trade_mode === "percentage" && (!Number.isFinite(Number(mainSettingsDraft.max_margin_per_trade_pct)) || Number(mainSettingsDraft.max_margin_per_trade_pct) < 0.1 || Number(mainSettingsDraft.max_margin_per_trade_pct) > 100)) || !Number.isFinite(mainMarginPreviewUsdt) || mainMarginPreviewUsdt <= 0 || mainMarginPreviewUsdt > mainAllocationPreviewUsdt || (mainSettingsDraft.risk_profile === "high_leverage" && !mainSettingsDraft.risk_acknowledged)} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات</Button>
+              <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || (!mainSettingsDraftDirty && !mainAutoLeverageDirty) || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100)) || (mainSettingsDraft.max_margin_per_trade_mode === "percentage" && (!Number.isFinite(Number(mainSettingsDraft.max_margin_per_trade_pct)) || Number(mainSettingsDraft.max_margin_per_trade_pct) < 0.1 || Number(mainSettingsDraft.max_margin_per_trade_pct) > 100)) || !Number.isFinite(mainMarginPreviewUsdt) || mainMarginPreviewUsdt <= 0 || mainMarginPreviewUsdt > mainAllocationPreviewUsdt || (mainSettingsDraft.risk_profile === "high_leverage" && !mainSettingsDraft.risk_acknowledged)} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات</Button>
             </div>
           </div>
           <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">{mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "ذخیره تنظیمات مجوز سفارش را تغییر نمی‌دهد؛ هر سفارش به تأیید شما نیاز دارد." : "ذخیره تنظیمات مجوز سفارش را تغییر نمی‌دهد؛ برداشت و انتقال وجه غیرفعال است."}</p>
