@@ -1,5 +1,13 @@
 # تحویل جاری پروژه Trademun
 
+## مرحله 12: اندپوینت `POST /main/supervise-breakeven` و آشتی کارمزد Funding/Rollover
+
+- `93def0b` (`services/trading_bot_main_funding.py`): افزودن helper خالص و دقیق `Decimal` برای آشتی کارمزد funding/rollover (`reconcile_funding_rollover`) بدون تماس شبکه یا دیتابیس؛ ورودی‌های نامعتبر/غیرمتناهی با `funding_invalid_input` و `blocker="invalid_amount"` fail-closed می‌شوند.
+- `a5d89a2` (`api/routers/trading_bot.py`): افزودن `POST /trading-bot/main/supervise-breakeven` با گاردهای fail-closed (`TRADEMUN_LIVE_SEMI_AUTO_ENABLED`، `manual_approval_confirmed`، کلید `TRADE`-only بدون `WITHDRAW`) و بدون تغییر در اندپوینت‌های قبلی.
+- `5eee370` (`tests/test_main_step12_supervisor_endpoint_funding.py`): افزودن تست‌های zero-network برای تطبیق دقیق، تلرانس، عدم تطابق، ورودی نامعتبر، احراز هویت، حالت plan-only پیش‌فرض، رد اجرا بدون مجوز/تایید دستی، خطای ۴۰۹ کلید ناموجود و اجرای mocked با callback فقط-`TRADE`.
+- تغییر‌ناپذیری‌ها (`mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`) حفظ شده‌اند.
+
+
 ## مرحله 11: سرپرست خالص پوزیشن اصلی و انتقال حد ضرر به سربه‌سر بعد از TP1 (`trading_bot_main_supervisor.py`)
 
 - `481857b` (`services/trading_bot_main_supervisor.py`): افزودن ماژول خالص و تزریق‌پذیر برای محاسبه حد ضرر سربه‌سر با احتساب کارمزد رفت‌وبرگشت و انتقال محافظتی پس از TP1 بدون تماس شبکه و بدون retry خودکار در خطاهای مبهم.
