@@ -77,9 +77,9 @@ def test_main_settings_are_separate_and_never_authorize_execution():
         ({"manual_approval_required": False}, "manual_order_approval_must_remain_enabled"),
         ({"max_margin_per_trade_usdt": "1001"}, "main_margin_exceeds_allocation"),
         ({"max_leverage": 11}, "main_leverage_limit_out_of_range"),
-        ({"max_concurrent_positions": 6}, "main_concurrent_position_limit_out_of_range"),
+        ({"max_concurrent_positions": 9}, "main_concurrent_position_limit_out_of_range"),
         ({"max_concurrent_positions": 11}, "main_concurrent_position_limit_out_of_range"),
-        ({"max_daily_trades": 11}, "main_daily_entry_limit_out_of_range"),
+        ({"max_daily_trades": 16}, "main_daily_entry_limit_out_of_range"),
         ({"max_daily_trades": 21}, "main_daily_entry_limit_out_of_range"),
         ({"risk_per_trade_pct": "2", "max_concurrent_positions": 2, "max_daily_loss_pct": "3"}, "main_aggregate_risk_exceeds_daily_loss"),
         ({"fee_rate": "NaN"}, "invalid_fee_rate"),
@@ -100,18 +100,18 @@ def test_main_risk_per_trade_matches_demo_ceiling():
     result = normalize({**BASE, "risk_per_trade_pct": "2", "max_concurrent_positions": 2, "max_daily_loss_pct": "4"})
     assert result["risk_per_trade_pct"] == "2"
     with pytest.raises(MainTradingSettingsError, match="main_risk_per_trade_out_of_range"):
-        normalize({**BASE, "risk_per_trade_pct": "2.1", "max_daily_loss_pct": "10", "max_concurrent_positions": 1})
+        normalize({**BASE, "risk_per_trade_pct": "2.6", "max_daily_loss_pct": "10", "max_concurrent_positions": 1})
 
 
 def test_account_limits_are_uniform_for_all_roles():
-    payload = {**BASE, "max_concurrent_positions": 5, "max_daily_trades": 10, "max_daily_loss_pct": "5", "max_leverage": 10, "risk_profile": "high_leverage", "risk_acknowledged": True}
+    payload = {**BASE, "max_concurrent_positions": 8, "max_daily_trades": 15, "max_daily_loss_pct": "5", "max_leverage": 10, "risk_profile": "high_leverage", "risk_acknowledged": True}
     regular = normalize(payload, admin=False)
     admin = normalize(payload, admin=True)
-    assert regular["max_concurrent_positions"] == admin["max_concurrent_positions"] == 5
-    assert regular["max_daily_trades"] == admin["max_daily_trades"] == 10
+    assert regular["max_concurrent_positions"] == admin["max_concurrent_positions"] == 8
+    assert regular["max_daily_trades"] == admin["max_daily_trades"] == 15
     assert regular["max_leverage"] == admin["max_leverage"] == 10
     with pytest.raises(MainTradingSettingsError, match="main_concurrent_position_limit_out_of_range"):
-        normalize({**payload, "max_concurrent_positions": 6}, admin=True)
+        normalize({**payload, "max_concurrent_positions": 9}, admin=True)
 
 
 def test_main_settings_reject_boolean_leverage():
