@@ -256,6 +256,29 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
         "_load_user_nobitex_client_for_main",
         lambda _user_id: fake_client,
     )
+    now_snapshot = datetime.now(timezone.utc)
+    _patch_live_context(monkeypatch, {
+        "margin_wallet_payload": {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]},
+        "positions_payload": {"status": "ok", "hasNext": False, "positions": []},
+        "past_positions_payload": {"status": "ok", "hasNext": False, "positions": []},
+        "delegation_payload": {"status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "500"}]}},
+        "open_margin_orders": 0,
+        "order_book_snapshot": {
+            "observed_at": now_snapshot.isoformat(),
+            "best_bid": "49995",
+            "best_ask": "50005",
+            "best_bid_qty": "1",
+            "best_ask_qty": "1",
+            "top_liquidity_usdt": "49995",
+        },
+    })
+    ledger_order = SimpleNamespace(id=123, state="awaiting_confirmation")
+    monkeypatch.setattr(trading_bot_main_order_ledger, "create_pending_main_order", lambda *_args, **_kwargs: (ledger_order, True))
+    monkeypatch.setattr(trading_bot_main_order_ledger, "claim_main_order_submission", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitting") or ledger_order))
+    monkeypatch.setattr(trading_bot_main_order_ledger, "mark_main_order_submitted", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitted") or ledger_order))
+    monkeypatch.setattr(trading_bot_router, "record_main_order_reconciliation", lambda *_args, **_kwargs: ledger_order)
+    monkeypatch.setattr(trading_bot_router, "persist_main_order_oco_plan", lambda *_args, **_kwargs: (ledger_order, True))
+    monkeypatch.setattr(trading_bot_router, "record_main_order_oco_pair_result", lambda *_args, **_kwargs: (ledger_order, True))
 
     client = TestClient(_build_app())
     payload = _valid_payload(manual_approval_confirmed=True)
@@ -322,6 +345,25 @@ def test_dry_run_preview_with_live_read_only_snapshot_returns_dry_run_ready(
         "_load_user_nobitex_client_for_main",
         lambda _user_id: _FakeReadOnlyClient(),
     )
+    now_snapshot = datetime.now(timezone.utc)
+    _patch_live_context(monkeypatch, {
+        "margin_wallet_payload": {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "5000"}]},
+        "positions_payload": {"status": "ok", "hasNext": False, "positions": []},
+        "past_positions_payload": {"status": "ok", "hasNext": False, "positions": []},
+        "delegation_payload": {"status": "ok", "limits": {
+            "buy": [{"leverage": "2", "limit": "10000"}],
+            "sell": [{"leverage": "2", "limit": "10000"}],
+        }},
+        "open_margin_orders": 0,
+        "order_book_snapshot": {
+            "observed_at": now_snapshot.isoformat(),
+            "best_bid": "49995",
+            "best_ask": "50005",
+            "best_bid_qty": "1",
+            "best_ask_qty": "1",
+            "top_liquidity_usdt": "49995",
+        },
+    })
 
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     raw_orderbook = {
@@ -352,6 +394,7 @@ def test_dry_run_preview_live_snapshot_without_key_returns_409(
         raise _missing_key_exc()
 
     monkeypatch.setattr(trading_bot_router, "_load_user_nobitex_client_for_main", _raise_missing)
+    _patch_live_context(monkeypatch, {})
 
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     raw_orderbook = {
