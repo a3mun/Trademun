@@ -1027,10 +1027,10 @@ function displayCurrencyAmount(value: string | null | undefined, currency: strin
 
 function displayExchangePrice(value: string | null | undefined): string {
   if (value === null || value === undefined || value.trim() === "") return "—";
-  const match = value.trim().replace(/,/g, "").match(/^([+-]?)(\\d+)(?:\\.(\\d+))?$/);
+  const match = value.trim().replace(/,/g, "").match(/^([+-]?)(\d+)(?:\\.(\d+))?$/);
   if (!match) return "—";
   const [, sign, rawInteger, rawFraction = ""] = match;
-  const integer = rawInteger.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",");
+  const integer = rawInteger.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = rawFraction.replace(/0+$/, "");
   return `${sign}${integer}${fraction ? `.${fraction}` : ""}`;
 }
