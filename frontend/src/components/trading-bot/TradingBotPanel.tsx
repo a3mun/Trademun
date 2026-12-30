@@ -1084,7 +1084,7 @@ export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
   const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("table");
-  const [mainPositionDisplayMode, setMainPositionDisplayMode] = useState<"table" | "cards">("cards");
+  const [mainPositionDisplayMode, setMainPositionDisplayMode] = useState<"table" | "cards">("table");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
@@ -1132,6 +1132,28 @@ export function TradingBotPanel() {
   const [mainDryRunData, setMainDryRunData] = useState<Record<string, unknown> | null>(null); const [mainGateStatus, setMainGateStatus] = useState<{ execution_authorized?: boolean; live_orders_enabled?: boolean; mode?: string; manual_approval_required?: boolean; withdrawals_enabled?: boolean; trade_allowlist_locked?: boolean; } | null>(null); useEffect(() => { if (activeAccountMode !== "main") return; let cancelled = false; api.get<{ execution_authorized?: boolean; live_orders_enabled?: boolean; mode?: string; manual_approval_required?: boolean; withdrawals_enabled?: boolean; trade_allowlist_locked?: boolean; }>("/trading-bot/main/gate-status").then((res) => { if (!cancelled) setMainGateStatus(res.data ?? null); }).catch(() => { if (!cancelled) setMainGateStatus(null); }); return () => { cancelled = true; }; }, [activeAccountMode]);
   const [mainEntrySubmitting, setMainEntrySubmitting] = useState(false);
   const mainEntryIdempotencyKeys = useRef(new Map<string, string>());
+  const [mainOpenOrders, setMainOpenOrders] = useState<Array<{ order_id?: string | number | null; symbol?: string; side?: string; type?: string; price?: string; amount?: string; matched_amount?: string; status?: string; created_at?: string | null; }>>([]);
+  const [mainTradeHistory, setMainTradeHistory] = useState<Array<{ position_id?: string | number | null; symbol?: string; side?: string; leverage?: string; entry_price?: string; exit_price?: string; amount?: string; collateral?: string; realized_pnl?: string; status?: string; closed_at?: string | null; }>>([]);
+  const [mainReportsScope, setMainReportsScope] = useState<"bot" | "nobitex">("bot");
+  const [selectedMainCandidate, setSelectedMainCandidate] = useState<MainOpportunityCandidate | null>(null);
+
+  useEffect(() => {
+    if (activeAccountMode !== "main") return;
+    let cancelled = false;
+    api.get("/trading-bot/main/open-orders").then((res) => {
+      if (!cancelled) setMainOpenOrders(Array.isArray(res?.data?.orders) ? res.data.orders : []);
+    }).catch(() => {
+      if (!cancelled) setMainOpenOrders([]);
+    });
+    api.get("/trading-bot/main/trade-history").then((res) => {
+      if (!cancelled) setMainTradeHistory(Array.isArray(res?.data?.trades) ? res.data.trades : []);
+    }).catch(() => {
+      if (!cancelled) setMainTradeHistory([]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccountMode]);
 
   const handleConfirmMainManualEntry = async () => {
     if (
@@ -1151,10 +1173,11 @@ export function TradingBotPanel() {
     if (!reviewedPlan || reviewedPreflight?.ready_for_manual_review !== true) {
       return;
     }
-    const symbol = typeof reviewedPlan.symbol === "string" ? reviewedPlan.symbol : "";
-    const direction = reviewedPlan.direction;
-    const entryPrice = Number(reviewedPlan.entry_price);
-    const stopLoss = Number(reviewedPlan.stop_loss);
+    const preferredCandidate = selectedMainCandidate ?? (mainOpportunities?.ranked_candidates ?? [])[0] ?? null;
+    const symbol = preferredCandidate?.market_symbol ?? (typeof reviewedPlan.symbol === "string" ? reviewedPlan.symbol : "");
+    const direction = preferredCandidate?.direction ?? reviewedPlan.direction;
+    const entryPrice = Number(preferredCandidate?.entry_price ?? preferredCandidate?.price ?? reviewedPlan.entry_price);
+    const stopLoss = Number(preferredCandidate?.stop_loss ?? reviewedPlan.stop_loss);
     const leverage = Number(reviewedPlan.leverage);
     const marginUsdt = Number(reviewedPlan.margin_usdt);
     if (
@@ -1227,10 +1250,11 @@ export function TradingBotPanel() {
       ? (mainDryRunData.plan as Record<string, unknown>)
       : null;
 
-  const openMainDryRunPreview = async () => {
+  const openMainDryRunPreview = async (selectedCandidate?: MainOpportunityCandidate) => {
+    if (selectedCandidate) setSelectedMainCandidate(selectedCandidate);
     setMainDryRunOpen(true);
     setMainDryRunError(null);
-    const candidate = (mainOpportunities?.ranked_candidates ?? []).find(
+    const candidate = selectedCandidate ?? (mainOpportunities?.ranked_candidates ?? []).find(
       (item) =>
         Boolean(item.market_symbol) &&
         (item.direction === "long" || item.direction === "short") &&
@@ -1248,7 +1272,7 @@ export function TradingBotPanel() {
     const payload: Record<string, unknown> = {
       symbol: candidate.market_symbol,
       side: candidate.direction,
-      entry_price: candidate.entry_price,
+      entry_price: candidate.entry_price ?? candidate.price,
       stop_loss: candidate.stop_loss,
       leverage:
         mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== ""
@@ -3481,6 +3505,12 @@ export function TradingBotPanel() {
             <div><h3 id="bot-main-report-title" className="text-sm font-bold text-white">گزارش معاملات اصلی</h3><p className="mt-1 text-[11px] text-slate-400">گزارش فقط از معاملات واقعی تأییدشده نوبیتکس ساخته می‌شود.</p></div>
             <span className={`rounded-full border px-3 py-1.5 text-[11px] font-bold ${mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "border-sky-400/20 bg-sky-400/[0.06] text-sky-200" : "border-amber-400/20 bg-amber-400/[0.06] text-amber-200"}`}>{mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "در انتظار اولین معامله ربات" : "مجوز سفارش قفل است"}</span>
           </div>
+          <div className="mt-3 inline-flex rounded-xl border border-white/[0.08] bg-[#0b1822] p-1">
+            <button type="button" onClick={() => setMainReportsScope("bot")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${mainReportsScope === "bot" ? "bg-[#d6ad60]/20 text-[#e2c17e]" : "text-slate-400 hover:text-white"}`}>معاملات رباتی</button>
+            <button type="button" onClick={() => setMainReportsScope("nobitex")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${mainReportsScope === "nobitex" ? "bg-[#d6ad60]/20 text-[#e2c17e]" : "text-slate-400 hover:text-white"}`}>همه معاملات نوبیتکس</button>
+          </div>
+          {mainReportsScope === "bot" ? (
+          <>
           <div className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد حساب اصلی">
             {["معاملات بسته‌شده", "نرخ برد", "سود/زیان خالص", "میانگین سود هر معامله", "ضریب سودآوری", "حداکثر افت سرمایه"].map((label) => (
               <div key={label} className="flex min-h-[96px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
@@ -3506,6 +3536,45 @@ export function TradingBotPanel() {
             <p className="mt-1 text-[11px] leading-5 text-slate-500">تا ثبت و تطبیق معاملات واقعی، سود، زیان و عملکرد حساب با عدد ساختگی نمایش داده نمی‌شود.</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
+        </>
+          ) : (
+            <div className="mt-3 rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+              {mainTradeHistory.length === 0 ? (
+                <p className="text-xs text-slate-400">معامله تکمیل‌شده‌ای در نوبیتکس یافت نشد.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right text-xs">
+                    <thead className="border-b border-white/[0.08] text-[10px] text-slate-400">
+                      <tr>
+                        <th className="py-2 pl-2 font-medium">نماد</th>
+                        <th className="py-2 px-2 font-medium">جهت</th>
+                        <th className="py-2 px-2 font-medium">اهرم</th>
+                        <th className="py-2 px-2 font-medium">ورود</th>
+                        <th className="py-2 px-2 font-medium">خروج</th>
+                        <th className="py-2 px-2 font-medium">حجم</th>
+                        <th className="py-2 px-2 font-medium">سود/زیان</th>
+                        <th className="py-2 pr-2 font-medium">وضعیت</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.05]">
+                      {mainTradeHistory.map((trade, idx) => (
+                        <tr key={String(trade.position_id ?? idx)}>
+                          <td className="py-2 pl-2 font-mono tabular-nums text-white" dir="ltr">{trade.symbol ?? "-"}</td>
+                          <td className="py-2 px-2 text-slate-200">{trade.side ?? "-"}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-300" dir="ltr">{trade.leverage ?? "-"}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.entry_price ?? "-"}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.exit_price ?? "-"}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.amount ?? "-"}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.realized_pnl ?? "-"}</td>
+                          <td className="py-2 pr-2 text-slate-300">{trade.status ?? "-"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
       <div className="grid grid-cols-1 items-start gap-2">
@@ -4057,6 +4126,13 @@ export function TradingBotPanel() {
                     <button type="button" onClick={() => void preflightMainOpportunity(item)} disabled={!mainSettingsConfigured || mainPreflightLoadingKey !== null} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 py-2 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
                       {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال محاسبه…" : "محاسبه حجم و سود/زیان"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void openMainDryRunPreview(item)}
+                      className="mt-2 rounded-lg border border-[#d6ad60]/40 bg-[#d6ad60]/10 px-2.5 py-1 text-[10px] font-semibold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/15"
+                    >
+                      بررسی و ثبت دستی
+                    </button>
                   </div>
                   {!mainSettingsConfigured && <p className="mt-1 text-[9px] text-amber-200/80">برای محاسبه حجم و ریسک، ابتدا تنظیمات حساب اصلی را ذخیره کنید.</p>}
                   {mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`] ? (() => {
@@ -4142,6 +4218,41 @@ export function TradingBotPanel() {
             </div>
           </div>
           <p className="text-[10px] leading-5 text-slate-500">خواندن موجودی و موقعیت‌ها مستقل از مسیر اجرای نیمه‌خودکار است. ثبت و بستن سفارش فقط با مجوز اجرا، پیش‌بررسی تازه و تأیید مستقیم شما انجام می‌شود؛ برداشت و انتقال وجه غیرفعال‌اند.</p>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <h4 className="text-xs font-bold text-white">سفارشات باز نوبیتکس</h4>
+            {mainOpenOrders.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-400">سفارش بازی در نوبیتکس ثبت نشده است.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="border-b border-white/[0.08] text-[10px] text-slate-400">
+                    <tr>
+                      <th className="py-2 pl-2 font-medium">نماد</th>
+                      <th className="py-2 px-2 font-medium">سمت</th>
+                      <th className="py-2 px-2 font-medium">نوع</th>
+                      <th className="py-2 px-2 font-medium">قیمت</th>
+                      <th className="py-2 px-2 font-medium">حجم</th>
+                      <th className="py-2 px-2 font-medium">انجام‌شده</th>
+                      <th className="py-2 pr-2 font-medium">وضعیت</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {mainOpenOrders.map((order, idx) => (
+                      <tr key={String(order.order_id ?? idx)}>
+                        <td className="py-2 pl-2 font-mono tabular-nums text-white" dir="ltr">{order.symbol ?? "-"}</td>
+                        <td className="py-2 px-2 text-slate-200">{order.side ?? "-"}</td>
+                        <td className="py-2 px-2 text-slate-300">{order.type ?? "-"}</td>
+                        <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.price ?? "-"}</td>
+                        <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.amount ?? "-"}</td>
+                        <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.matched_amount ?? "-"}</td>
+                        <td className="py-2 pr-2 text-slate-300">{order.status ?? "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </section>
       )}
       {activeBotView === "settings" && activeAccountMode === "paper" && !paperSession && (
