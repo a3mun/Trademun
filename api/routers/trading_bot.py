@@ -4969,7 +4969,7 @@ def main_dry_run_preview(
 ) -> dict[str, Any]:
     """Strictly read-only dry-run preview of a manual main-account entry."""
     from datetime import datetime, timezone
-    from decimal import Decimal, ROUND_HALF_UP
+    from decimal import Decimal
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_orchestrator import (
         MainManualGatePolicy,
@@ -4989,6 +4989,7 @@ def main_dry_run_preview(
         src_currency = symbol
         dst_currency = "USDT"
 
+    price_step = Decimal(str(body.price_step))
     entry_price = round_price_to_step(
         Decimal(str(body.entry_price)),
         price_step,
@@ -5658,22 +5659,26 @@ def main_manual_entry(
     if entry_drift_pct > max_entry_drift_pct:
         raise HTTPException(status_code=409, detail="main_entry_price_drift_exceeded")
 
-    price_step = Decimal(str(body.price_step))
-
-    def _round_price(value: Decimal) -> Decimal:
-        steps = (value / price_step).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-        return steps * price_step
-
+    tp_rounding_direction = "up" if body.side == "long" else "down"
     if body.take_profits is None:
         risk = abs(entry_price - stop_loss)
         if body.side == "long":
-            tps_dec = [_round_price(entry_price + risk * Decimal(str(m))) for m in (1, 2, 3)]
+            tps_dec = [
+                round_price_to_step(entry_price + risk * Decimal(str(m)), price_step, direction=tp_rounding_direction)
+                for m in (1, 2, 3)
+            ]
         else:
-            tps_dec = [_round_price(entry_price - risk * Decimal(str(m))) for m in (1, 2, 3)]
+            tps_dec = [
+                round_price_to_step(entry_price - risk * Decimal(str(m)), price_step, direction=tp_rounding_direction)
+                for m in (1, 2, 3)
+            ]
     else:
         if len(body.take_profits) != 3:
             raise HTTPException(status_code=422, detail="take_profits_must_have_3_targets")
-        tps_dec = [Decimal(str(tp)) for tp in body.take_profits]
+        tps_dec = [
+            round_price_to_step(Decimal(str(tp)), price_step, direction=tp_rounding_direction)
+            for tp in body.take_profits
+        ]
     tps = [float(tp) for tp in tps_dec]
 
     market = {
