@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bot, CalendarClock, Link2, Layers3, ShieldCheck, Wallet } from "lucide-react";
 import { getToken } from "@/lib/auth";
@@ -58,8 +58,19 @@ export function TradingBotOverview({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [guest, setGuest] = useState(false);
+  const [accountRefreshCooldown, setAccountRefreshCooldown] = useState(false);
+  const accountRefreshLastAt = useRef(0);
+  const accountRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async (includeAccountSnapshot = false) => {
+    if (includeAccountSnapshot) {
+      const now = Date.now();
+      if (now - accountRefreshLastAt.current < 30_000) return;
+      accountRefreshLastAt.current = now;
+      setAccountRefreshCooldown(true);
+      if (accountRefreshTimer.current) clearTimeout(accountRefreshTimer.current);
+      accountRefreshTimer.current = setTimeout(() => setAccountRefreshCooldown(false), 30_000);
+    }
     const token = getToken();
     if (!token) {
       setGuest(true);
@@ -119,6 +130,10 @@ export function TradingBotOverview({
     }
   }, []);
 
+  useEffect(() => () => {
+    if (accountRefreshTimer.current) clearTimeout(accountRefreshTimer.current);
+  }, []);
+
   useEffect(() => {
     // The summary loads lightweight Trademun state automatically. Private exchange
     // snapshots are fetched only after an explicit user refresh.
@@ -164,8 +179,8 @@ export function TradingBotOverview({
         <span className={`rounded-md border px-2 py-1 text-[10px] font-bold ${subscriptionActive || isAdmin ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : subscriptionReserved ? "border-amber-400/20 bg-amber-400/10 text-amber-200" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
           اشتراک {subscriptionLabel}
         </span>
-        <button type="button" onClick={() => void refresh(true)} disabled={loading || guest || summary.accountMode !== "main"} className="rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
-          {loading ? "در حال دریافت…" : "به‌روزرسانی حساب"}
+        <button type="button" onClick={() => void refresh(true)} disabled={loading || guest || summary.accountMode !== "main" || accountRefreshCooldown} className="rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
+          {loading ? "در حال دریافت…" : accountRefreshCooldown ? "۳۰ ثانیه فاصله" : "به‌روزرسانی حساب"}
         </button>
       </div>
 
