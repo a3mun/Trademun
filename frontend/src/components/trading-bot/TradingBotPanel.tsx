@@ -177,6 +177,19 @@ export function formatClosedPositionReason(
   return "نامشخص";
 }
 
+const WORKER_RUNTIME_PRESENTATION: Record<string, { label: string; tone: string }> = {
+  healthy: { label: "در حال اجرا", tone: "text-emerald-300" },
+  waiting: { label: "در انتظار اولین چرخه", tone: "text-slate-300" },
+  stale: { label: "بدون چرخه تازه", tone: "text-amber-200" },
+  disabled: { label: "زمان‌بندی خاموش", tone: "text-slate-400" },
+  error: { label: "خطای چرخه", tone: "text-rose-300" },
+  unknown: { label: "نامشخص", tone: "text-slate-400" },
+};
+
+function getWorkerRuntimePresentation(status?: string | null) {
+  return WORKER_RUNTIME_PRESENTATION[status || "unknown"] || WORKER_RUNTIME_PRESENTATION.unknown;
+}
+
 type PaperEventRow = {
   id: number;
   position_id: number | null;
@@ -3084,13 +3097,13 @@ export function TradingBotPanel() {
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">حساب دمو</p><p className={`mt-1 text-xs font-bold ${paperSession?.status === "active" ? "text-emerald-300" : "text-amber-200"}`}>{!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف"}</p></div>
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
-                  <div title="سلامت چرخه مدیریت کندلی و چرخه خروج مبتنی بر دفتر سفارش با هم بررسی می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_position_worker_runtime_status || "unknown"]) : "نامشخص"}</p></div>
+                  <div title="سلامت چرخه مدیریت کندلی و چرخه خروج مبتنی بر دفتر سفارش با هم بررسی می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت معاملات باز</p><p className={`mt-1 text-xs font-bold ${getWorkerRuntimePresentation(paperDailyRisk?.paper_position_worker_runtime_status).tone}`}>{getWorkerRuntimePresentation(paperDailyRisk?.paper_position_worker_runtime_status).label}</p></div>
                   <div title="چرخه قیمت و دفتر سفارش نوبیتکس باید مرتب تازه شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                     <p className="text-[10px] text-slate-400">خروج لحظه‌ای</p>
-                    <p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_quote_exit_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_quote_exit_worker_runtime_status || "unknown"]) : "نامشخص"}</p>
+                    <p className={`mt-1 text-xs font-bold ${getWorkerRuntimePresentation(paperDailyRisk?.paper_quote_exit_worker_runtime_status).tone}`}>{getWorkerRuntimePresentation(paperDailyRisk?.paper_quote_exit_worker_runtime_status).label}</p>
                     <p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.paper_last_quote_observed_at ? `آخرین قیمت: ${new Date(paperDailyRisk.paper_last_quote_observed_at).toLocaleTimeString("fa-IR-u-nu-latn")}` : "هنوز قیمت معتبر ثبت نشده"}</p>
                   </div>
-                  <div title="سلامت واقعی Scheduler و آخرین چرخه ورود خودکار از فایل وضعیت مشترک خوانده می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار سرور</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_auto_entry_worker_runtime_status || "unknown"]) : "نامشخص"}</p></div>
+                  <div title="سلامت واقعی Scheduler و آخرین چرخه ورود خودکار از فایل وضعیت مشترک خوانده می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار سرور</p><p className={`mt-1 text-xs font-bold ${getWorkerRuntimePresentation(paperDailyRisk?.paper_auto_entry_worker_runtime_status).tone}`}>{getWorkerRuntimePresentation(paperDailyRisk?.paper_auto_entry_worker_runtime_status).label}</p></div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
                   <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو انتخاب شده است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن فقط ورودهای تازه را مسدود می‌کند؛ مدیریت حد ضرر و خروج موقعیت‌های باز ادامه دارد.</p></div>
@@ -3487,7 +3500,7 @@ export function TradingBotPanel() {
       )}
       <div className="grid grid-cols-1 items-start gap-2">
         <div data-bot-section="setup-cards" className="grid grid-cols-1 items-stretch gap-2 lg:grid-cols-2">
-        <section data-bot-section="mode-selector" className="flex h-full min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[#101d2a] p-2.5 sm:p-3">
+        <section data-bot-section="mode-selector" className="flex h-full min-w-0 flex-col rounded-xl border border-[#d6ad60]/15 bg-[#051118] p-2.5 sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-white sm:text-sm">فعال‌سازی ربات</h3>
             <span className="rounded-md border border-white/[0.08] bg-[#0b1822] px-2 py-1 text-[10px] text-slate-400">{activeAccountMode === "paper" ? "حساب دمو" : "حساب اصلی"}</span>
@@ -3496,7 +3509,7 @@ export function TradingBotPanel() {
             <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-9 rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors sm:text-xs ${activeAccountMode === "paper" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400 hover:bg-white/[0.04]"}`}>دمو</button>
             <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-9 rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors sm:text-xs ${activeAccountMode === "main" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400 hover:bg-white/[0.04]"}`}>اصلی</button>
           </div>
-          <div className="mt-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
+          <div className="mt-2 rounded-lg border border-white/[0.07] bg-[#07111f] p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-semibold text-slate-200">شیوه ورود</p>
               {activeAccountMode === "main" ? <span className="rounded-md bg-white/[0.05] px-2 py-1 text-[9px] text-slate-400">تأیید دستی</span> : <span className={`rounded-md px-2 py-1 text-[9px] ${paperDailyRisk?.paper_auto_entry_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار" : "نیمه‌خودکار"}</span>}
@@ -3518,7 +3531,7 @@ export function TradingBotPanel() {
             </Button>
           </div>
         </section>
-        <div data-bot-section="account" className="flex h-full min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[#101d2a] p-2.5 sm:p-3">
+        <div data-bot-section="account" className="flex h-full min-w-0 flex-col rounded-xl border border-[#d6ad60]/15 bg-[#051118] p-2.5 sm:p-3">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
               <KeyRound className="h-4 w-4 text-[#d6ad60]" />
