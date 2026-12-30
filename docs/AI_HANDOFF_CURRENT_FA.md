@@ -1,4 +1,12 @@
 # تحویل جاری پروژه Trademun
+## مرحله 13: صیقل بصری مودال Dry-Run و گارد دقت محاسبه سربه‌سر
+
+- `332271b` (`frontend/src/components/trading-bot/MainOrderDryRunModal.tsx`): حذف برچسب خام `(Step 2 Preflight)` و انتقال کلیدهای snake_case به `data-preflight-key` و `data-guard="liabilityInOrder == 0"`؛ بهبود گریدهای واکنش‌گرا در موبایل (`grid-cols-1 sm:grid-cols-3` و `min-w-0`) همراه با حفظ کامل تمام رشته‌های قراردادی و اسکرول فلکس مرحله 10.
+- `a5a3730` (`services/trading_bot_main_supervisor.py`): افزودن گارد fail-closed برای رد نرخ کارمزد شدید (`fee_rate >= Decimal("0.5")`) با `MainSupervisorError("invalid_fee_rate_per_side")` و جلوگیری از حد ضرر سربه‌سر غیرمثبت در جهت `short` با `MainSupervisorError("invalid_breakeven_stop")`.
+- `fd23758` (`tests/test_main_step13_polish_regressions.py`): افزودن تست‌های رگرسیون zero-network برای گارد نرخ کارمزد، گارد گام قیمت صفر/منفی و حذف برچسب خام `(Step 2 Preflight)` از مودال.
+
+
+
 
 ## مرحله 12: اندپوینت `POST /main/supervise-breakeven` و آشتی کارمزد Funding/Rollover
 
