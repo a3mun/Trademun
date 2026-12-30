@@ -15,6 +15,8 @@ type Summary = {
   paperRealizedPnl: string | null;
   mainOpenPositions: number | null;
   mainTotalAssets: string | null;
+  mainExecutionAuthorized: boolean;
+  mainLiveOrdersEnabled: boolean;
   sessionStatus: string | null;
 };
 
@@ -33,6 +35,8 @@ const emptySummary: Summary = {
   paperRealizedPnl: null,
   mainOpenPositions: null,
   mainTotalAssets: null,
+  mainExecutionAuthorized: false,
+  mainLiveOrdersEnabled: false,
   sessionStatus: null,
 };
 
@@ -117,6 +121,41 @@ export function TradingBotOverview({
           next.mainOpenPositions = rows.filter((item: { status?: string }) =>
             ["active", "open"].includes(String(item.status || "").toLowerCase())
           ).length;
+        }
+      }
+      try {
+        const gateResponse = await fetch(`${API_URL}/trading-bot/main/gate-status`, { headers, cache: "no-store" });
+        if (gateResponse.ok) {
+          const gatePayload = await gateResponse.json();
+          next.mainExecutionAuthorized = gatePayload?.execution_authorized === true;
+          next.mainLiveOrdersEnabled = gatePayload?.live_orders_enabled === true;
+        }
+      } catch {
+        // ignore gate-status errors
+      }
+      if (next.connection === "connected") {
+        if (next.mainTotalAssets === null || next.mainTotalAssets === "") {
+          try {
+            const balancesResponse = await fetch(`${API_URL}/trading-bot/account/balances`, { headers, cache: "no-store" });
+            if (balancesResponse.ok) {
+              const balancesPayload = await balancesResponse.json();
+              const fallbackTotal = balancesPayload.total_usdt ?? balancesPayload.margin_usdt ?? balancesPayload.margin_active_usdt;
+              next.mainTotalAssets = fallbackTotal == null ? null : String(fallbackTotal);
+            }
+          } catch {
+            // ignore balances fallback errors
+          }
+        }
+        if (next.mainOpenPositions === null) {
+          try {
+            const fallbackPositionsResponse = await fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" });
+            if (fallbackPositionsResponse.ok) {
+              const data = await fallbackPositionsResponse.json();
+              next.mainOpenPositions = Array.isArray(data.positions) ? data.positions.length : null;
+            }
+          } catch {
+            // ignore positions fallback errors
+          }
         }
       }
       setSummary(next);
@@ -207,7 +246,9 @@ export function TradingBotOverview({
             </div>
             <div className={`${metricCard} col-span-2 sm:col-span-1`}>
               <p className={metricLabel}>وضعیت اجرا</p>
-              <p className="mt-1 truncate text-xs font-bold text-amber-200">فقط‌خواندنی</p>
+              <p className={`mt-1 truncate text-xs font-bold ${summary.mainExecutionAuthorized && summary.mainLiveOrdersEnabled ? "text-[#e2c17e]" : "text-amber-200"}`}>
+                {summary.mainExecutionAuthorized && summary.mainLiveOrdersEnabled ? "نیمه‌خودکار · تأیید دستی" : "فقط‌خواندنی"}
+              </p>
             </div>
           </div>
         </div>
@@ -234,7 +275,12 @@ export function TradingBotOverview({
       {loadError && <p role="status" className="mt-2 text-[10px] leading-5 text-amber-200">دریافت بخشی از اطلاعات ممکن نشد؛ اتصال را بررسی کنید یا صفحه ربات را باز کنید.</p>}
 
       <div className="mt-3 flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-3 sm:flex-row sm:items-center">
-        <p className="flex items-center gap-1.5 text-[10px] leading-5 text-slate-400"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> معاملات اصلی هنوز فقط‌خواندنی‌اند؛ سفارش واقعی ارسال نمی‌شود.</p>
+        <p className="flex items-center gap-1.5 text-[10px] leading-5 text-slate-400">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+          {summary.mainExecutionAuthorized && summary.mainLiveOrdersEnabled
+            ? "حساب اصلی در حالت نیمه‌خودکار است؛ ارسال هر سفارش نیازمند تأیید دستی شماست."
+            : "معاملات اصلی هنوز فقط‌خواندنی‌اند؛ سفارش واقعی ارسال نمی‌شود."}
+        </p>
         <Link href="/trading-bot" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d6ad60] px-4 text-[11px] font-black text-[#101827] transition-colors hover:bg-[#d6ad60]">
           ورود به صفحه ربات <ArrowLeft className="h-3.5 w-3.5" />
         </Link>
