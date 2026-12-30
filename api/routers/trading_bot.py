@@ -38,6 +38,7 @@ from services.nobitex_market_rules import (
     NobitexMarketRulesError,
     fetch_public_market_rules,
     round_price_to_step,
+    round_quantity_down,
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
@@ -5015,7 +5016,10 @@ def main_dry_run_preview(
     margin_usdt = Decimal(str(body.margin_usdt))
     fee_rate = Decimal(str(body.fee_rate_per_side))
     notional_usdt = margin_usdt * leverage
-    position_size = notional_usdt / entry_price
+    try:
+        position_size = round_quantity_down(notional_usdt / entry_price, amount_step)
+    except NobitexMarketRulesError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     exchange_side = "buy" if body.side == "long" else "sell"
 
     snapshot = body.account_snapshot if isinstance(body.account_snapshot, dict) else {}
@@ -5333,6 +5337,7 @@ def _resolve_main_execution_callbacks(
     user: User,
     body: MainManualEntryRequest,
     client_loader: Any = None,
+    amount_step: Decimal | None = None,
 ) -> dict[str, Any]:
     """Resolve live exchange callbacks for a main-account manual entry."""
     client = client_loader(user.id) if client_loader is not None else _load_user_nobitex_client_for_main(user.id)
@@ -5366,12 +5371,14 @@ def _resolve_main_execution_callbacks(
         dst_c = "usdt"
 
     exchange_side = "buy" if body.side == "long" else "sell"
-    entry_amount = format(
+    entry_amount_value = (
         Decimal(str(body.margin_usdt))
         * Decimal(str(body.leverage))
-        / Decimal(str(body.entry_price)),
-        "f",
+        / Decimal(str(body.entry_price))
     )
+    if amount_step is not None:
+        entry_amount_value = round_quantity_down(entry_amount_value, amount_step)
+    entry_amount = format(entry_amount_value, "f")
 
     def _submit_entry_fn(
         *,
@@ -5558,6 +5565,7 @@ def main_manual_entry(
             user=user,
             body=body,
             client_loader=lambda _user_id: client,
+            amount_step=amount_step,
         )
         orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
         raw_orderbook = {
