@@ -788,3 +788,31 @@
     - Exact CI on `c63f59e` (**8 / 8 passed**):
     - `Trading bot foundation validation #6438` (Run ID `52501348611`, Success, `4m 33s`): `signal-analytics-tests` `746/0/0` (`738` + `8`), `full-backend-tests` (Ubuntu/Windows/Py3.14) `1555/0/6`, `shared-cache-postgres-integration` `6/0/0`, `frontend-build` Success, `deployment-audit-script` `11/0/0`.
     - `Graphify project knowledge map #2746` (Run ID `52501348638`, Success, `28s`).
+
+
+## UI موبایل، موقعیت‌های خارجی و بررسی اجرای حساب اصلی — 2026-12-30
+
+- HEAD فعلی پس از این batch: `d3742a5288889c452c8634232c05c5431c4d42f5`؛ شاخه مجاز `fix/paper-quote-exit-local-worker`؛ PR #18 همچنان OPEN و DRAFT روی base قبلی خود است. هیچ Merge، retarget یا Deploy انجام نشده است.
+- UI:
+  - در `TradingBotPanel.tsx` برای موقعیت‌های خارجی نوبیتکس، انتخاب مستقل نمایش «کارت‌ها / جدول» در همه اندازه‌ها اضافه شد؛ انتخاب دیگر صرفاً با breakpoint موبایل/دسکتاپ تعیین نمی‌شود.
+  - دکمه «بررسی شرایط بستن» به هر موقعیت اضافه شد. مودال جزئیات موقعیت، سود/زیان محقق‌نشده اعلامی صرافی، اهرم، وثیقه، تعهد، قیمت‌ها، لیکوییدیشن و هزینه تمدید را نشان می‌دهد.
+  - مودال تأیید دوم تصریح می‌کند موقعیت خارج از تریدمون باز شده و عملیات بستن در نوبیتکس واقعی و غیرقابل برگشت است.
+  - **ارسال بستن عمداً غیرفعال است**؛ هنوز endpoint پیش‌نمایش امن برای مقدار قابل تسویه و قیمت اجرایی تازه ساخته نشده است. handler ناقص ارسال مستقیم حذف شده تا UI نتواند درخواست ناقص بفرستد.
+  - دلیل فنی: مستند رسمی Nobitex برای `POST /positions/{id}/close` هر دو فیلد `amount` و `price` را الزامی می‌داند. قبل از فعال‌سازی باید snapshot تازه موقعیت، `liabilityInOrder` و `assetInOrder`، مقدار آزاد، tick بازار، دفتر سفارش تازه، عمق قابل اجرا و هزینه خروج سمت سرور محاسبه و در زمان تأیید دوباره اعتبارسنجی شوند. صرفاً استفاده از `markPrice` یا PnL اعلامی برای ارسال سفارش امن نیست.
+  - تنظیمات موبایل: سربرگ صفحه اصلی به چیدمان عمودی در موبایل تغییر کرد و انتخاب نوع تخصیص سرمایه در عرض کم صفحه واضح‌تر شد. این مرحله بازنگری کامل همه کنترل‌های تنظیمات نیست؛ بعد از Build باید در مرورگر موبایل بررسی شود.
+  - وضعیت حساب اصلی دیگر به‌صورت ثابت «فقط‌خواندنی» نمایش داده نمی‌شود؛ متن وضعیت از `main/gate-status` و فلگ‌های واقعی پاسخ پیروی می‌کند. توضیحات قدیمی گزارش و کیف‌پول نیز اصلاح شد تا موقعیت‌های دستی/خارجی را با عملکرد ربات اشتباه نگیرد.
+- Scheduler:
+  - `docker-compose.yml` سرویس مستقل `scheduler` را با `restart: unless-stopped` و فرمان `python -m api.scheduler_worker` تعریف می‌کند. روی سرور پس از Deploy/بالاآمدن Compose، اجرای Worker به‌صورت خودکار است؛ کاربر نباید آن فرمان را در SSH دستی اجرا کند. این فایل به‌تنهایی اثبات نمی‌کند Scheduler فعلی Production در حال اجراست؛ وضعیت کانتینر و heartbeat سرور هنوز فقط‌خواندنی بررسی نشده است.
+  - API و Scheduler از image مشترک `trademun-backend:latest` استفاده می‌کنند و طبق `AGENTS.md` در Deploy باید با هم به‌روزرسانی و image ID آن‌ها تطبیق داده شود.
+- سیاست فلگ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true` در `load_main_manual_gate_policy_from_env`:
+  - `execution_authorized=true`, `live_orders_enabled=true`, `manual_approval_required=true`, `withdrawals_enabled=false`.
+  - در عین حال `allow_all_subscribers=true`, `allow_all_settings_symbols=true`, و `max_margin_per_order=None` می‌شود. دسترسی API همچنان از dependency اشتراک ربات عبور می‌کند و تنظیمات ریسک هر کاربر/preflight پابرجاست؛ بااین‌حال سقف سراسری مارجین هر سفارش در این policy وجود ندارد. این دامنه باید تصمیم آگاهانه مالک باشد و نباید بی‌صدا محدودتر یا گسترده‌تر شود.
+  - env لوکال کاربر هیچ تغییری در Production ایجاد نمی‌کند.
+- اعتبارسنجی:
+  - آخرین CI سبز شناخته‌شده روی SHA قبلی `bd4ac7c49e0fae47399f858eab5f609b74951090` است (Run IDهای `52653545384` و `52653545385`). برای commitهای این batch تا HEAD `d3742a5`، GitHub Actions run جدیدی از ابزار اتصال برنگشته است؛ بنابراین lint/build/test این تغییرات هنوز تأیید نشده‌اند. هیچ تست یا build محلی اجرا نشده است.
+- گام‌های باز:
+  1. بررسی علت عدم trigger شدن GitHub Actions برای HEAD جدید و اجرای validation فقط از GitHub Actions.
+  2. تکمیل server-side close preview/quote برای موقعیت خارجی با مقدار آزاد و عمق واقعی، و revalidation دقیق در لحظه تأیید؛ تا آن زمان ارسال بستن خاموش بماند.
+  3. بررسی responsive همه بخش‌های تنظیمات و وضعیت ربات در viewport موبایل پس از Build.
+  4. بررسی فقط‌خواندنی heartbeat و image ID سرویس Scheduler در Production، فقط با دستور صریح مالک.
+  5. بازبینی سیاست سقف سراسری سفارش اصلی و allowlist؛ هیچ تغییر Production یا سفارش واقعی برای تست انجام نشود.
