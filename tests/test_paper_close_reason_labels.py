@@ -46,7 +46,7 @@ def test_panel_uses_shared_format_closed_position_reason_helper() -> None:
     assert "export function formatClosedPositionReason(" in source
     assert "return `حد ضرر TP${Math.max(...hitIndexes)}`;" in source
     assert source.count("{formatClosedPositionReason(item)}") == 2
-    assert "mt-2 grid grid-cols-1 items-start gap-3 sm:grid-cols-3" in source
+    assert 'data-bot-section="setup-cards" className="grid grid-cols-1 items-stretch gap-2 lg:grid-cols-2"' in source
     assert "mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2" in source
 
 
