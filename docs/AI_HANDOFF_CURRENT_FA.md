@@ -1,5 +1,10 @@
 # تحویل جاری پروژه Trademun
+## مرحله 23
 
+- `b751d25`: `frontend/src/app/globals.css` — added explicit CSS Grid rules for `[data-trading-bot="true"] [data-bot-section="dashboard-svg-strip"]` (2x2 mobile, 4 equal columns side-by-side at `min-width: 1024px`) so the 4 Status tab inline SVG cards render horizontally instead of stacking vertically.
+- `129c11c`: `tests/test_main_step23_svg_grid_css.py` — regression test asserting the explicit CSS grid rule and `dashboard-svg-strip` section marker.
+- Verified Main-vs-Demo isolation in `TradingBotPanel.tsx` (line 3261): on Main, `-2.44` / `10.0%` / `0 / 5` come from Main's own `mainTradeHistory` and `mainSettings`, not Demo state.
+- 
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
