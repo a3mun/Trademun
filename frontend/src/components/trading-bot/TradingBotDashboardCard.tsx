@@ -166,7 +166,29 @@ export function TradingBotDashboardCard({
           {subscriptionLabel}
         </span>
       </span>
-      <span className="mt-2 flex w-full flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[9px] font-medium text-slate-300"><span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#e2c17e]"><span dir="ltr">5×</span>&nbsp;پیش‌فرض · سقف&nbsp;<span dir="ltr">10×</span></span><span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]"><span dir="ltr">4/8</span>&nbsp;هم‌زمان</span><span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]"><span dir="ltr">8/15</span>&nbsp;روزانه</span><span dir="ltr" className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 font-mono tabular-nums text-slate-300">15m / 1h</span></span> {error && !guest ? <span role="status" className="mt-1 block text-right text-[9px] leading-4 text-amber-200">{error}</span> : null}
+      <span className="mt-2 flex w-full flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[10px]">
+        <span className="inline-flex items-center gap-1 rounded-md border border-[#d6ad60]/25 bg-slate-900/80 px-2 py-0.5 text-slate-300 tabular-nums">
+          <span className="font-bold text-[#e2c17e]">دمو:</span>
+          <span>
+            {guest || loading || error || !paperSession ? "—" : paperSession.status === "active" ? "فعال" : "متوقف"}
+            {guest || loading || error ? "" : ` (${paperSession?.open_positions_count ?? 0})`}
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-md border border-[#d6ad60]/25 bg-slate-900/80 px-2 py-0.5 text-slate-300 tabular-nums">
+          <span className="font-bold text-[#d6ad60]">اصلی (نوبیتکس):</span>
+          <span>
+            {guest || loading || error ? "—" : "نیمه‌خودکار با تأیید دستی"}
+            {!guest && !loading && !error && mainOpenPositions !== null ? ` (${mainOpenPositions})` : ""}
+          </span>
+        </span>
+      </span>
+      <span className="mt-2 flex w-full flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[9px] font-medium text-slate-300">
+        <span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#e2c17e]">5× پیش‌فرض · سقف 10×</span>
+        <span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]">4/8 هم‌زمان</span>
+        <span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]">8/15 روزانه</span>
+        <span dir="ltr" className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 font-mono tabular-nums text-slate-300">15m / 1h</span>
+      </span>
+      {error && !guest ? <span role="status" className="mt-1 block text-right text-[9px] leading-4 text-amber-200">{error}</span> : null}
     </button>
   );
 }
