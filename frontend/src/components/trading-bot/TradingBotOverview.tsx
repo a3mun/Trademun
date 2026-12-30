@@ -153,12 +153,12 @@ export function TradingBotOverview({
     : summary.connection === "disconnected"
       ? "text-amber-200"
       : "text-slate-400";
-  const metricCard = "min-w-0 rounded-lg border border-white/[0.07] bg-[#0b1520] p-3";
+  const metricCard = "min-w-0 rounded-lg border border-[#d6ad60]/10 bg-[#07111f] p-3";
   const metricLabel = "text-[10px] leading-4 text-slate-400";
   const metricValue = "mt-1 truncate font-mono text-sm font-bold tabular-nums text-white";
 
   return (
-    <section className="mx-auto w-full max-w-4xl rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-3 text-right shadow-[0_8px_24px_rgba(0,0,0,0.16)] sm:p-4" dir="rtl">
+    <section className="mx-auto w-full max-w-4xl rounded-2xl border border-[#d6ad60]/15 bg-[#051118] p-3 text-right shadow-[0_8px_24px_rgba(0,0,0,0.16)] sm:p-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]">
@@ -225,7 +225,7 @@ export function TradingBotOverview({
 
       <div className="mt-3 flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-3 sm:flex-row sm:items-center">
         <p className="flex items-center gap-1.5 text-[10px] leading-5 text-slate-400"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> معاملات اصلی هنوز فقط‌خواندنی‌اند؛ سفارش واقعی ارسال نمی‌شود.</p>
-        <Link href="/trading-bot" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#c6a15b] px-4 text-[11px] font-black text-[#101827] transition-colors hover:bg-[#d6ad60]">
+        <Link href="/trading-bot" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d6ad60] px-4 text-[11px] font-black text-[#101827] transition-colors hover:bg-[#d6ad60]">
           ورود به صفحه ربات <ArrowLeft className="h-3.5 w-3.5" />
         </Link>
       </div>
