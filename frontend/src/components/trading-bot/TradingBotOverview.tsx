@@ -136,11 +136,11 @@ export function TradingBotOverview({
       if (next.connection === "connected") {
         if (next.mainTotalAssets === null || next.mainTotalAssets === "") {
           try {
-            const balancesResponse = await fetch(`${API_URL}/trading-bot/account/balances`, { headers, cache: "no-store" });
+            const balancesResponse = await fetch(`${API_URL}/trading-bot/account/wallets`, { headers, cache: "no-store" });
             if (balancesResponse.ok) {
-              const balancesPayload = await balancesResponse.json();
-              const fallbackTotal = balancesPayload.total_usdt ?? balancesPayload.margin_usdt ?? balancesPayload.margin_active_usdt;
-              next.mainTotalAssets = fallbackTotal == null ? null : String(fallbackTotal);
+              const wData = await balancesResponse.json();
+              const totals = (wData?.wallet_totals_usdt && typeof wData.wallet_totals_usdt === "object") ? (wData.wallet_totals_usdt as Record<string, unknown>) : null; const val = totals?.total_usdt ?? totals?.margin_usdt ?? totals?.margin_active_usdt ?? null;
+              if (val !== null && val !== undefined && String(val).trim() !== "") { next.mainTotalAssets = String(val); }
             }
           } catch {
             // ignore balances fallback errors
@@ -151,7 +151,7 @@ export function TradingBotOverview({
             const fallbackPositionsResponse = await fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" });
             if (fallbackPositionsResponse.ok) {
               const data = await fallbackPositionsResponse.json();
-              next.mainOpenPositions = Array.isArray(data.positions) ? data.positions.length : null;
+              next.mainOpenPositions = Array.isArray(data.positions) ? data.positions.filter((p: Record<string, unknown>) => p.is_bot === true || p.bot_managed === true || String(p.source || "").toLowerCase().includes("bot") || String(p.clientOrderId || p.client_order_id || "").toLowerCase().startsWith("trademun")).length : 0;
             }
           } catch {
             // ignore positions fallback errors
