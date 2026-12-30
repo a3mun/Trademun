@@ -22,7 +22,7 @@ from sqlmodel import Session, select
 
 from api.config import BASE_DIR, settings
 from api.database import engine, get_session
-from api.deps import get_current_user_detached, rate_limit_for, rate_limit_user, require_admin
+from api.deps import get_current_user_detached, rate_limit, rate_limit_for, rate_limit_user, require_admin
 from api.models import User, TradingBotMainSettings, TradingBotMainOrderEvent
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
@@ -1966,7 +1966,8 @@ def get_wallet_snapshot(
     # Two private wallet-list requests per refresh; stay below Nobitex's
     # documented per-account wallet-list rate limit.
     rate_limit_for(request, "trading_bot_wallets_ip", limit=60, window_sec=120)
-    rate_limit_user(request, "trading_bot_wallets_user", user.id, limit=4, window_sec=120)
+    # This is an exchange-account safety budget, so it also applies to admins.
+    rate_limit(f"nobitex_wallet_snapshot_account:{user.id}", limit=4, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
@@ -2002,7 +2003,8 @@ def get_active_margin_positions(
 ):
     """Return the authenticated user's active margin positions (read-only)."""
     rate_limit_for(request, "trading_bot_positions_ip", limit=60, window_sec=120)
-    rate_limit_user(request, "trading_bot_positions_user", user.id, limit=6, window_sec=120)
+    # Keep a per-exchange-account budget even for admins; this protects Nobitex quotas.
+    rate_limit(f"nobitex_margin_positions_account:{user.id}", limit=6, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
