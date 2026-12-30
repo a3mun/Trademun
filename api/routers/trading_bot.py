@@ -5098,6 +5098,26 @@ def main_dry_run_preview(
             )
             if market_row is None:
                 raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
+            with requests.Session() as market_rules_session:
+                market_rules = fetch_public_market_rules(
+                    session=market_rules_session,
+                    symbol=symbol,
+                    force_refresh=True,
+                )
+            if market_rules.price_step is None:
+                raise HTTPException(status_code=503, detail="main_market_price_precision_unavailable")
+            price_step = market_rules.price_step
+            amount_step = market_rules.amount_step
+            min_notional = USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT
+            if body.take_profits is None:
+                risk = abs(entry_price - stop_loss)
+                if body.side == "long":
+                    tps_dec = [_round_price(entry_price + risk * Decimal(str(m))) for m in (1, 2, 3)]
+                else:
+                    tps_dec = [_round_price(entry_price - risk * Decimal(str(m))) for m in (1, 2, 3)]
+            else:
+                tps_dec = [_round_price(Decimal(str(tp))) for tp in body.take_profits]
+            tps = [float(tp) for tp in tps_dec]
             client = _load_user_nobitex_client_for_main(user.id)
             orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
             raw_orderbook = {
@@ -5625,9 +5645,9 @@ def main_manual_entry(
         "current_price": str(entry_price),
         "stop_price": str(stop_loss),
         "take_profit_prices": [str(tp) for tp in tps],
-        "amount_step": str(body.amount_step),
-        "price_step": str(body.price_step),
-        "min_notional": str(body.min_notional),
+        "amount_step": str(amount_step),
+        "price_step": str(price_step),
+        "min_notional": str(min_notional),
         "liability_in_order": "0",
     }
 
