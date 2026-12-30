@@ -28,6 +28,101 @@ import RiskProfileSlider, { type RiskProfileId } from "./RiskProfileSlider";
 import ExternalPositionCloseDialog, { type ExternalNobitexPosition, type ExternalPositionCloseQuote } from "./ExternalPositionCloseDialog";
 import type { MainDryRunPreflightSummary } from "./MainOrderDryRunModal";
 import { api } from "@/lib/api";
+const NOBITEX_SYMBOL_MAP: Record<string, string> = {
+  BITCOINTETHER: "BTC/USDT",
+  ETHEREUMTETHER: "ETH/USDT",
+  SOLANATETHER: "SOL/USDT",
+  RIPPLETETHER: "XRP/USDT",
+  CARDANOTETHER: "ADA/USDT",
+  DOGECOINTETHER: "DOGE/USDT",
+  TRON: "TRX",
+};
+
+function formatNobitexSymbol(raw?: string | null): string {
+  const s = (raw ?? "").trim().toUpperCase();
+  if (!s) return "—";
+  if (NOBITEX_SYMBOL_MAP[s]) return NOBITEX_SYMBOL_MAP[s];
+  if (s.endsWith("TETHER")) {
+    const base = s.slice(0, -6);
+    return base ? base + "/USDT" : s;
+  }
+  if (s.endsWith("IRT") || s.endsWith("RLS")) {
+    const base = s.slice(0, -3);
+    return base ? base + "/IRT" : s;
+  }
+  return s;
+}
+
+function formatNobitexOrderSide(raw?: string | null): { label: "خرید" | "فروش" | string; cls: string } {
+  const s = (raw ?? "").trim().toLowerCase();
+  if (s === "buy") {
+    return { label: "خرید", cls: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" };
+  }
+  if (s === "sell") {
+    return { label: "فروش", cls: "border-rose-400/25 bg-rose-400/10 text-rose-300" };
+  }
+  return { label: raw?.trim() || "—", cls: "border-white/10 bg-white/[0.04] text-slate-300" };
+}
+
+function formatNobitexOrderType(raw?: string | null): string {
+  const s = (raw ?? "").trim().toLowerCase();
+  switch (s) {
+    case "limit":
+      return "محدود";
+    case "market":
+      return "بازار";
+    case "stop_limit":
+      return "استاپ‌لیمیت";
+    case "stop_market":
+      return "استاپ‌مارکت";
+    case "oco":
+      return "OCO";
+    default:
+      return raw?.trim() || "—";
+  }
+}
+
+function formatNobitexOrderStatus(raw?: string | null): string {
+  const s = (raw ?? "").trim().toLowerCase();
+  switch (s) {
+    case "active":
+      return "فعال";
+    case "partial":
+    case "partially_filled":
+      return "بخشی انجام‌شده";
+    case "done":
+    case "filled":
+      return "انجام‌شده";
+    case "canceled":
+    case "cancelled":
+      return "لغوشده";
+    default:
+      return raw?.trim() || "—";
+  }
+}
+
+function formatOrderPrice(raw?: string | number | null): string {
+  if (raw === null || raw === undefined || raw === "") return "—";
+  const num = typeof raw === "number" ? raw : Number(String(raw).replace(/,/g, ""));
+  if (!Number.isFinite(num)) return String(raw);
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(num);
+}
+
+function isBotOcoOrder(order: Record<string, unknown>): boolean {
+  if (order.is_bot === true || order.oco === true) return true;
+  const execution = typeof order.execution === "string" ? order.execution.trim().toLowerCase() : "";
+  const type = typeof order.type === "string" ? order.type.trim().toLowerCase() : "";
+  if (execution.includes("oco") || type.includes("oco")) return true;
+  const cidRaw =
+    typeof order.clientOrderId === "string"
+      ? order.clientOrderId
+      : typeof order.client_order_id === "string"
+        ? order.client_order_id
+        : "";
+  const cid = cidRaw.trim().toLowerCase();
+  return cid.startsWith("trademun") || cid.startsWith("tm_") || cid.startsWith("tm-") || cid.startsWith("oco");
+}
+
 type Connection = {
   connected: boolean;
   provider?: string;
@@ -4262,21 +4357,41 @@ export function TradingBotPanel() {
                       <th className="py-2 px-2 font-medium">قیمت</th>
                       <th className="py-2 px-2 font-medium">حجم</th>
                       <th className="py-2 px-2 font-medium">انجام‌شده</th>
-                      <th className="py-2 pr-2 font-medium">وضعیت</th>
+                      <th className="py-2 px-2 font-medium">وضعیت</th>
+                      <th className="py-2 pr-2 font-medium">منبع</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.05]">
-                    {mainOpenOrders.map((order, idx) => (
-                      <tr key={String(order.order_id ?? idx)}>
-                        <td className="py-2 pl-2 font-mono tabular-nums text-white" dir="ltr">{order.symbol ?? "-"}</td>
-                        <td className="py-2 px-2 text-slate-200">{order.side ?? "-"}</td>
-                        <td className="py-2 px-2 text-slate-300">{order.type ?? "-"}</td>
-                        <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.price ?? "-"}</td>
-                        <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.amount ?? "-"}</td>
-                        <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.matched_amount ?? "-"}</td>
-                        <td className="py-2 pr-2 text-slate-300">{order.status ?? "-"}</td>
-                      </tr>
-                    ))}
+                    {mainOpenOrders.map((order, idx) => {
+                      const sideMeta = formatNobitexOrderSide(order.side);
+                      const isBotOco = isBotOcoOrder(order as Record<string, unknown>);
+                      return (
+                        <tr key={String(order.order_id ?? idx)}>
+                          <td className="py-2 pl-2 font-mono tabular-nums text-white" dir="ltr">{formatNobitexSymbol(order.symbol)}</td>
+                          <td className="py-2 px-2">
+                            <span className={"inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap " + sideMeta.cls}>
+                              {sideMeta.label}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 text-slate-300 whitespace-nowrap">{formatNobitexOrderType(order.type)}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{formatOrderPrice(order.price)}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.amount ?? "-"}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{order.matched_amount ?? "-"}</td>
+                          <td className="py-2 px-2 text-slate-300 whitespace-nowrap">{formatNobitexOrderStatus(order.status)}</td>
+                          <td className="py-2 pr-2">
+                            {isBotOco ? (
+                              <span className="inline-flex items-center rounded-full border border-[#d6ad60]/40 bg-[#d6ad60]/15 px-2 py-0.5 text-[10px] font-semibold text-[#e6c47e] whitespace-nowrap">
+                                ربات · OCO
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full border border-slate-500/30 bg-slate-500/10 px-2 py-0.5 text-[10px] font-medium text-slate-300 whitespace-nowrap">
+                                دستی
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
