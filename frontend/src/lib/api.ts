@@ -25,10 +25,20 @@ export function handleAuthFailure(status: number, detail?: unknown): boolean {
   if (typeof window === "undefined") return false;
   if (!getToken()) return false;
 
-  const message = typeof detail === "string" ? detail : "";
+  const message = typeof detail === "string" ? detail.trim() : "";
   const path = window.location.pathname;
 
-  if (status === 401) {
+  // Only explicit JWT/session failures invalidate the user's session.
+  // Feature-specific 401 responses (for example X-API-Key/admin gates) must
+  // never clear a valid user token.
+  const isSessionFailure = new Set([
+    "لطفاً وارد شوید",
+    "توکن نامعتبر است",
+    "توکن نامعتبر یا منقضی شده است",
+    "کاربر یافت نشد",
+  ]).has(message);
+
+  if (status === 401 && isSessionFailure) {
     removeToken();
     if (!path.startsWith("/login")) window.location.href = "/login";
     return true;
