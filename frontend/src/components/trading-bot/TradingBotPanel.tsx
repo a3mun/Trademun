@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
 import MainOrderDryRunModal from "./MainOrderDryRunModal";
+import ExternalPositionCloseDialog, { type ExternalNobitexPosition } from "./ExternalPositionCloseDialog";
 import type { MainDryRunPreflightSummary } from "./MainOrderDryRunModal";
 import { api } from "@/lib/api";
 type Connection = {
@@ -1052,6 +1053,7 @@ export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
   const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("table");
+  const [mainPositionDisplayMode, setMainPositionDisplayMode] = useState<"table" | "cards">("cards");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
@@ -1069,6 +1071,8 @@ export function TradingBotPanel() {
   const [positionsLoaded, setPositionsLoaded] = useState(false);
   const [positionsLoadError, setPositionsLoadError] = useState(false);
   const [positionsHasNext, setPositionsHasNext] = useState(false);
+  const [selectedExternalClosePosition, setSelectedExternalClosePosition] = useState<ExternalNobitexPosition | null>(null);
+  const [externalPositionCloseSubmitting, setExternalPositionCloseSubmitting] = useState(false);
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [mainSettings, setMainSettings] = useState<MainTradingSettings | null>(null);
@@ -1663,6 +1667,29 @@ export function TradingBotPanel() {
   }, [token, authHeaders]);
 
 
+
+
+  const confirmExternalPositionClose = async (position: ExternalNobitexPosition) => {
+    if (mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true || externalPositionCloseSubmitting) return;
+    setExternalPositionCloseSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/main/close-position`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ position_id: Number(position.id), symbol: `${position.srcCurrency}${position.dstCurrency}`, manual_approval_confirmed: true }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPositions((current) => current.filter((item) => item.id !== position.id));
+      setSelectedExternalClosePosition(null);
+      setNotice("درخواست بستن موقعیت به نوبیتکس ارسال شد؛ برای تأیید بسته‌شدن نهایی، موقعیت‌ها را دوباره به‌روزرسانی کنید.");
+    } catch (err) {
+      setError(networkAwareError(err, "درخواست بستن موقعیت در نوبیتکس انجام نشد."));
+    } finally {
+      setExternalPositionCloseSubmitting(false);
+    }
+  };
 
   const selectAccountMode = async (mode: "paper" | "main") => {
     if (!token || activeAccountMode === mode) return;
@@ -3521,7 +3548,7 @@ export function TradingBotPanel() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3>
-              <p className="mt-1 text-[10px] leading-5 text-slate-400">در حالت نیمه‌خودکار، هر سفارش پس از نمایش جزئیات فقط با تأیید مستقیم شما ارسال می‌شود؛ تأیید مدیر برای هر سفارش لازم نیست. در نسخه فعلی مسیر ارسال سفارش واقعی هنوز پیاده‌سازی و فعال نشده است.</p>
+              <p className="mt-1 max-w-3xl text-[11px] leading-6 text-slate-400">حساب اصلی در حالت نیمه‌خودکار کار می‌کند: هر ورود یا بستن موقعیت پس از بررسی شرایط و تأیید مستقیم شما به نوبیتکس ارسال می‌شود. ورود خودکار بدون تأیید و برداشت وجه فعال نیست.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span>
@@ -3797,9 +3824,15 @@ export function TradingBotPanel() {
             <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] text-slate-500">موقعیت باز تأییدشده توسط تریدمون: 0</div>
           </div>
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
-              <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-white/10 bg-[#09131d] p-1" role="group" aria-label="نحوه نمایش موقعیت‌ها">
+                  <button type="button" aria-pressed={mainPositionDisplayMode === "cards"} onClick={() => setMainPositionDisplayMode("cards")} className={mainPositionDisplayMode === "cards" ? "rounded-md bg-[#c6a15b] px-3 py-1.5 text-[10px] font-bold text-[#111720]" : "rounded-md px-3 py-1.5 text-[10px] text-slate-400"}>کارت‌ها</button>
+                  <button type="button" aria-pressed={mainPositionDisplayMode === "table"} onClick={() => setMainPositionDisplayMode("table")} className={mainPositionDisplayMode === "table" ? "rounded-md bg-[#c6a15b] px-3 py-1.5 text-[10px] font-bold text-[#111720]" : "rounded-md px-3 py-1.5 text-[10px] text-slate-400"}>جدول</button>
+                </div>
+                <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
+              </div>
             </div>
             <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد، مقادیر محقق‌نشده اعلامی صرافی هستند و نه سود قطعی قابل برداشت؛ هزینه تمدید نیز جداگانه نمایش داده می‌شود. برای سود نهایی، تاریخچه تسویه و PNL موقعیت بسته‌شده ملاک است.</p>
             {!connection?.connected ? (
@@ -3812,7 +3845,7 @@ export function TradingBotPanel() {
               <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-5 text-slate-400">در حال حاضر موقعیت تعهدی بازی در حساب نوبیتکس دریافت نشد.</p>
             ) : (
               <>
-                <div className="space-y-2 md:hidden">
+                {mainPositionDisplayMode === "cards" ? <div className="space-y-2">
                   {sortedMainPositions.map((item) => (
                     <article key={item.id} className="rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
                       <div className="flex items-center justify-between gap-2">
@@ -3836,10 +3869,11 @@ export function TradingBotPanel() {
                           <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         </div>
                       </details>
+                      <Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="mt-3 h-9 w-full border-rose-400/20 bg-rose-500/[0.05] text-[11px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی و بستن موقعیت</Button>
                     </article>
                   ))}
-                </div>
-                <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                </div> : null}
+                {mainPositionDisplayMode === "table" ? <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
                   <table className="w-max min-w-[1800px] table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
@@ -3860,7 +3894,7 @@ export function TradingBotPanel() {
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان شروع</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان انقضا</th>
-                        <th className="whitespace-nowrap px-3 py-3">هزینه تمدید</th>
+                        <th className="whitespace-nowrap px-3 py-3">هزینه تمدید</th><th className="whitespace-nowrap px-3 py-3">عملیات</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3879,11 +3913,12 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td>
+                          <td className="whitespace-nowrap px-3 py-3"><Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 px-2 text-[10px] text-rose-200">بررسی و بستن</Button></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </div> : null}
               </>
             )}
             {positionsHasNext ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-200">بیش از 500 موقعیت باز در حساب شناسایی شده است؛ برای کنترل بار API، فعلاً 500 مورد اول نمایش داده می‌شود.</p> : null}
@@ -5008,7 +5043,8 @@ export function TradingBotPanel() {
             <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>      <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
+      </Dialog>      <ExternalPositionCloseDialog position={selectedExternalClosePosition} canClose={mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true} submitting={externalPositionCloseSubmitting} onClose={() => setSelectedExternalClosePosition(null)} onConfirm={confirmExternalPositionClose} />
+          <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
       </div>
     </section>
   );
