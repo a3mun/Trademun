@@ -1798,6 +1798,10 @@ export function TradingBotPanel() {
         }
       }
       setActiveAccountMode(mode);
+      if (mode === "paper") {
+        void loadPaperSession(true);
+        void loadPaperDailyRisk();
+      }
       setNotice(mode === "paper" ? "حساب دمو انتخاب شد." : "حساب اصلی انتخاب شد؛ ورود و بستن سفارش فقط طبق مجوز نیمه‌خودکار و با تأیید مستقیم شما انجام می‌شود.");
     } catch (err) {
       setError(networkAwareError(err, "تغییر نوع معاملات انجام نشد."));
