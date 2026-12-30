@@ -4962,15 +4962,19 @@ class MainDryRunPreviewRequest(BaseModel):
 def main_dry_run_preview(
     body: MainDryRunPreviewRequest,
     user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     """Strictly read-only dry-run preview of a manual main-account entry."""
     from datetime import datetime, timezone
     from decimal import Decimal, ROUND_HALF_UP
+    from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_orchestrator import (
         MainManualGatePolicy,
         run_manual_entry_cycle,
     )
     from services.trading_bot_main_preflight import MainAccountPreflightError
+    from services.trading_bot_main_snapshot_adapter import fetch_live_read_only_dry_run_snapshots
+    from services.trading_bot_paper_orderbook import fetch_nobitex_paper_orderbook
 
     symbol = body.symbol.strip().upper()
     if not symbol:
@@ -5063,26 +5067,71 @@ def main_dry_run_preview(
     open_margin_orders = snapshot.get("open_margin_orders", 0)
     order_book_snapshot = body.order_book_snapshot
     if body.use_live_read_only_snapshot:
-        from services.trading_bot_main_snapshot_adapter import fetch_live_read_only_dry_run_snapshots
-
-        client = _load_user_nobitex_client_for_main(user.id)
-        live_snap = fetch_live_read_only_dry_run_snapshots(
-            client,
-            symbol=symbol,
-            settings=settings_payload,
-            raw_orderbook=body.order_book_snapshot,
-        )
+        settings_row = session.exec(
+            _select(TradingBotMainSettings).where(
+                TradingBotMainSettings.user_id == user.id
+            )
+        ).first()
+        if settings_row is None:
+            raise HTTPException(status_code=409, detail="main_settings_required")
+        try:
+            stored_settings = json.loads(settings_row.settings_json or "{}")
+            if not isinstance(stored_settings, dict):
+                raise ValueError("invalid_main_settings_storage")
+            settings_payload = normalize_main_trading_settings(
+                stored_settings,
+                is_admin=bool(user.is_admin),
+                valid_timeframes=set(TIMEFRAME_SPECS),
+            )
+        except (TypeError, ValueError, json.JSONDecodeError, MainTradingSettingsError):
+            raise HTTPException(status_code=409, detail="main_settings_require_review") from None
+        if symbol not in settings_payload["symbols"]:
+            raise HTTPException(status_code=409, detail="main_symbol_not_selected")
+        if settings_payload["direction"] not in {"both", body.side}:
+            raise HTTPException(status_code=409, detail="main_direction_not_selected")
+        try:
+            market_catalog = _fresh_main_margin_market_catalog(session, user.id)
+            available_markets = available_nobitex_margin_symbols(market_catalog)
+            market_row = next(
+                (row for row in available_markets if row.get("symbol") == symbol),
+                None,
+            )
+            if market_row is None:
+                raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
+            client = _load_user_nobitex_client_for_main(user.id)
+            orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
+            raw_orderbook = {
+                "bids": [[str(price), str(quantity)] for price, quantity in orderbook.bids],
+                "asks": [[str(price), str(quantity)] for price, quantity in orderbook.asks],
+                "lastUpdate": int(orderbook.observed_at.timestamp() * 1000),
+            }
+            live_snap = fetch_live_read_only_dry_run_snapshots(
+                client,
+                symbol=symbol,
+                settings=settings_payload,
+                raw_orderbook=raw_orderbook,
+            )
+        except HTTPException:
+            raise
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+            _raise_credential_error(exc)
+        except (NobitexMarketDataError, OpportunityPreferencesError, PaperOrderBookError, ValueError, TypeError):
+            raise HTTPException(status_code=409, detail="main_live_preflight_snapshot_unavailable") from None
+        except Exception:
+            logger.error("[TradingBot] Main dry-run snapshot failed (user_id=%s, symbol=%s)", user.id, symbol)
+            raise HTTPException(status_code=502, detail="main_live_preflight_unavailable") from None
+        market = {
+            **market_row,
+            "src_currency": symbol.removesuffix("USDT"),
+            "dst_currency": "USDT",
+        }
+        fee_rate = Decimal(str(settings_payload["fee_rate"]))
         margin_wallet_payload = live_snap["margin_wallet_payload"]
         positions_payload = live_snap["positions_payload"]
         past_positions_payload = live_snap["past_positions_payload"]
         delegation_payload = live_snap["delegation_payload"]
         open_margin_orders = live_snap["open_margin_orders"]
-        if (
-            isinstance(body.order_book_snapshot, dict)
-            and "bids" in body.order_book_snapshot
-            and "asks" in body.order_book_snapshot
-        ):
-            order_book_snapshot = live_snap["order_book_snapshot"]
+        order_book_snapshot = live_snap["order_book_snapshot"]
 
     risk_estimate = {
         "entry_price": str(entry_price),
