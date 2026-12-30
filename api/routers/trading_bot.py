@@ -5761,13 +5761,15 @@ def main_manual_entry(
                     if isinstance(submitted_oco, list):
                         for planned_leg, response in zip(planned_oco, submitted_oco):
                             if isinstance(planned_leg, dict) and isinstance(response, dict):
-                                record_main_order_oco_pair_result(
+                                ledger_order, _recorded = record_main_order_oco_pair_result(
                                     session,
                                     order_id=ledger_order.id,
                                     user_id=int(user.id),
                                     target=str(planned_leg.get("target") or ""),
                                     response=response,
                                 )
+                                if ledger_order.state == "reconciliation_required":
+                                    break
         else:
             mark_main_order_rejected(
                 session,
