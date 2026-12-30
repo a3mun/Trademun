@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -43,6 +43,11 @@ export default function ExternalPositionCloseDialog({
 }: Props) {
   const [confirmExternal, setConfirmExternal] = useState(false);
   const [confirmFullClose, setConfirmFullClose] = useState(false);
+
+  useEffect(() => {
+    setConfirmExternal(false);
+    setConfirmFullClose(false);
+  }, [position?.id]);
 
   if (!position) return null;
 
