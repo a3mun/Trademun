@@ -53,14 +53,14 @@ def normalize_main_trading_settings(
         margin = allocation * margin_percentage / Decimal("100")
     else:
         margin = _decimal(payload.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
-    risk = _decimal(payload.get("risk_per_trade_pct", "1"), "risk_per_trade_pct", positive=True)
-    daily_loss = _decimal(payload.get("max_daily_loss_pct", "3"), "max_daily_loss_pct", positive=True)
+    risk = _decimal(payload.get("risk_per_trade_pct", "1.5"), "risk_per_trade_pct", positive=True)
+    daily_loss = _decimal(payload.get("max_daily_loss_pct", "6"), "max_daily_loss_pct", positive=True)
     fee = _decimal(payload.get("fee_rate", "0.0013"), "fee_rate")
     slippage = _decimal(payload.get("slippage_rate", "0.0005"), "slippage_rate")
 
     if margin > allocation:
         raise MainTradingSettingsError("main_margin_exceeds_allocation")
-    if not Decimal("0.1") <= risk <= Decimal("2"):
+    if not Decimal("0.1") <= risk <= Decimal("2.5"):
         raise MainTradingSettingsError("main_risk_per_trade_out_of_range")
     if not Decimal("0.5") <= daily_loss <= Decimal("10"):
         raise MainTradingSettingsError("main_daily_loss_out_of_range")
@@ -69,9 +69,9 @@ def normalize_main_trading_settings(
     if slippage < ZERO or slippage > Decimal("0.05"):
         raise MainTradingSettingsError("invalid_slippage_rate")
 
-    max_positions = payload.get("max_concurrent_positions", 2)
-    max_daily_entries = payload.get("max_daily_trades", 10)
-    max_leverage = _decimal(payload.get("max_leverage", 3), "max_leverage", positive=True)
+    max_positions = payload.get("max_concurrent_positions", 4)
+    max_daily_entries = payload.get("max_daily_trades", 8)
+    max_leverage = _decimal(payload.get("max_leverage", 4), "max_leverage", positive=True)
     requested_risk_profile = payload.get("risk_profile")
     risk_profile = (
         str(requested_risk_profile).strip().lower()
@@ -83,8 +83,8 @@ def normalize_main_trading_settings(
     risk_acknowledged = payload.get("risk_acknowledged", False)
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries)):
         raise MainTradingSettingsError("main_integer_limits_required")
-    position_cap = 5
-    entry_cap = 10
+    position_cap = 8
+    entry_cap = 15
     if not 1 <= max_positions <= position_cap:
         raise MainTradingSettingsError("main_concurrent_position_limit_out_of_range")
     if not 1 <= max_daily_entries <= entry_cap:
