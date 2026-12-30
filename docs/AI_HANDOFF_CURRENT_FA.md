@@ -1,4 +1,18 @@
 # تحویل جاری پروژه Trademun
+
+## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
+
+- `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
+
+## مرحله 15 (نهایی‌شده): اسلایدر 10 پله‌ای (1x تا 10x، پیش‌فرض 5x)
+
+- `fc12cb7` (`frontend/src/components/trading-bot/RiskProfileSlider.tsx`): نهایی‌سازی محور 10 پله‌ای (`1–3` محتاط، `4–5` متعادل [پیش‌فرض `5x`]، `6–10` جسور)، سقف اهرم ربات قفل‌شده روی `10x`، نشانگر `سقف این نماد X×`.
+- `4de8495` (`services/trading_bot_main_settings.py`): هم‌راستاسازی پیش‌فرض‌ها با پله `5` (`max_leverage=5`، `risk_per_trade_pct="1.25"`، `max_daily_loss_pct="5.5"`، `max_concurrent_positions=4`/حداکثر `8`، `max_daily_trades=8`/حداکثر `15`).
+- `2631620` (`tests/test_trading_bot_main_settings.py`): به‌روزرسانی `test_account_limits_are_uniform_for_all_roles` با مقادیر معتبر `risk_per_trade_pct="1.0"`، `max_daily_loss_pct="10"`.
+- `c96e539` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): اتصال `leverageStep` روی هر دو نمونه `<RiskProfileSlider>` دمو و اصلی.
+- `6e7d7d8` (`tests/test_main_step15_unified_risk_slider.py`): رفع `ImportError`، تست هر 10 پله اسلایدر (`1..10`)، سقف سخت `10x` (رد `20x`) و تست رگرسیون کمبود مارجین `2.8` در برابر `3.0` USDT.
+
+ 
 ## مرحله 15: اسلایدر یکپارچه پروفایل ریسک و رفع خطای کمبود مارجین
 
 - `716950a` (`services/trading_bot_main_settings.py`): به‌روزرسانی مقادیر پیش‌فرض و سقف‌ها (`risk_per_trade_pct` پیش‌فرض `1.5%` / حداکثر `2.5%`، `max_daily_loss_pct` پیش‌فرض `6%`، `max_concurrent_positions` پیش‌فرض `4` / حداکثر `8`، `max_daily_trades` پیش‌فرض `8` / حداکثر `15`، `max_leverage` پیش‌فرض `4` / حداکثر `10`).
