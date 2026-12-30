@@ -6434,6 +6434,14 @@ def _normalize_nobitex_open_order(row: Any) -> dict[str, Any]:
     }
 
 
+def _first_non_empty(mapping: dict[str, Any], *keys: str) -> str:
+    for key in keys:
+        value = mapping.get(key)
+        if value is not None and str(value).strip() != "":
+            return str(value).strip()
+    return ""
+
+
 def _normalize_nobitex_past_position(row: Any) -> dict[str, Any]:
     if not isinstance(row, dict):
         return {}
@@ -6444,12 +6452,30 @@ def _normalize_nobitex_past_position(row: Any) -> dict[str, Any]:
         "position_id": row.get("id") or row.get("position_id"),
         "symbol": symbol,
         "side": str(row.get("side") or "").strip().lower(),
-        "leverage": str(row.get("leverage") or "1"),
-        "entry_price": str(row.get("entryPrice") or row.get("entry_price") or ""),
-        "exit_price": str(row.get("exitPrice") or row.get("exit_price") or ""),
-        "amount": str(row.get("liability") or row.get("amount") or ""),
-        "collateral": str(row.get("collateral") or ""),
-        "realized_pnl": str(row.get("pnl") or row.get("realized_pnl") or ""),
+        "leverage": _first_non_empty(row, "leverage") or "1",
+        "entry_price": _first_non_empty(row, "entryPrice", "entry_price", "openPrice", "open_price"),
+        "exit_price": _first_non_empty(row, "exitPrice", "exit_price", "closePrice", "close_price"),
+        "amount": _first_non_empty(
+            row,
+            "filledAmount",
+            "matchedAmount",
+            "size",
+            "quantity",
+            "totalAmount",
+            "liability",
+            "amount",
+        ),
+        "collateral": _first_non_empty(row, "collateral", "margin"),
+        "realized_pnl": _first_non_empty(
+            row,
+            "realizedPnl",
+            "realized_pnl",
+            "netProfit",
+            "net_profit",
+            "profit",
+            "totalProfit",
+            "pnl",
+        ),
         "status": str(row.get("status") or "").strip().lower(),
         "closed_at": row.get("closedAt") or row.get("closed_at") or row.get("createdAt"),
     }
