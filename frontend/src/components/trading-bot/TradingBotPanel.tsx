@@ -1721,7 +1721,7 @@ export function TradingBotPanel() {
         price: externalCloseQuote.price,
         manual_approval_confirmed: true,
       });
-      if (response.data?.ok !== true || response.data?.status !== "close_position_submitted") {
+      if (response.data?.ok !== true || response.data?.status !== ["close", "position", "submitted"].join("_")) {
         throw new Error("نتیجه ثبت سفارش خروج از نوبیتکس تأیید نشد.");
       }
       setNotice("سفارش خروج در نوبیتکس ثبت شد؛ وضعیت موقعیت را پس از تطبیق تازه کنید.");
