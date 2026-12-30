@@ -5016,6 +5016,7 @@ def main_dry_run_preview(
     margin_usdt = Decimal(str(body.margin_usdt))
     fee_rate = Decimal(str(body.fee_rate_per_side))
     notional_usdt = margin_usdt * leverage
+    amount_step = Decimal(str(body.amount_step))
     try:
         position_size = round_quantity_down(notional_usdt / entry_price, amount_step)
     except NobitexMarketRulesError as exc:
@@ -5113,6 +5114,10 @@ def main_dry_run_preview(
             price_step = market_rules.price_step
             amount_step = market_rules.amount_step
             min_notional = USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT
+            try:
+                position_size = round_quantity_down(notional_usdt / entry_price, amount_step)
+            except NobitexMarketRulesError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from None
             if body.take_profits is None:
                 risk = abs(entry_price - stop_loss)
                 if body.side == "long":
@@ -5557,7 +5562,10 @@ def main_manual_entry(
     margin_usdt = Decimal(str(body.margin_usdt))
     fee_rate = Decimal(str(settings_payload["fee_rate"]))
     notional_usdt = margin_usdt * leverage
-    position_size = notional_usdt / entry_price
+    try:
+        position_size = round_quantity_down(notional_usdt / entry_price, amount_step)
+    except NobitexMarketRulesError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     exchange_side = "buy" if body.side == "long" else "sell"
 
     try:
