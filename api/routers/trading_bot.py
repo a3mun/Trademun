@@ -5499,6 +5499,48 @@ def _resolve_main_execution_callbacks(
     }
 
 
+_MAIN_NEW_ENTRIES_PAUSED = False
+
+
+def is_main_new_entries_paused() -> bool:
+    return bool(_MAIN_NEW_ENTRIES_PAUSED)
+
+
+def set_main_new_entries_paused(paused: bool) -> bool:
+    global _MAIN_NEW_ENTRIES_PAUSED
+    _MAIN_NEW_ENTRIES_PAUSED = bool(paused)
+    return _MAIN_NEW_ENTRIES_PAUSED
+
+
+class AdminEmergencyPauseRequest(BaseModel):
+    paused: bool
+
+
+@router.get("/admin/emergency-pause")
+def get_admin_emergency_pause(
+    _admin=Depends(require_admin),
+) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "paused": is_main_new_entries_paused(),
+        "mode": "semi_auto",
+        "withdrawals_enabled": False,
+    }
+
+
+@router.post("/admin/emergency-pause")
+def update_admin_emergency_pause(
+    body: AdminEmergencyPauseRequest,
+    _admin=Depends(require_admin),
+) -> dict[str, Any]:
+    paused = set_main_new_entries_paused(body.paused)
+    return {
+        "ok": True,
+        "paused": paused,
+        "mode": "semi_auto",
+        "withdrawals_enabled": False,
+    }
+
 @router.post("/main/manual-entry")
 def main_manual_entry(
     body: MainManualEntryRequest,
@@ -5506,6 +5548,11 @@ def main_manual_entry(
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     """Gated live manual entry using server-fetched account and market snapshots."""
+    if is_main_new_entries_paused():
+        raise HTTPException(
+            status_code=423,
+            detail="main_new_entries_paused_by_admin",
+        )
     from datetime import datetime, timedelta, timezone
     from decimal import Decimal
     from core.contracts import TIMEFRAME_SPECS
@@ -6449,10 +6496,10 @@ def _normalize_nobitex_past_position(row: Any) -> dict[str, Any]:
     dst = str(row.get("dstCurrency") or "").strip().upper()
     symbol = f"{src}{dst}" if src and dst else str(row.get("market") or "").strip().upper()
     side = str(row.get("side") or "").strip().lower()
-    entry_price = _first_non_empty(row, "entryPrice", "entry_price", "openPrice", "open_price")
-    exit_price = _first_non_empty(row, "exitPrice", "exit_price", "closePrice", "close_price")
-    amount = _first_non_empty(row, "filledAmount", "matchedAmount", "size", "quantity", "totalAmount", "liability", "amount")
-    realized_pnl = _first_non_empty(row, "realizedPnl", "realized_pnl", "netProfit", "net_profit", "profit", "totalProfit", "pnl")
+    entry_price = _first_non_empty(row, "entryPrice", "entry_price", "openPrice", "open_price", "averagePrice", "average_price")
+    exit_price = _first_non_empty(row, "exitPrice", "exit_price", "closePrice", "close_price", "settlementPrice", "settlement_price", "markPrice", "mark_price")
+    amount = _first_non_empty(row, "filledAmount", "matchedAmount", "size", "quantity", "totalAmount", "liability", "amount", "totalVolume", "total_volume")
+    realized_pnl = _first_non_empty(row, "realizedPnl", "realized_pnl", "netProfit", "net_profit", "profit", "totalProfit", "pnl", "gain")
     is_estimated_pnl = False
     if realized_pnl == "" and entry_price != "" and exit_price != "" and amount != "":
         try:
