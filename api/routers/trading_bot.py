@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import json
-import os
 import hashlib
 from io import BytesIO
 
@@ -24,7 +23,7 @@ from sqlmodel import Session, select
 from api.config import BASE_DIR, settings
 from api.database import engine, get_session
 from api.deps import get_current_user_detached, rate_limit, rate_limit_for, require_admin
-from api.models import User, TradingBotMainSettings, TradingBotMainOrder, TradingBotMainOrderEvent
+from api.models import User, TradingBotMainSettings, TradingBotMainOrderEvent
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
