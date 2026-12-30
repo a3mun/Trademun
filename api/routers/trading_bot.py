@@ -468,17 +468,24 @@ def get_main_trading_settings(
             TradingBotMainSettings.user_id == user.id
         )
     ).first()
+    from services.trading_bot_main_orchestrator import load_main_manual_gate_policy_from_env
+    _policy = load_main_manual_gate_policy_from_env()
     if row is not None:
         try:
             payload = json.loads(row.settings_json or "{}")
         except (TypeError, ValueError, json.JSONDecodeError):
             raise HTTPException(status_code=500, detail="main_settings_storage_invalid") from None
+        settings_out = dict(payload) if isinstance(payload, dict) else payload
+        if isinstance(settings_out, dict):
+            settings_out["execution_authorized"] = _policy.execution_authorized
+            settings_out["live_orders_enabled"] = _policy.live_orders_enabled
         return {
             "ok": True,
             "configured": True,
-            "settings": payload,
+            "settings": settings_out,
             "updated_at": row.updated_at.isoformat() if row.updated_at else None,
-            "execution_authorized": False,
+            "execution_authorized": _policy.execution_authorized,
+            "live_orders_enabled": _policy.live_orders_enabled,
         }
     return {
         "ok": True,
@@ -508,12 +515,13 @@ def get_main_trading_settings(
             "analysis_risk_profile": "aggressive",
             "move_stop_to_breakeven_after_tp1": True,
             "manual_approval_required": True,
-            "live_orders_enabled": False,
+            "live_orders_enabled": _policy.live_orders_enabled,
             "withdrawals_enabled": False,
-            "execution_authorized": False,
+            "execution_authorized": _policy.execution_authorized,
         },
         "updated_at": None,
-        "execution_authorized": False,
+        "execution_authorized": _policy.execution_authorized,
+        "live_orders_enabled": _policy.live_orders_enabled,
     }
 
 
@@ -5529,6 +5537,121 @@ def main_manual_entry(
         "reconciliation": cycle.get("reconciliation"),
         "submitted_oco_legs": cycle.get("submitted_oco_legs", []),
         "audit_events": cycle.get("audit_events", []),
+        "mode": "semi_auto",
+        "manual_approval_required": True,
+        "withdrawals_enabled": False,
+        "execution_authorized": policy.execution_authorized,
+        "live_orders_enabled": policy.live_orders_enabled,
+    }
+
+class MainManualClosePositionRequest(BaseModel):
+    position_id: int = Field(gt=0)
+    symbol: str | None = None
+    amount: str | None = None
+    price: str | None = None
+    manual_approval_confirmed: bool = False
+
+
+@router.post("/main/close-position")
+def close_main_position_manually(
+    body: MainManualClosePositionRequest,
+    user: User = Depends(get_current_user_detached),
+) -> dict[str, Any]:
+    """Manually close an open margin position with explicit confirmation and zero auto-retry."""
+    from services.trading_bot_main_audit_log import build_main_audit_event
+    from services.trading_bot_main_orchestrator import (
+        AMBIGUOUS_ERROR_CODES,
+        load_main_manual_gate_policy_from_env,
+    )
+
+    policy = load_main_manual_gate_policy_from_env()
+    if not policy.execution_authorized or not policy.live_orders_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "execution_not_authorized",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+    if not body.manual_approval_confirmed:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "manual_approval_not_confirmed",
+                "execution_authorized": policy.execution_authorized,
+                "live_orders_enabled": policy.live_orders_enabled,
+            },
+        )
+
+    client = _load_user_nobitex_client_for_main(user.id)
+    raw_perms = getattr(client, "_granted_permissions", ())
+    permissions = {str(item).strip().upper() for item in raw_perms}
+    if "WITHDRAW" in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_withdraw_permission_forbidden",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+    if "TRADE" not in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_trade_permission_required",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+
+    close_kwargs: dict[str, Any] = {}
+    if body.amount is not None:
+        close_kwargs["amount"] = body.amount
+    if body.price is not None:
+        close_kwargs["price"] = body.price
+
+    audit_events: list[dict[str, Any]] = []
+    try:
+        exchange_resp = client.close_position(body.position_id, **close_kwargs)
+    except Exception as exc:
+        code = str(exc).strip() or exc.__class__.__name__
+        is_ambiguous = isinstance(exc, TimeoutError) or code in AMBIGUOUS_ERROR_CODES
+        audit_events.append(
+            build_main_audit_event(
+                event_type="ambiguous_entry_halted" if is_ambiguous else "oco_leg_failed",
+                user_id=str(user.id),
+                symbol=body.symbol,
+                status="close_position_halted",
+                blocker=code,
+                metadata={"position_id": body.position_id, "requires_manual_reconciliation": is_ambiguous},
+            )
+        )
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "blocker": code,
+                "requires_manual_reconciliation": is_ambiguous,
+                "audit_events": audit_events,
+            },
+        ) from None
+
+    audit_events.append(
+        build_main_audit_event(
+            event_type="position_protected",
+            user_id=str(user.id),
+            symbol=body.symbol,
+            status="close_position_submitted",
+            metadata={"position_id": body.position_id},
+        )
+    )
+    return {
+        "ok": True,
+        "status": "close_position_submitted",
+        "position_id": body.position_id,
+        "exchange_response": exchange_resp if isinstance(exchange_resp, dict) else {},
+        "audit_events": audit_events,
         "mode": "semi_auto",
         "manual_approval_required": True,
         "withdrawals_enabled": False,
