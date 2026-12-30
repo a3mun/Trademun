@@ -5887,11 +5887,68 @@ def close_main_position_manually(
             },
         )
 
+    try:
+        positions_payload = client.list_positions(status="active")
+    except Exception:
+        raise HTTPException(status_code=502, detail="main_position_snapshot_unavailable") from None
+    if not isinstance(positions_payload, dict) or positions_payload.get("status") != "ok":
+        raise HTTPException(status_code=409, detail="main_position_snapshot_invalid")
+    if positions_payload.get("hasNext") is True:
+        raise HTTPException(status_code=409, detail="main_position_snapshot_incomplete")
+    positions = positions_payload.get("positions")
+    if not isinstance(positions, list):
+        raise HTTPException(status_code=409, detail="main_position_snapshot_invalid")
+    position = next(
+        (
+            item for item in positions
+            if isinstance(item, dict)
+            and str(item.get("id") or "") == str(body.position_id)
+            and str(item.get("status") or "").strip().lower() in {"open", "active"}
+        ),
+        None,
+    )
+    if position is None:
+        raise HTTPException(status_code=409, detail="main_position_not_open")
+    position_symbol = str(
+        position.get("symbol")
+        or (
+            f"{str(position.get('srcCurrency') or '').upper()}"
+            f"{str(position.get('dstCurrency') or '').upper()}"
+        )
+    ).replace("-", "").replace("_", "")
+    if body.symbol and position_symbol and body.symbol.upper().replace("-", "").replace("_", "") != position_symbol:
+        raise HTTPException(status_code=409, detail="main_position_symbol_mismatch")
+
     close_kwargs: dict[str, Any] = {}
     if body.amount is not None:
-        close_kwargs["amount"] = body.amount
+        try:
+            requested_amount = Decimal(str(body.amount))
+            available_amount_raw = (
+                position.get("remainingAmount")
+                or position.get("liability")
+                or position.get("delegatedAmount")
+                or position.get("amount")
+            )
+            available_amount = Decimal(str(available_amount_raw))
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(status_code=409, detail="main_position_amount_unverified") from None
+        if (
+            not requested_amount.is_finite()
+            or requested_amount <= 0
+            or not available_amount.is_finite()
+            or available_amount <= 0
+            or requested_amount > available_amount
+        ):
+            raise HTTPException(status_code=422, detail="main_position_close_amount_invalid")
+        close_kwargs["amount"] = format(requested_amount, "f")
     if body.price is not None:
-        close_kwargs["price"] = body.price
+        try:
+            requested_price = Decimal(str(body.price))
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="main_position_close_price_invalid") from None
+        if not requested_price.is_finite() or requested_price <= 0:
+            raise HTTPException(status_code=422, detail="main_position_close_price_invalid")
+        close_kwargs["price"] = format(requested_price, "f")
 
     audit_events: list[dict[str, Any]] = []
     try:
