@@ -151,7 +151,7 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
     now = datetime.now(timezone.utc)
     submitted_legs: list[dict[str, str]] = []
 
-    def _fake_resolve_callbacks(*, user, body, client_loader=None):
+    def _fake_resolve_callbacks(*, user, body, client_loader=None, amount_step=None):
         del user, body
         return {
             "submit_entry_fn": lambda: {"order_id": 7001},
