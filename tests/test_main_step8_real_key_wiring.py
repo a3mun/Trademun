@@ -9,7 +9,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from api.deps import get_current_user_detached
+from api.database import get_session
 from api.routers import trading_bot as trading_bot_router
+from services import trading_bot_main_order_ledger, trading_bot_main_snapshot_adapter, trading_bot_paper_orderbook
 from api.routers.trading_bot import (
     MainManualEntryRequest,
     _resolve_main_execution_callbacks,
@@ -18,12 +20,24 @@ from api.routers.trading_bot import (
 )
 
 
+class _FakeSession:
+    def exec(self, *_args, **_kwargs):
+        return SimpleNamespace(first=lambda: SimpleNamespace(settings_json="{}"))
+
+    def commit(self):
+        return None
+
+    def rollback(self):
+        return None
+
+
 def _build_app() -> FastAPI:
     app = FastAPI()
     app.include_router(router)
-    fake_user = SimpleNamespace(id="user-1", is_admin=True)
+    fake_user = SimpleNamespace(id=1, is_admin=True)
     app.dependency_overrides[get_current_user_detached] = lambda: fake_user
     app.dependency_overrides[require_bot_subscription] = lambda: fake_user
+    app.dependency_overrides[get_session] = lambda: _FakeSession()
     return app
 
 
@@ -40,7 +54,7 @@ def _valid_payload(
             "best_ask": "50005",
             "top_liquidity_usdt": "10000",
         }
-    return {
+    payload = {
         "symbol": "BTCUSDT",
         "side": "long",
         "entry_price": 50000,
@@ -53,6 +67,9 @@ def _valid_payload(
         "order_book_snapshot": order_book_snapshot,
         "account_snapshot": {"settings": {"allocation_usdt": "1000"}},
     }
+    if manual_approval_confirmed:
+        payload["idempotency_key"] = "main-step8-test-key-0001"
+    return payload
 
 
 def _missing_key_exc() -> HTTPException:
