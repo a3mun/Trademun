@@ -25,6 +25,9 @@ export interface MainOrderDryRunModalProps {
   positionSize?: string | number | null;
   notionalUsdt?: string | number | null;
   requiredMarginUsdt?: string | number | null;
+  availableMarginUsdt?: string | number | null;
+  minNotionalUsdt?: string | number | null;
+  insufficientMargin?: boolean;
   stopLoss?: string | number | null;
   takeProfits?: Array<string | number | null> | null;
   feeRatePerSidePct?: number;
@@ -125,6 +128,9 @@ export default function MainOrderDryRunModal({
   positionSize,
   notionalUsdt,
   requiredMarginUsdt,
+  availableMarginUsdt = null,
+  minNotionalUsdt = null,
+  insufficientMargin = false,
   stopLoss,
   takeProfits,
   feeRatePerSidePct = 0.13,
@@ -156,10 +162,33 @@ export default function MainOrderDryRunModal({
   const orderBookPassed = preflight?.order_book_checked === true;
   const finalRiskPassed = preflight?.final_risk_checked === true;
   const readyForReview = preflight?.ready_for_manual_review === true;
+  const availableNum =
+    availableMarginUsdt !== null && availableMarginUsdt !== undefined && String(availableMarginUsdt).trim() !== ""
+      ? Number(availableMarginUsdt)
+      : null;
+  const requiredNum =
+    requiredMarginUsdt !== null && requiredMarginUsdt !== undefined && String(requiredMarginUsdt).trim() !== ""
+      ? Number(requiredMarginUsdt)
+      : null;
+  const hasMarginShortfall =
+    insufficientMargin ||
+    (availableNum !== null &&
+      Number.isFinite(availableNum) &&
+      requiredNum !== null &&
+      Number.isFinite(requiredNum) &&
+      requiredNum > availableNum);
+  const marginShortfallUsdt =
+    availableNum !== null &&
+    Number.isFinite(availableNum) &&
+    requiredNum !== null &&
+    Number.isFinite(requiredNum) &&
+    requiredNum > availableNum
+      ? (requiredNum - availableNum).toFixed(3)
+      : null;
   const canSubmitLive = Boolean(
     executionAuthorized && liveOrdersEnabled && preflight?.ready_for_manual_review && onConfirmManualEntry,
   );
-  const submitEnabled = canSubmitLive && manualConfirmed && !submitting && !orderSubmitted;
+  const submitEnabled = canSubmitLive && manualConfirmed && !submitting && !orderSubmitted && !hasMarginShortfall;
   const roundTripFeePct = (feeRatePerSidePct * 2).toFixed(2);
   const sideLabel = direction === "long" ? "خرید" : direction === "short" ? "فروش" : "—";
   const sideClass =
@@ -301,18 +330,54 @@ export default function MainOrderDryRunModal({
               </p>
             </div>
             <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
-              <p className="text-[10px] text-slate-400">حجم / ارزش اسمی</p>
+              <p className="text-[10px] text-slate-400">حجم / ارزش اسمی (Notional)</p>
               <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-xs font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(positionSize)} / {formatDisplayValue(notionalUsdt, "USDT")}
               </p>
             </div>
             <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
-              <p className="text-[10px] text-slate-400">مارجین لازم</p>
+              <p className="text-[10px] text-slate-400">مارجین لازم سفارش</p>
               <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(requiredMarginUsdt, "USDT")}
               </p>
             </div>
           </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div
+              className={`min-w-0 rounded-xl border p-3 ${
+                hasMarginShortfall
+                  ? "border-amber-400/35 bg-amber-500/10"
+                  : "border-white/[0.07] bg-[#101d2a]"
+              }`}
+            >
+              <p className="text-[10px] text-slate-400">مارجین آزاد حساب</p>
+              <p
+                className={`mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums ${
+                  hasMarginShortfall ? "text-amber-300" : "text-white"
+                }`}
+                dir="ltr"
+              >
+                {formatDisplayValue(availableMarginUsdt, "USDT")}
+              </p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+              <p className="text-[10px] text-slate-400">حداقل ارزش سفارش (Min Notional)</p>
+              <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
+                {formatDisplayValue(minNotionalUsdt, "USDT")}
+              </p>
+            </div>
+          </div>
+
+          {hasMarginShortfall ? (
+            <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2.5 text-[11px] leading-5 text-amber-100">
+              <span className="font-bold text-rose-200">
+                موجودی آزاد مارجین کمتر از مارجین موردنیاز این سفارش است
+                {marginShortfallUsdt ? ` (کسری: ${marginShortfallUsdt} USDT)` : ""}
+                {" — سفارش واقعی ارسال نمی‌شود."}
+              </span>
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
