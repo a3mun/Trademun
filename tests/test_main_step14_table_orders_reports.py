@@ -216,6 +216,7 @@ def test_open_orders_and_trade_history_map_safe_fields_without_writes(
         "realized_pnl",
         "status",
         "closed_at",
+        "is_estimated_pnl",
     }
     assert trade == {
         "position_id": 202,
