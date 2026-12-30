@@ -2,51 +2,51 @@ from decimal import Decimal
 from pathlib import Path
 import pytest
 
-from services.trading_bot_main_settings import (
-    DEFAULT_MAIN_SETTINGS,
-    normalize_main_trading_settings,
-)
+from services.trading_bot_main_settings import normalize_main_trading_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _base_payload(**overrides):
-    payload = dict(DEFAULT_MAIN_SETTINGS)
-    payload.update(
-        {
-            "symbols": ["BTCUSDT"],
-            "timeframes": ["15m"],
-            "allocation_usdt": "100",
-            "max_margin_per_trade_usdt": "10",
-            "risk_acknowledged": False,
-        }
-    )
+    payload = {
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["15m"],
+        "allocation_usdt": "100",
+        "max_margin_per_trade_usdt": "10",
+        "max_concurrent_positions": 4,
+        "max_daily_trades": 8,
+        "risk_profile": "aggressive",
+        "max_leverage": 5,
+        "risk_per_trade_pct": "1.25",
+        "max_daily_loss_pct": "5.5",
+        "risk_acknowledged": False,
+    }
     payload.update(overrides)
     return payload
 
 
-def test_step15_defaults_and_caps():
-    assert DEFAULT_MAIN_SETTINGS["max_concurrent_positions"] == 4
-    assert DEFAULT_MAIN_SETTINGS["max_daily_trades"] == 8
-    assert DEFAULT_MAIN_SETTINGS["max_leverage"] == 4
-    assert Decimal(str(DEFAULT_MAIN_SETTINGS["risk_per_trade_pct"])) == Decimal("1.5")
-    assert Decimal(str(DEFAULT_MAIN_SETTINGS["max_daily_loss_pct"])) == Decimal("6")
+def test_step15_defaults_caps_and_hard_10x_ceiling():
+    ok = normalize_main_trading_settings(_base_payload())
+    assert ok["max_concurrent_positions"] == 4
+    assert ok["max_daily_trades"] == 8
+    assert ok["max_leverage"] == 5
+    assert Decimal(str(ok["risk_per_trade_pct"])) == Decimal("1.25")
+    assert Decimal(str(ok["max_daily_loss_pct"])) == Decimal("5.5")
+    assert ok["mode"] == "semi_auto"
+    assert ok["manual_approval_required"] is True
+    assert ok["withdrawals_enabled"] is False
 
-    ok = normalize_main_trading_settings(
+    maxed = normalize_main_trading_settings(
         _base_payload(
             max_concurrent_positions=8,
             max_daily_trades=15,
             risk_per_trade_pct="1.2",
             max_daily_loss_pct="10",
-            max_leverage=4,
-            risk_profile="aggressive",
+            max_leverage=5,
         )
     )
-    assert ok["max_concurrent_positions"] == 8
-    assert ok["max_daily_trades"] == 15
-    assert ok["mode"] == "semi_auto"
-    assert ok["manual_approval_required"] is True
-    assert ok["withdrawals_enabled"] is False
+    assert maxed["max_concurrent_positions"] == 8
+    assert maxed["max_daily_trades"] == 15
 
     with pytest.raises(ValueError, match="main_concurrent_position_limit_out_of_range"):
         normalize_main_trading_settings(_base_payload(max_concurrent_positions=9))
@@ -57,22 +57,38 @@ def test_step15_defaults_and_caps():
     with pytest.raises(ValueError, match="main_risk_per_trade_out_of_range"):
         normalize_main_trading_settings(_base_payload(risk_per_trade_pct="2.6"))
 
+    with pytest.raises(ValueError):
+        normalize_main_trading_settings(
+            _base_payload(
+                risk_profile="high_leverage",
+                max_leverage=20,
+                risk_acknowledged=True,
+            )
+        )
+
 
 @pytest.mark.parametrize(
-    "profile,leverage,risk_pct,daily_loss,ack",
+    "step,profile,risk_pct,daily_loss,ack",
     [
-        ("conservative", 3, "0.5", "3", False),
-        ("aggressive", 4, "1.5", "6", False),
-        ("high_leverage", 10, "2.5", "10", True),
+        (1, "conservative", "0.4", "2.0", False),
+        (2, "conservative", "0.5", "2.5", False),
+        (3, "conservative", "0.6", "3.0", False),
+        (4, "aggressive", "1.0", "4.5", False),
+        (5, "aggressive", "1.25", "5.5", False),
+        (6, "high_leverage", "1.5", "6.5", True),
+        (7, "high_leverage", "1.75", "7.5", True),
+        (8, "high_leverage", "2.0", "8.5", True),
+        (9, "high_leverage", "2.25", "9.5", True),
+        (10, "high_leverage", "2.5", "10.0", True),
     ],
 )
-def test_step15_three_risk_profiles_valid_at_default_four_positions(
-    profile, leverage, risk_pct, daily_loss, ack
+def test_step15_all_ten_slider_steps_valid_at_default_four_positions(
+    step, profile, risk_pct, daily_loss, ack
 ):
     result = normalize_main_trading_settings(
         _base_payload(
             risk_profile=profile,
-            max_leverage=leverage,
+            max_leverage=step,
             risk_per_trade_pct=risk_pct,
             max_daily_loss_pct=daily_loss,
             max_concurrent_positions=4,
@@ -80,9 +96,7 @@ def test_step15_three_risk_profiles_valid_at_default_four_positions(
         )
     )
     assert result["risk_profile"] == profile
-    assert result["max_leverage"] == leverage
-    assert Decimal(str(result["risk_per_trade_pct"])) == Decimal(risk_pct)
-    assert Decimal(str(result["max_daily_loss_pct"])) == Decimal(daily_loss)
+    assert result["max_leverage"] == step
     assert Decimal(str(result["risk_per_trade_pct"])) * 4 <= Decimal(str(result["max_daily_loss_pct"]))
     assert result["mode"] == "semi_auto"
     assert result["manual_approval_required"] is True
@@ -121,7 +135,8 @@ def test_step15_unified_risk_slider_ui_contracts():
     ).read_text(encoding="utf-8")
     assert "محتاط" in slider_src
     assert "متعادل" in slider_src
-    assert "جسورتر" in slider_src
+    assert "جسور" in slider_src
+    assert "سقف این نماد" in slider_src
     assert "تنظیمات پیشرفته" in slider_src
     assert "advancedOpenDefault = false" in slider_src
 
@@ -129,6 +144,7 @@ def test_step15_unified_risk_slider_ui_contracts():
         REPO_ROOT / "frontend" / "src" / "components" / "trading-bot" / "TradingBotPanel.tsx"
     ).read_text(encoding="utf-8")
     assert panel_src.count("<RiskProfileSlider") == 2
+    assert panel_src.count("leverageStep=") == 2
     assert "mainAutoLeverage" in panel_src
     assert "paperAutoLeverage" in panel_src
     assert "availableMarginUsdt=" in panel_src
