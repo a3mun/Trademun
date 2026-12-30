@@ -47,6 +47,9 @@ export interface RiskProfileSliderProps {
   onAutoLeverageChange?: (enabled: boolean) => void;
   advancedOpenDefault?: boolean;
   children?: React.ReactNode;
+  onSaveAdvanced?: () => void;
+  advancedSaving?: boolean;
+  advancedSaveLabel?: string;
 }
 
 export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
@@ -58,6 +61,9 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
   onAutoLeverageChange,
   advancedOpenDefault = false,
   children,
+  onSaveAdvanced,
+  advancedSaving = false,
+  advancedSaveLabel = "تأیید و ذخیره تنظیمات پیشرفته",
 }) => {
   const [advancedOpen, setAdvancedOpen] = useState(advancedOpenDefault);
 
@@ -193,7 +199,23 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
               className={`h-4 w-4 transition-transform ${advancedOpen ? "rotate-180 text-[#d6ad60]" : "text-slate-400"}`}
             />
           </button>
-          {advancedOpen ? <div className="mt-2.5 space-y-3">{children}</div> : null}
+          {advancedOpen ? (<><div className="mt-2.5 space-y-3">{children}</div>
+            {onSaveAdvanced ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+                <span className="text-[11px] text-slate-400">
+                  تغییرات دستی منحنی پیش‌فرض اسلایدر 10‌پله‌ای را تغییر نمی‌دهد.
+                </span>
+                <button
+                  type="button"
+                  onClick={onSaveAdvanced}
+                  disabled={advancedSaving}
+                  className="rounded-lg bg-[#d6ad60] px-3.5 py-2 text-xs font-bold text-[#0b131d] transition hover:bg-[#e2c17e] disabled:opacity-60"
+                >
+                  {advancedSaving ? "در حال ذخیره..." : advancedSaveLabel}
+                </button>
+              </div>
+            ) : null}
+          </>) : null}
         </div>
       ) : null}
     </div>
