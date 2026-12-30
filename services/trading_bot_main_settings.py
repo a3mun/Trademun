@@ -141,8 +141,8 @@ def normalize_main_trading_settings(
     move_to_breakeven = payload.get("move_stop_to_breakeven_after_tp1", True)
     if not isinstance(move_to_breakeven, bool):
         raise MainTradingSettingsError("invalid_main_breakeven_setting")
-        auto_leverage = payload.get("auto_leverage", False)
-        if not isinstance(auto_leverage, bool):
+    auto_leverage = payload.get("auto_leverage", False)
+    if not isinstance(auto_leverage, bool):
         raise MainTradingSettingsError("invalid_main_auto_leverage_setting")
 
     return {
