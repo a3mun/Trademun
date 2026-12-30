@@ -5017,6 +5017,7 @@ def main_dry_run_preview(
     fee_rate = Decimal(str(body.fee_rate_per_side))
     notional_usdt = margin_usdt * leverage
     amount_step = Decimal(str(body.amount_step))
+    min_notional = Decimal(str(body.min_notional))
     try:
         position_size = round_quantity_down(notional_usdt / entry_price, amount_step)
     except NobitexMarketRulesError as exc:
