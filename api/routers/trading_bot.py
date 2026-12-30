@@ -531,6 +531,7 @@ def get_main_trading_settings(
 @router.put("/main/settings")
 def save_main_trading_settings(
     body: MainTradingSettingsRequest,
+    request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
