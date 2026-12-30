@@ -21,7 +21,6 @@ from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingB
 from services.trading_bot_paper_engine import PaperUpdate, update_paper_position, apply_quote_exit_fill
 from services.trading_bot_paper_market_data import (
     ClosedMarketCandle,
-    get_latest_closed_nobitex_candle,
     get_closed_nobitex_candles_since,
     normalize_paper_timeframe,
     _interval_seconds,
