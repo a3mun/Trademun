@@ -1072,7 +1072,6 @@ export function TradingBotPanel() {
   const [positionsLoadError, setPositionsLoadError] = useState(false);
   const [positionsHasNext, setPositionsHasNext] = useState(false);
   const [selectedExternalClosePosition, setSelectedExternalClosePosition] = useState<ExternalNobitexPosition | null>(null);
-  const [externalPositionCloseSubmitting, setExternalPositionCloseSubmitting] = useState(false);
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [mainSettings, setMainSettings] = useState<MainTradingSettings | null>(null);
@@ -1668,28 +1667,6 @@ export function TradingBotPanel() {
 
 
 
-
-  const confirmExternalPositionClose = async (position: ExternalNobitexPosition) => {
-    if (mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true || externalPositionCloseSubmitting) return;
-    setExternalPositionCloseSubmitting(true);
-    try {
-      const response = await fetch(`${API_URL}/trading-bot/main/close-position`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ position_id: Number(position.id), symbol: `${position.srcCurrency}${position.dstCurrency}`, manual_approval_confirmed: true }),
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(errorText(payload.detail));
-      setPositions((current) => current.filter((item) => item.id !== position.id));
-      setSelectedExternalClosePosition(null);
-      setNotice("درخواست بستن موقعیت به نوبیتکس ارسال شد؛ برای تأیید بسته‌شدن نهایی، موقعیت‌ها را دوباره به‌روزرسانی کنید.");
-    } catch (err) {
-      setError(networkAwareError(err, "درخواست بستن موقعیت در نوبیتکس انجام نشد."));
-    } finally {
-      setExternalPositionCloseSubmitting(false);
-    }
-  };
 
   const selectAccountMode = async (mode: "paper" | "main") => {
     if (!token || activeAccountMode === mode) return;
@@ -5043,7 +5020,7 @@ export function TradingBotPanel() {
             <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>      <ExternalPositionCloseDialog position={selectedExternalClosePosition} canClose={false} submitting={externalPositionCloseSubmitting} onClose={() => setSelectedExternalClosePosition(null)} onConfirm={confirmExternalPositionClose} />
+      </Dialog>      <ExternalPositionCloseDialog position={selectedExternalClosePosition} canClose={false} submitting={false} onClose={() => setSelectedExternalClosePosition(null)} onConfirm={async () => undefined} />
           <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
       </div>
     </section>
