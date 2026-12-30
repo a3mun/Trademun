@@ -5366,7 +5366,12 @@ def _resolve_main_execution_callbacks(
         dst_c = "usdt"
 
     exchange_side = "buy" if body.side == "long" else "sell"
-    entry_amount = str((body.margin_usdt * body.leverage) / body.entry_price)
+    entry_amount = format(
+        Decimal(str(body.margin_usdt))
+        * Decimal(str(body.leverage))
+        / Decimal(str(body.entry_price)),
+        "f",
+    )
 
     def _submit_entry_fn(
         *,
