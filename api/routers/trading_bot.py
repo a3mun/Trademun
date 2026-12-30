@@ -5128,12 +5128,26 @@ def main_dry_run_preview(
             "dst_currency": "USDT",
         }
         fee_rate = Decimal(str(settings_payload["fee_rate"]))
+        live_book = live_snap.get("order_book_snapshot")
+        if not isinstance(live_book, dict):
+            raise HTTPException(status_code=409, detail="main_live_orderbook_unavailable")
+        try:
+            executable_reference = Decimal(
+                str(live_book.get("best_ask" if exchange_side == "buy" else "best_bid"))
+            )
+            max_entry_drift_pct = Decimal(str(settings_payload.get("slippage_rate", "0.0005"))) * Decimal("100")
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(status_code=409, detail="main_live_orderbook_invalid") from None
+        if not executable_reference.is_finite() or executable_reference <= 0:
+            raise HTTPException(status_code=409, detail="main_live_orderbook_invalid")
+        if abs(entry_price - executable_reference) / executable_reference * Decimal("100") > max_entry_drift_pct:
+            raise HTTPException(status_code=409, detail="main_entry_price_drift_exceeded")
         margin_wallet_payload = live_snap["margin_wallet_payload"]
         positions_payload = live_snap["positions_payload"]
         past_positions_payload = live_snap["past_positions_payload"]
         delegation_payload = live_snap["delegation_payload"]
         open_margin_orders = live_snap["open_margin_orders"]
-        order_book_snapshot = live_snap["order_book_snapshot"]
+        order_book_snapshot = live_book
 
     risk_estimate = {
         "entry_price": str(entry_price),
