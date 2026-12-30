@@ -11,18 +11,16 @@ from sqlmodel import Session, select
 from api.models import TradingBotPaperEvent, TradingBotPaperPosition, TradingBotPaperSession
 from services.trading_bot_paper_engine import update_paper_position
 from services.trading_bot_paper_orderbook import (
-    PaperOrderBookError,
     fetch_nobitex_paper_orderbook,
     simulate_depth_fill,
 )
 from services.trading_bot_paper_persistence import (
-    PaperPersistenceError,
     load_user_paper_position,
     persist_paper_update,
 )
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
 from services.nobitex_market_rules import MARGIN_POSITION_CLOSE_AMOUNT_STEP
-from services.trading_bot_paper_entry import PaperEntryError, _SYMBOLS
+from services.trading_bot_paper_entry import _SYMBOLS
 
 
 class PaperCloseError(ValueError):
