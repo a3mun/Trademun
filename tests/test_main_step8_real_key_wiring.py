@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -80,6 +81,65 @@ def _missing_key_exc() -> HTTPException:
             "execution_authorized": False,
             "live_orders_enabled": False,
         },
+    )
+
+
+def _patch_live_context(monkeypatch: pytest.MonkeyPatch, snapshot: dict) -> None:
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(
+        trading_bot_router,
+        "normalize_main_trading_settings",
+        lambda *_args, **_kwargs: {
+            "symbols": ["BTCUSDT"],
+            "timeframes": ["5m"],
+            "direction": "both",
+            "max_leverage": "3",
+            "allocation_usdt": "2000",
+            "max_margin_per_trade_usdt": "100",
+            "max_concurrent_positions": 2,
+            "max_daily_trades": 10,
+            "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3",
+            "fee_rate": "0.0013",
+            "slippage_rate": "0.0005",
+        },
+    )
+    monkeypatch.setattr(trading_bot_router, "_fresh_main_margin_market_catalog", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(
+        trading_bot_router,
+        "available_nobitex_margin_symbols",
+        lambda _catalog: [{
+            "symbol": "BTCUSDT",
+            "ticker": "BTC",
+            "market_active": True,
+            "pool_status": "active",
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "max_leverage": "10",
+        }],
+    )
+    monkeypatch.setattr(
+        trading_bot_router,
+        "fetch_public_market_rules",
+        lambda **_kwargs: SimpleNamespace(
+            amount_step=Decimal("0.0001"),
+            price_step=Decimal("0.01"),
+            min_notional=None,
+        ),
+    )
+    monkeypatch.setattr(
+        trading_bot_paper_orderbook,
+        "fetch_nobitex_paper_orderbook",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            bids=((Decimal("49995"), Decimal("1")),),
+            asks=((Decimal("50005"), Decimal("1")),),
+            observed_at=now,
+        ),
+    )
+    monkeypatch.setattr(
+        trading_bot_main_snapshot_adapter,
+        "fetch_live_read_only_dry_run_snapshots",
+        lambda *_args, **_kwargs: snapshot,
     )
 
 
