@@ -191,24 +191,6 @@ export function Header() {
     };
   }, []);
 
-  // رفتن به داشبورد
-  const handleGoToDashboard = () => {
-    setIsAccountOpen(false);
-    router.push("/dashboard");
-  };
-
-  // رفتن به پنل مدیریت
-  const handleGoToAdmin = () => {
-    setIsAccountOpen(false);
-    router.push("/admin");
-  };
-
-  // ورود
-  const handleLogin = () => {
-    setIsAccountOpen(false);
-    router.push("/login");
-  };
-
   // خروج
   const handleLogout = () => {
     removeToken();
@@ -388,45 +370,43 @@ export function Header() {
 
                       {/* دکمه‌های حساب */}
                       <div className="space-y-1.5">
-                        <Button
-                          onClick={handleGoToDashboard}
-                          className="h-9 w-full justify-start gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
+                        <Link
+                          href="/dashboard"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex h-9 w-full items-center justify-start gap-2 rounded-md bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-3 text-[12px] font-bold text-[#101827] hover:opacity-90"
                         >
                           <LayoutDashboard className="h-4 w-4" />
                           رفتن به داشبورد
-                        </Button>
+                        </Link>
 
-                        <Button
-                          onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
-                          variant="outline"
-                          className="h-9 w-full justify-start gap-2 border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
+                        <Link
+                          href="/trading-bot"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex h-9 w-full items-center justify-start gap-2 rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-3 text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
                         >
                           <Bot className="h-4 w-4" />
                           مرکز ربات معامله‌گر
-                        </Button>
+                        </Link>
 
-                        <Button
-                          onClick={() => {
-                            setIsAccountOpen(false);
-                            router.push("/");
-                          }}
-                          variant="outline"
-                          className="h-9 w-full justify-start gap-2 border-white/10 text-[12px] font-bold text-gray-300 hover:bg-white/10 hover:text-white"
+                        <Link
+                          href="/"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex h-9 w-full items-center justify-start gap-2 rounded-md border border-white/10 px-3 text-[12px] font-bold text-gray-300 hover:bg-white/10 hover:text-white"
                         >
                           <House className="h-4 w-4" />
                           صفحه اصلی
-                        </Button>
+                        </Link>
 
 
                         {user.is_admin && (
-                          <Button
-                            onClick={handleGoToAdmin}
-                            variant="outline"
-                            className="h-9 w-full justify-start gap-2 border-[#d6ad60]/30 text-[12px] font-bold text-[#d6ad60] hover:bg-[#d6ad60]/10"
+                          <Link
+                            href="/admin"
+                            onClick={() => setIsAccountOpen(false)}
+                            className="flex h-9 w-full items-center justify-start gap-2 rounded-md border border-[#d6ad60]/30 px-3 text-[12px] font-bold text-[#d6ad60] hover:bg-[#d6ad60]/10"
                           >
                             <ShieldCheck className="h-4 w-4" />
                             پنل مدیریت
-                          </Button>
+                          </Link>
                         )}
 
                         <Button
@@ -447,21 +427,22 @@ export function Header() {
                         برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                       </p>
 
-                      <Button
-                        onClick={handleLogin}
-                        className="h-9 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
+                      <Link
+                        href="/login"
+                        onClick={() => setIsAccountOpen(false)}
+                        className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-3 text-[12px] font-bold text-[#101827] hover:opacity-90"
                       >
                         <LogIn className="h-4 w-4" />
                         ورود / ثبت‌نام
-                      </Button>
-                      <Button
-                        onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
-                        variant="outline"
-                        className="h-9 w-full justify-center gap-2 border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
+                      </Link>
+                      <Link
+                        href="/trading-bot"
+                        onClick={() => setIsAccountOpen(false)}
+                        className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-3 text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
                       >
                         <Bot className="h-4 w-4" />
                         معرفی ربات معامله‌گر
-                      </Button>
+                      </Link>
 
                     </div>
                   )}
