@@ -6274,3 +6274,127 @@ def close_main_position_manually(
         "execution_authorized": policy.execution_authorized,
         "live_orders_enabled": policy.live_orders_enabled,
     }
+
+
+class MainSuperviseBreakevenRequest(BaseModel):
+    symbol: str
+    side: Literal["long", "short"]
+    position_id: int = Field(gt=0)
+    entry_price: str
+    current_stop_price: str
+    price_step: str
+    move_stop_to_breakeven_after_tp1: bool = True
+    tp1_filled: bool = False
+    position_snapshot: dict[str, Any] | None = None
+    fee_rate_per_side: str = "0.0013"
+    already_moved_to_breakeven: bool = False
+    execute: bool = False
+    manual_approval_confirmed: bool = False
+
+
+def _resolve_main_breakeven_replace_stop_callback(
+    *,
+    user: User,
+    body: MainSuperviseBreakevenRequest,
+    client_loader: Any = None,
+) -> Any:
+    """Resolve a single-shot TRADE-only stop-replace callback for breakeven move."""
+    client = client_loader(user.id) if client_loader is not None else _load_user_nobitex_client_for_main(user.id)
+    raw_perms = getattr(client, "_granted_permissions", ())
+    permissions = {str(item).strip().upper() for item in raw_perms}
+    if "WITHDRAW" in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_withdraw_permission_forbidden",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+    if "TRADE" not in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_trade_permission_required",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
+
+    def _replace_stop(*, position_id: int, new_stop_price: str) -> dict[str, Any]:
+        return client.close_position(
+            position_id,
+            amount=str((body.position_snapshot or {}).get("remaining_liability") or (body.position_snapshot or {}).get("liability") or ""),
+            price=new_stop_price,
+            execution="stop_market",
+            stop_price=new_stop_price,
+        )
+
+    return _replace_stop
+
+
+@router.post("/main/supervise-breakeven")
+def supervise_main_breakeven_endpoint(
+    body: MainSuperviseBreakevenRequest,
+    user: User = Depends(get_current_user_detached),
+) -> dict[str, Any]:
+    """Plan or execute a fee-aware TP1->Breakeven stop move with fail-closed guards."""
+    from services.trading_bot_main_orchestrator import load_main_manual_gate_policy_from_env
+    from services.trading_bot_main_supervisor import (
+        MainSupervisorError,
+        supervise_main_position_tp1_breakeven,
+    )
+
+    policy = load_main_manual_gate_policy_from_env()
+    replace_stop_fn = None
+
+    if body.execute:
+        if not policy.execution_authorized or not policy.live_orders_enabled:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "blocker": "execution_not_authorized",
+                    "execution_authorized": False,
+                    "live_orders_enabled": False,
+                },
+            )
+        if not body.manual_approval_confirmed:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "blocker": "manual_approval_not_confirmed",
+                    "execution_authorized": policy.execution_authorized,
+                    "live_orders_enabled": policy.live_orders_enabled,
+                },
+            )
+        replace_stop_fn = _resolve_main_breakeven_replace_stop_callback(
+            user=user,
+            body=body,
+        )
+
+    try:
+        result = supervise_main_position_tp1_breakeven(
+            user_id=str(user.id),
+            symbol=body.symbol,
+            side=body.side,
+            position_id=body.position_id,
+            entry_price=body.entry_price,
+            current_stop_price=body.current_stop_price,
+            price_step=body.price_step,
+            move_stop_to_breakeven_after_tp1=body.move_stop_to_breakeven_after_tp1,
+            tp1_filled=body.tp1_filled,
+            position_snapshot=body.position_snapshot,
+            fee_rate_per_side=body.fee_rate_per_side,
+            already_moved_to_breakeven=body.already_moved_to_breakeven,
+            replace_stop_fn=replace_stop_fn,
+        )
+    except MainSupervisorError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    return {
+        "ok": True,
+        **result,
+        "execution_authorized": policy.execution_authorized,
+        "live_orders_enabled": policy.live_orders_enabled,
+    }
+    
