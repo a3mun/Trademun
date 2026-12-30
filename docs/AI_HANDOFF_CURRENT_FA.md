@@ -3,6 +3,14 @@
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
+## مرحله19  
+
+- `32e77af`: `api/routers/trading_bot.py` — Admin Emergency Global Pause kill switch (`GET/POST /admin/emergency-pause` with `require_admin`, `status_code=423` fail-closed on `main_manual_entry`, open positions untouched) + extended Nobitex margin keys (`averagePrice`, `settlementPrice`, `markPrice`, `totalVolume`, `gain`).
+- `694491b`: `frontend/src/components/admin/TradingBotDiagnosticsPanel.tsx` — sleek high-level kill switch button (**توقف اضطراری ورودی‌های جدید** / **از سرگیری ورودی‌های جدید**).
+- `4bb5ab2`: `frontend/src/components/trading-bot/TradingBotDashboardCard.tsx` — compacted height to match sibling dashboard cards (brief Demo & Main status row only).
+- `27233c7`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — fixed false-positive Demo dirty alert (`demoDirty` / `mainDirty`), hid Save Settings bars inside Demo Reports (`activeBotView === "settings"`), 4-col/2×2 inline SVG grid (`grid-cols-2 lg:grid-cols-4`), added `30 روز اخیر` filter, and added prominent real Nobitex wallet balance bar (`موجودی واقعی کیف پول نوبیتکس`, `جدا از موجودی دمو`).
+- `92d6883`, `7dccdd5`, `3274804`: `tests/test_main_step19_qa_killswitch_layout.py` and aligned compact dashboard card assertions in Steps 17 & 18.
+- Deferred optional items: physical Settings JSX card reordering and migrating `auto_leverage` from `localStorage` to a backend DB column.
 ## مرحله 18
 
 - `931c592`: `api/routers/trading_bot.py` — `_normalize_nobitex_past_position` computes `is_estimated_pnl` only when `entry_price`, `exit_price`, and `amount` are all present and positive (never guesses when `amount` is missing).
