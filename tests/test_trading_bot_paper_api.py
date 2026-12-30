@@ -10,7 +10,7 @@ from tests.test_trading_bot_api import build_test_client
 
 def allow_requests(monkeypatch):
     from api.routers import trading_bot
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
 
@@ -617,7 +617,7 @@ def test_paper_entry_rate_limit_preserves_http_429(monkeypatch):
         kwargs["before_new_entry"]()
         return {"created": False, "duplicate": True, "position_id": 1}
 
-    monkeypatch.setattr(trading_bot, "rate_limit", reject_rate_limit)
+    monkeypatch.setattr(trading_bot, "rate_limit_user", reject_rate_limit)
     monkeypatch.setattr(trading_bot, "create_confirmed_paper_entry", invoke_admission_callback)
 
     response = client.post(
