@@ -3693,7 +3693,7 @@ export function TradingBotPanel() {
                 const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) || v.symbols.length >= 10 ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
                 return <>
                   <p className="mt-2 text-[10px] text-slate-500">حداکثر 10 نماد؛ برای سایر نمادها جست‌وجو کنید.</p>
-                  <div className="mt-3 grid grid-cols-1 gap-2">
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {pinned.map((market) => {
                       const selected = mainSettingsDraft.symbols.includes(market.symbol);
                       return <button key={market.symbol} type="button" aria-pressed={selected} onClick={() => toggle(market.symbol,!selected)} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.06] bg-[#09131d] text-slate-400"}`}>
