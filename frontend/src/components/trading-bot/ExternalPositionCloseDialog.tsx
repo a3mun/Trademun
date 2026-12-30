@@ -78,10 +78,12 @@ export default function ExternalPositionCloseDialog({
 
   const symbol = position.srcCurrency + "/" + position.dstCurrency;
   const isShort = ["short", "sell"].includes(String(position.side).toLowerCase());
-  const pnl = Number(String(position.unrealizedPNL ?? "").replace(/[−–]/g, "-"));
-  const pnlPercent = Number(String(position.unrealizedPNLPercent ?? "").replace(/[−–]/g, "-"));
-  const pnlKnown = position.unrealizedPNL != null && Number.isFinite(pnl);
-  const percentKnown = position.unrealizedPNLPercent != null && Number.isFinite(pnlPercent);
+  const pnlRaw = quote?.unrealized_pnl ?? position.unrealizedPNL;
+  const pnlPercentRaw = quote?.unrealized_pnl_percent ?? position.unrealizedPNLPercent;
+  const pnl = Number(String(pnlRaw ?? "").replace(/[−–]/g, "-"));
+  const pnlPercent = Number(String(pnlPercentRaw ?? "").replace(/[−–]/g, "-"));
+  const pnlKnown = pnlRaw != null && Number.isFinite(pnl);
+  const percentKnown = pnlPercentRaw != null && Number.isFinite(pnlPercent);
 
   return (
     <>
@@ -112,7 +114,7 @@ export default function ExternalPositionCloseDialog({
               <p className="text-[11px] text-slate-400">سود و زیان محقق‌نشده اعلامی نوبیتکس</p>
               <b className={pnlKnown ? pnl >= 0 ? "font-mono text-sm text-emerald-300" : "font-mono text-sm text-rose-300" : "font-mono text-sm text-slate-300"} dir="ltr">{pnlKnown ? (pnl > 0 ? "+" : "") + pnl.toFixed(3) + " " + position.dstCurrency : "نامشخص"}</b>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400" dir="ltr">{percentKnown ? (pnlPercent > 0 ? "+" : "") + pnlPercent.toFixed(2) + "%" : "—"} · هزینه تمدید: {value(position.extensionFee)} {position.dstCurrency}</p>
+            <p className="mt-1 text-[10px] text-slate-400" dir="ltr">{percentKnown ? (pnlPercent > 0 ? "+" : "") + pnlPercent.toFixed(2) + "%" : "—"} · هزینه تمدید: {value(quote?.extension_fee ?? position.extensionFee)} {position.dstCurrency}</p>
             <p className="mt-2 text-[10px] leading-5 text-amber-200/90">این عدد برآورد نوبیتکس است، نه سود قطعی خروج. نتیجه نهایی به قیمت اجرا و کارمزد بستگی دارد.</p>
           </div>
 
