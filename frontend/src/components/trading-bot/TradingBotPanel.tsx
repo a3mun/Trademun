@@ -1084,7 +1084,7 @@ export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
   const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("table");
-  const [mainPositionDisplayMode, setMainPositionDisplayMode] = useState<"table" | "cards">("table");
+  const [mainPositionDisplayMode, setMainPositionDisplayMode] = useState<"table" | "cards">("cards");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
@@ -2731,6 +2731,7 @@ export function TradingBotPanel() {
       } else if (activeBotView === "settings") {
         void loadPaperRiskSettings();
         void loadPaperExecutionCosts();
+        void loadPaperDailyRisk();
       }
     });
     return () => { cancelled = true; };
@@ -3973,7 +3974,7 @@ export function TradingBotPanel() {
                   ))}
                 </div> : null}
                 {mainPositionDisplayMode === "table" ? <div className="main-positions-table max-w-full overflow-x-auto rounded-lg border border-white/[0.07]">
-                  <table className="w-full min-w-[720px] table-fixed table-auto border-collapse text-right text-[11px]">
+                  <table className="w-full min-w-[1480px] table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
                         <th className="whitespace-nowrap px-3 py-3">منبع</th><th className="whitespace-nowrap px-3 py-3">شناسه</th>
