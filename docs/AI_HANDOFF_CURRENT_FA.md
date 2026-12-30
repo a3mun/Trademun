@@ -1,5 +1,14 @@
 # تحویل جاری پروژه Trademun
-## مرحله 23
+## Step 24
+
+- Step 24 (Category 1 low-risk bandwidth quick wins — no Redis, no second DB, no Forex/protected-path edits):
+  - `dde852a`: `core/nobitex_ws.py` — added `NOBITEX_REST_ORDERBOOK_STALE_SECONDS = 15.0` for already-bootstrapped `exchange_last_update` books (keeps `5.0s` immediate bootstrap for missing books) and explicit `"Accept-Encoding": "gzip, deflate"` on bulk `/v3/orderbook/all` requests.
+  - `57cd3ac`: `core/nobitex_fetcher.py` — added `"Accept-Encoding": "gzip, deflate"` to `HEADERS`.
+  - `ff8339e`: `frontend/src/lib/hooks/useDataLoop.ts` — paused background `POST /analyze/multi-stream` interval polling while `document.visibilityState === "hidden"` (resumes immediately on `visibilitychange`).
+  - `7657ef9`: `tests/test_step24_bandwidth_quick_wins.py` — regression tests for all 3 Category 1 optimizations.
+- Category 2 (awaiting owner approval before touching): duplicate Nobitex WS + bulk REST fallback running in both `api/main.py` (line 154) and `api/scheduler_worker.py` (line 999); and `services/data_service.py` line 494 rejecting fresh WS orderbooks when last trade > 5s.
+
+##  مرحله 23
 
 - `b751d25`: `frontend/src/app/globals.css` — added explicit CSS Grid rules for `[data-trading-bot="true"] [data-bot-section="dashboard-svg-strip"]` (2x2 mobile, 4 equal columns side-by-side at `min-width: 1024px`) so the 4 Status tab inline SVG cards render horizontally instead of stacking vertically.
 - `129c11c`: `tests/test_main_step23_svg_grid_css.py` — regression test asserting the explicit CSS grid rule and `dashboard-svg-strip` section marker.
