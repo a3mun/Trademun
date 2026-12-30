@@ -3,7 +3,14 @@
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
-## مرحله 21
+ ## مرحله 22
+
+- `9f21a7c`: `api/routers/trading_bot.py` — relaxed read-only GET rate limits (`wallets`: `30/120s`, `positions`: `30/120s`, `main/opportunities`: `12/60s` user / `60/3600s` IP, `margin-markets`: `12/60s` user / `60/3600s` IP) to eliminate 429 on normal tab switching; write/order/mutation limits untouched.
+- `86f15b9`: `frontend/src/components/trading-bot/TradingBotOverview.tsx` — switched from non-existent `/account/balances` to real **`/trading-bot/account/wallets`** reading `wallet_totals_usdt`, and filtered open positions strictly to bot-managed positions (`is_bot` / `bot_managed` / `source` / `trademun`).
+- `d446f3a`: `frontend/src/components/trading-bot/TradingBotDashboardCard.tsx` — simplified to ultra-minimal height-matched card matching sibling cards (`ربات معامله‌گر`, `فعال`/`غیرفعال`, remaining days / `نامحدود`), removing extra rows & wasted dashboard fetches.
+- `6c01ea4`, `8dc78c7`, `bfef8f2`, `feca068`, `2e76d3a`: added `tests/test_main_step22_minimal_card_wallets_ratelimit.py` and aligned Steps 17–20 assertions.
+
+ ## مرحله 21
 - `22f4c4b`: `frontend/src/components/trading-bot/TradingBotOverview.tsx` — wired live `/trading-bot/main/gate-status`, `/trading-bot/account/balances`, and `/trading-bot/account/positions` fallbacks so `ارزش کل دارایی` and `موقعیت تعهدی باز` show real numbers when connected, and `وضعیت اجرا` dynamically switches between **نیمه‌خودکار · تأیید دستی** and **فقط‌خواندنی**.
 - `0c5f54f`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — aligned `dashboard-svg-strip` to `mt-1 grid w-full min-w-0 grid-cols-2 gap-3 lg:grid-cols-4` matching `TradingBotOverview.tsx`, and localized visible `allowlist:` to `لیست مجاز:`.
 - `006e8c1`, `778fa34`, `93ee7e8`: `tests/test_main_step21_overview_sync.py` and updated `lg:grid-cols-4` assertions in Steps 19/20.
