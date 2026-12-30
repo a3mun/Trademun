@@ -11,25 +11,19 @@
 - توسعه مسیر حساب اصلی نیمه‌خودکار با مجوزهای API Key برابر `READ` و `TRADE` در دامنه کار است؛ `WITHDRAW` و انتقال وجه هرگز درخواست یا فعال نشوند. تا وقتی چرخه ارسال سفارش، تأیید صریح کاربر، preflight، audit، Fill/Position reconciliation و حفاظت OCO کامل و آزموده نشده‌اند، هیچ سفارش واقعی اجرا نشود و `execution_authorized=false` / `live_orders_enabled=false` حفظ شوند.
 - سرور، Production DB، env و سرویس‌های Production خارج از دامنه‌اند.
 
-## Current Branch Snapshot (`276c081` docs-only HEAD; implementation `a971941`, 2026-12-28)
+## وضعیت زنده شاخه — 2026-12-30
 
-- **Branch / PR**: `fix/paper-quote-exit-local-worker`, PR #18 **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`; base divergence untouched.
-- **Latest branch HEAD**: `276c08148c1b67f3a0a8667be1288641b68d5ed0` (documentation-only handoff sync); **latest verified implementation SHA**: `a97194159eddd31c173d53a9e33dc478a00b9605`.
-- **Safety locks**: `execution_authorized=False`, `live_orders_enabled=False`, `mode="semi_auto"`, `manual_approval_required=True`, `withdrawals_enabled=False`; no live orders, withdrawals, internal transfers, merge or deploy.
-- **Completed implementation**:
-  - Zibal cleanup validates `PaymentRequest.amount` in Toman against exact gateway Rial (`amount * 10`); invalid/mismatched amounts go to `needs_review`.
-  - Zibal callback uses `SELECT ... FOR UPDATE`; transient Verify errors remain `pending`; ambiguous amount/activation failure go to `needs_review`; success is idempotent.
-  - OTP attempt count is persisted with SQLite/PostgreSQL migrations; fifth incorrect code invalidates the OTP.
-  - Paper Quote Exit performs a rate-limited REST orderbook refresh when WS data is stale/missing; only exchange `lastUpdate` is accepted. Last valid quote time is persisted and exposed in the trading-bot panel.
-  - Axios `1.23.0`; transitive `es-toolkit 1.53.1`, `postcss-selector-parser 7.1.8`, `semver 6.3.2/7.8.6`; `npm audit --audit-level=high` reports **0 vulnerabilities**. No direct `es-toolkit` import exists.
-  - Admin payment queue shows `needs_review` and its reason; approve/reject controls are disabled until manual review. Broadcast deletion has a confirmation button.
-- **Latest green CI**: Trading bot foundation validation #6341, Run ID `52289537119` (6/6 checks passed on docs-only HEAD); Graphify #2654, Run ID `52289537080`, passed. Implementation CI #6340, Run ID `52288887059`, passed all 6 checks: Backend Ubuntu/Windows each `1508 passed, 5 skipped, 14 warnings`; Signal Analytics `735 passed` + cost ledger `8 passed`; PostgreSQL integration `5 passed` and restore `29/29` tables; Frontend Lint/Build and npm audit passed; Deployment Audit passed.
-- **Skip explanation**: 5 tests skipped in each general Backend job require a dedicated PostgreSQL URL; all 5 run in `shared-cache-postgres-integration`.
-- **Not runtime-proven**: Issue #17 Stop Loss trigger → close → fill → event/persistence, partial fill/retry, WS outage/reconnect, crash/restart recovery. `uvicorn api.main` starts HTTP API only; `api.scheduler_worker` is a separate process. Current `AGENTS.md` prohibits the agent from running local API/Worker/Scheduler processes.
-- **Approval gates**: UI redesign and real manual-trade plan require owner approval. No automatic live trading is implemented.
-- **Production untouched**: no changes to server/DB, `main`, PR base or deployment; PR #18 remains OPEN and Draft.
+- مخزن: `a3mun/Trademun`؛ شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`.
+- آخرین HEAD تأییدشده هنگام این بازبینی: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`.
+- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` با SHA `4d5ca1f59edff60ddc97f8258157d48410bc5461`. GitHub وضعیت `mergeable=false` و `mergeable_state=dirty` گزارش می‌کند؛ تعارض عمداً حل‌نشده باقی می‌ماند.
+- اعتبارسنجی همین HEAD: [Trading bot foundation validation — Run 52734562734](https://github.com/a3mun/Trademun/actions/runs/52734562734)، هر ۷ Job موفق؛ [Graphify — Run 52734562712](https://github.com/a3mun/Trademun/actions/runs/52734562712)، موفق.
+- آخرین تغییر کد در این HEAD: اصلاح پارامتر `Request` در ذخیره تنظیمات حساب اصلی و کم‌کردن لاگ روتین بک‌آپ؛ خطای بک‌آپ یک لاگ کوتاه بدون traceback می‌دهد و موفقیت عادی بک‌آپ لاگ پرتکرار ندارد.
+- مسیر نیمه‌خودکار حساب اصلی در کد شامل `POST /main/manual-entry` و `POST /main/close-position` است؛ هر دو به فلگ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` و تأیید دستی وابسته‌اند. فلگ در نبود مقدار صریح فعال، پیش‌فرض خاموش است. این مستندات هیچ مجوزی برای فعال‌کردن آن یا ارسال سفارش واقعی ایجاد نمی‌کنند.
+- قفل‌های پایه: `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`. برداشت و انتقال وجه ممنوع است. پیش از هر سفارش واقعی، مجوز صریح مالک و تأیید جداگانه کاربر لازم است؛ تست CI سفارش واقعی اجرا نمی‌کند.
+- Issue #17 همچنان باز است. تست‌های کد و PostgreSQL در CI، اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و بازیابی واقعی Worker/WebSocket را اثبات نمی‌کنند.
+- هیچ تغییری در `main`، سرور، Production DB، env یا سرویس Production انجام نشده است. هیچ Merge، rebase، retarget یا Deploy انجام نشود.
+- اعداد تست، جزئیات jobها و هر وضعیت پویا را پیش از استفاده مجدد از GitHub همان SHA بخوانید؛ این snapshot با تغییر HEAD منقضی می‌شود.
 
----
 ## مجوز اجرای مستقل مرحله بعد — 2026-12-28
 
 مالک صریحاً به عامل هوش مصنوعی اجازه داده است که موارد زیر را روی شاخه کاری مجاز، از ابتدا تا انتها بررسی، اصلاح، تست، مستندسازی و Commit کند؛ برای هر فایل یا هر گام کوچک تأیید جداگانه نخواهد.
