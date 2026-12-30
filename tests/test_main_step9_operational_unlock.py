@@ -27,7 +27,7 @@ def _make_client(*, authenticated: bool = True) -> TestClient:
 
     app.dependency_overrides[trading_bot.get_session] = _fake_session
     if authenticated:
-        user = SimpleNamespace(id="user-1", is_admin=True)
+        user = SimpleNamespace(id=1, is_admin=True)
         app.dependency_overrides[trading_bot.get_current_user_detached] = lambda: user
         app.dependency_overrides[trading_bot.require_bot_subscription] = lambda: user
     return TestClient(app)
