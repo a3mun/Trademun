@@ -53,8 +53,8 @@ def normalize_main_trading_settings(
         margin = allocation * margin_percentage / Decimal("100")
     else:
         margin = _decimal(payload.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
-    risk = _decimal(payload.get("risk_per_trade_pct", "1.5"), "risk_per_trade_pct", positive=True)
-    daily_loss = _decimal(payload.get("max_daily_loss_pct", "6"), "max_daily_loss_pct", positive=True)
+    risk = _decimal(payload.get("risk_per_trade_pct", "1.25"), "risk_per_trade_pct", positive=True)
+    daily_loss = _decimal(payload.get("max_daily_loss_pct", "5.5"), "max_daily_loss_pct", positive=True)
     fee = _decimal(payload.get("fee_rate", "0.0013"), "fee_rate")
     slippage = _decimal(payload.get("slippage_rate", "0.0005"), "slippage_rate")
 
@@ -71,7 +71,7 @@ def normalize_main_trading_settings(
 
     max_positions = payload.get("max_concurrent_positions", 4)
     max_daily_entries = payload.get("max_daily_trades", 8)
-    max_leverage = _decimal(payload.get("max_leverage", 4), "max_leverage", positive=True)
+    max_leverage = _decimal(payload.get("max_leverage", 5), "max_leverage", positive=True)
     requested_risk_profile = payload.get("risk_profile")
     risk_profile = (
         str(requested_risk_profile).strip().lower()
