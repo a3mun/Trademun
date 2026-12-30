@@ -38,6 +38,20 @@ class _FakeNobitexClient:
         self._granted_permissions = permissions
         self.calls: list[tuple[int, dict]] = []
 
+    def list_positions(self, *, status="active", **_kwargs):
+        assert status == "active"
+        return {
+            "status": "ok",
+            "hasNext": False,
+            "positions": [{
+                "id": 456,
+                "srcCurrency": "btc",
+                "dstCurrency": "usdt",
+                "status": "Open",
+                "delegatedAmount": "0.01",
+            }],
+        }
+
     def close_position(self, position_id: int, **kwargs):
         self.calls.append((position_id, kwargs))
         return {"status": "ok", "positionId": position_id}
