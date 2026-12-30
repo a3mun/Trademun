@@ -5486,7 +5486,7 @@ def main_manual_entry(
 ) -> dict[str, Any]:
     """Gated live manual entry using server-fetched account and market snapshots."""
     from datetime import datetime, timedelta, timezone
-    from decimal import Decimal, ROUND_HALF_UP
+    from decimal import Decimal
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_orchestrator import (
         load_main_manual_gate_policy_from_env,
