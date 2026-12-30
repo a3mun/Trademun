@@ -3767,6 +3767,7 @@ export function TradingBotPanel() {
               value={toRiskProfileId(mainSettingsDraft.risk_profile)}
               autoLeverage={mainAutoLeverage}
               onAutoLeverageChange={setMainAutoLeverage}
+              leverageStep={Number(mainSettingsDraft.max_leverage) || 5}
               onChange={(profile, preset) =>
                 setMainSettingsDraft((v) =>
                   v
@@ -4462,6 +4463,7 @@ export function TradingBotPanel() {
                   value={toRiskProfileId(paperRiskDraft.risk_profile)}
                   autoLeverage={paperAutoLeverage}
                   onAutoLeverageChange={setPaperAutoLeverage}
+                  leverageStep={Number(paperRiskDraft.max_leverage) || 5}
                   onChange={(profile, preset) =>
                     setPaperRiskDraft((v) => ({
                       ...v,
