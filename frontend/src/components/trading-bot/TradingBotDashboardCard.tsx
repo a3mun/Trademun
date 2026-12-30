@@ -182,12 +182,6 @@ export function TradingBotDashboardCard({
           </span>
         </span>
       </span>
-      <span className="mt-2 flex w-full flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[9px] font-medium text-slate-300">
-        <span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#e2c17e]">5× پیش‌فرض · سقف 10×</span>
-        <span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]">4/8 هم‌زمان</span>
-        <span className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 tabular-nums text-[#d6ad60]">8/15 روزانه</span>
-        <span dir="ltr" className="inline-flex items-center rounded-md border border-[#d6ad60]/20 bg-slate-900/80 px-1.5 py-0.5 font-mono tabular-nums text-slate-300">15m / 1h</span>
-      </span>
       {error && !guest ? <span role="status" className="mt-1 block text-right text-[9px] leading-4 text-amber-200">{error}</span> : null}
     </button>
   );
