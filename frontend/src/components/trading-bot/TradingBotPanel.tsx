@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
 import MainOrderDryRunModal from "./MainOrderDryRunModal";
+import RiskProfileSlider, { type RiskProfileId } from "./RiskProfileSlider";
 import ExternalPositionCloseDialog, { type ExternalNobitexPosition, type ExternalPositionCloseQuote } from "./ExternalPositionCloseDialog";
 import type { MainDryRunPreflightSummary } from "./MainOrderDryRunModal";
 import { api } from "@/lib/api";
@@ -597,6 +598,11 @@ function percentToRate(percent: string): string {
   return (Number(percent) / 100).toFixed(10).replace(/\.?0+$/, "") || "0";
 }
 
+const toRiskProfileId = (value: "conservative" | "aggressive" | "high_leverage"): RiskProfileId =>
+  value === "conservative" ? "conservative" : value === "high_leverage" ? "aggressive" : "balanced";
+const fromRiskProfileId = (value: RiskProfileId): "conservative" | "aggressive" | "high_leverage" =>
+  value === "conservative" ? "conservative" : value === "aggressive" ? "high_leverage" : "aggressive";
+
 function LockedFloatingLeverageOption() {
   return (
     <div className="rounded-xl border border-dashed border-slate-500/20 bg-[#0b1722] p-3" aria-label="اهرم خودکار شناور؛ در حال توسعه">
@@ -696,7 +702,7 @@ function errorText(detail: unknown): string {
     main_margin_exceeds_allocation: "حداکثر مارجین هر موقعیت نمی‌تواند از بودجه معاملات اصلی بیشتر باشد.",
     main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد.",
     main_daily_loss_out_of_range: "حد زیان روزانه معاملات اصلی باید بین 0.5 تا 10 درصد باشد.",
-    main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
+    main_concurrent_position_limit_out_of_range: "حداکثر 8 موقعیت می‌تواند هم‌زمان باز باشد.",
     main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
     main_leverage_limit_out_of_range: "حداکثر اهرم معاملات اصلی بین 1 تا 10 است.",
     main_leverage_half_step_required: "اهرم باید با گام‌های 0.5 انتخاب شود؛ مانند 2.5x.",
@@ -1087,6 +1093,8 @@ export function TradingBotPanel() {
   const [mainPositionDisplayMode, setMainPositionDisplayMode] = useState<"table" | "cards">("table");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
+  const [mainAutoLeverage, setMainAutoLeverage] = useState(false);
+  const [paperAutoLeverage, setPaperAutoLeverage] = useState(false);
 
   useEffect(() => {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -1620,9 +1628,9 @@ export function TradingBotPanel() {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
     const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5.5] : [6, 10];
     const integerLimitsValid = Number.isFinite(Number(mainSettingsDraft.max_leverage)) && Math.abs(Number(mainSettingsDraft.max_leverage) * 2 - Math.round(Number(mainSettingsDraft.max_leverage) * 2)) < 1e-8 && Number(mainSettingsDraft.max_leverage) >= leverageRange[0] && Number(mainSettingsDraft.max_leverage) <= leverageRange[1]
-      && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 5
-      && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 10;
-    if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 5 و ورود روزانه 1 تا 10 باشد."); return; }
+      && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 8
+      && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 15;
+    if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 8 و ورود روزانه 1 تا 15 باشد."); return; }
     if (mainSettingsDraft.symbols.length < 1 || mainSettingsDraft.symbols.length > 10 || new Set(mainSettingsDraft.symbols).size !== mainSettingsDraft.symbols.length) { setError("برای هماهنگی با اسکن دمو، بین 1 تا 10 نماد یکتا انتخاب کنید."); return; }
     if (mainSettingsDraft.timeframes.length < 1 || mainSettingsDraft.timeframes.length > 3 || new Set(mainSettingsDraft.timeframes).size !== mainSettingsDraft.timeframes.length) { setError("بین 1 تا 3 بازه زمانی یکتا انتخاب کنید."); return; }
     const feePct = normalizeRatePercent(mainSettingsDraft.fee_rate, 10);
@@ -1630,7 +1638,7 @@ export function TradingBotPanel() {
     if (feePct === null || slippagePct === null) { setError("کارمزد هر سمت باید بین صفر تا 10٪ و لغزش خروج بین صفر تا 5٪ باشد."); return; }
     const riskPerTrade = Number(mainSettingsDraft.risk_per_trade_pct);
     const dailyLossLimit = Number(mainSettingsDraft.max_daily_loss_pct);
-    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2) { setError("ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد."); return; }
+    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2.5) { setError("ریسک هر موقعیت اصلی باید بین 0.1 تا 2.5 درصد باشد."); return; }
     if (!Number.isFinite(dailyLossLimit) || dailyLossLimit < 0.5 || dailyLossLimit > 10 || riskPerTrade * Number(mainSettingsDraft.max_concurrent_positions) > dailyLossLimit) { setError("حد زیان روزانه باید بین 0.5 تا 10 درصد باشد و مجموع ریسک موقعیت‌های هم‌زمان را پوشش دهد."); return; }
     if (mainSettingsDraft.risk_profile === "high_leverage" && mainSettingsDraft.risk_acknowledged !== true) { setError("برای انتخاب اهرم 6 تا 10، تأیید ریسک اهرم بالا الزامی است."); return; }
     setMainSettingsSaving(true);
@@ -3755,6 +3763,25 @@ export function TradingBotPanel() {
               <p className="mt-2 text-xs font-semibold text-[#e2c17e]" dir="ltr">{Number.isFinite(mainMarginPreviewUsdt) && mainMarginPreviewUsdt > 0 ? `سقف محاسبه‌شده: ${displayUsdtAmount(mainMarginPreviewUsdt)} USDT` : "مقدار قابل محاسبه نیست"}</p>
               <p className="mt-1 text-[10px] leading-5 text-slate-500">سقف وجه تضمین با بودجه اختصاص‌یافته محاسبه می‌شود؛ سرور هنگام ذخیره آن را دوباره اعتبارسنجی می‌کند.</p>
             </div>
+            <RiskProfileSlider
+              value={toRiskProfileId(mainSettingsDraft.risk_profile)}
+              autoLeverage={mainAutoLeverage}
+              onAutoLeverageChange={setMainAutoLeverage}
+              onChange={(profile, preset) =>
+                setMainSettingsDraft((v) =>
+                  v
+                    ? {
+                        ...v,
+                        risk_profile: fromRiskProfileId(profile),
+                        max_leverage: preset.maxLeverage,
+                        risk_per_trade_pct: String(preset.riskPerTradePct),
+                        max_daily_loss_pct: String(preset.maxDailyLossPct),
+                        risk_acknowledged: profile === "aggressive" ? false : v.risk_acknowledged,
+                      }
+                    : v,
+                )
+              }
+            >
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <label className="text-xs text-slate-400">میزان ریسک
                 <select value={mainSettingsDraft.risk_profile} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_profile:e.target.value as MainTradingSettings["risk_profile"], max_leverage:e.target.value === "high_leverage" ? 6 : e.target.value === "aggressive" ? 5 : 3, risk_acknowledged:false}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="conservative">محتاطانه · 1 تا 3 برابر</option><option value="aggressive">ریسک‌پذیر · 3 تا 5.5 برابر</option><option value="high_leverage">اهرم بالا · 6 تا 10 برابر</option></select>
@@ -3765,14 +3792,13 @@ export function TradingBotPanel() {
                 <div className="mt-1 flex justify-between text-[10px] text-slate-500" dir="ltr"><span>{mainSettingsDraft.risk_profile === "conservative" ? "1x" : mainSettingsDraft.risk_profile === "aggressive" ? "3x" : "6x"}</span><span>{mainSettingsDraft.risk_profile === "conservative" ? "3x" : mainSettingsDraft.risk_profile === "aggressive" ? "5.5x" : "10x"}</span></div>
                 <p className="mt-2 text-[10px] leading-5 text-slate-500">سقف واقعی هر نماد، جهت و ظرفیت حساب نوبیتکس می‌تواند کمتر از این مقدار باشد.</p>
               </div>
-              {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
               <div className="mt-2"><LockedFloatingLeverageOption /></div>
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-[#0d1b27] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.risk_per_trade_pct}%</b></div>
               
-              <input aria-label="ریسک هر موقعیت اصلی" type="range" min="0.1" max="2" step="0.1" value={Math.min(2,Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1))} onChange={(e) => setMainSettingsDraft(v => {if(!v)return v;const risk=Number(e.target.value);const required=risk*Number(v.max_concurrent_positions);return {...v,risk_per_trade_pct:e.target.value,max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
-              <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1,1.5,2].map(value=><button key={value} type="button" aria-pressed={Number(mainSettingsDraft.risk_per_trade_pct)===value} onClick={()=>setMainSettingsDraft(v=>{if(!v)return v;const required=value*Number(v.max_concurrent_positions);return {...v,risk_per_trade_pct:String(value),max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className={Number(mainSettingsDraft.risk_per_trade_pct)===value?"rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]":"rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
+              <input aria-label="ریسک هر موقعیت اصلی" type="range" min="0.1" max="2.5" step="0.1" value={Math.min(2.5,Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1))} onChange={(e) => setMainSettingsDraft(v => {if(!v)return v;const risk=Number(e.target.value);const required=risk*Number(v.max_concurrent_positions);return {...v,risk_per_trade_pct:e.target.value,max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
+              <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1.5,2,2.5].map(value=><button key={value} type="button" aria-pressed={Number(mainSettingsDraft.risk_per_trade_pct)===value} onClick={()=>setMainSettingsDraft(v=>{if(!v)return v;const required=value*Number(v.max_concurrent_positions);return {...v,risk_per_trade_pct:String(value),max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className={Number(mainSettingsDraft.risk_per_trade_pct)===value?"rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]":"rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">حد زیان روزانه</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.max_daily_loss_pct}%</b></div>
@@ -3783,12 +3809,14 @@ export function TradingBotPanel() {
             <div className="rounded-lg border border-sky-400/15 bg-sky-400/[0.035] p-3 text-[11px] leading-5 text-slate-300 sm:col-span-2"><p className="font-semibold text-slate-100">ارتباط محدودیت‌های ریسک</p><p className="mt-1 text-slate-400">ریسک هر معامله × تعداد معاملات هم‌زمان = حداقل سقف زیان روزانه</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"><div><span className="block text-slate-500">حداقل زیان روزانه لازم</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(mainAggregateRiskPct) ? `${mainAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div><span className="block text-slate-500">سقف انتخابی شما</span><b className="font-mono text-white" dir="ltr">{mainSettingsDraft.max_daily_loss_pct}%</b></div></div></div>
             <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">حداکثر موقعیت‌های هم‌زمان</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.max_concurrent_positions}</b></div>
-              <input aria-label="حداکثر موقعیت‌های هم‌زمان اصلی" type="range" min="1" max={Math.max(1,Math.min(5,Math.floor(10/Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1))))} step="1" value={Math.min(Math.max(1,Math.min(5,Math.floor(10/Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1)))),Math.max(1,Number(mainSettingsDraft.max_concurrent_positions)||1))} onChange={(e)=>setMainSettingsDraft(v=>{if(!v)return v;const positions=Number(e.target.value);const required=Number(v.risk_per_trade_pct)*positions;return {...v,max_concurrent_positions:positions,max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
-              <p className="mt-1 text-[10px] leading-5 text-slate-500">حداکثر 5 موقعیت؛ سقف قابل انتخاب با توجه به ریسک هر موقعیت محدود می‌شود.</p>
+              <input aria-label="حداکثر موقعیت‌های هم‌زمان اصلی" type="range" min="1" max={Math.max(1,Math.min(8,Math.floor(10/Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1))))} step="1" value={Math.min(Math.max(1,Math.min(8,Math.floor(10/Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1)))),Math.max(1,Number(mainSettingsDraft.max_concurrent_positions)||1))} onChange={(e)=>setMainSettingsDraft(v=>{if(!v)return v;const positions=Number(e.target.value);const required=Number(v.risk_per_trade_pct)*positions;return {...v,max_concurrent_positions:positions,max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
+              <p className="mt-1 text-[10px] leading-5 text-slate-500">حداکثر 8 موقعیت؛ سقف قابل انتخاب با توجه به ریسک هر موقعیت محدود می‌شود.</p>
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3"><label className="text-xs text-slate-400">حداکثر ورود در روز (معامله بسته‌شده از سهمیه کم نمی‌کند)
-              <select value={mainSettingsDraft.max_daily_trades} onChange={(e)=>setMainSettingsDraft(v=>v?({...v,max_daily_trades:Number(e.target.value)}):v)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-sm text-white" dir="ltr">{Array.from({length:10},(_,i)=>i+1).map(value=><option key={value} value={value}>{value}</option>)}</select>
+              <select value={mainSettingsDraft.max_daily_trades} onChange={(e)=>setMainSettingsDraft(v=>v?({...v,max_daily_trades:Number(e.target.value)}):v)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-sm text-white" dir="ltr">{Array.from({length:15},(_,i)=>i+1).map(value=><option key={value} value={value}>{value}</option>)}</select>
             </label></div>
+            </RiskProfileSlider>
+            {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100 sm:col-span-2"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p></div>
               <div className="mt-2 grid grid-cols-1 items-start gap-2 lg:grid-cols-3">
@@ -4430,12 +4458,21 @@ export function TradingBotPanel() {
                     ))}
                   </div>
                 )}
-                {paperRiskDraft.risk_profile === "high_leverage" && (
-                  <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100">
-                    <input type="checkbox" checked={paperRiskDraft.risk_acknowledged} onChange={(event) => setPaperRiskDraft((current) => ({ ...current, risk_acknowledged: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
-                    <span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. ربات بازار را پایش و فرصت‌ها را رتبه‌بندی می‌کند؛ تغییر ناگهانی شرایط بازار، لغزش قیمت، کمبود نقدشوندگی یا خروج بازار از الگوی تحلیلی می‌تواند زیان سنگین یا از دست رفتن کل وجه تضمین ایجاد کند. سود تضمین نمی‌شود.</span>
-                  </label>
-                )}
+                <RiskProfileSlider
+                  value={toRiskProfileId(paperRiskDraft.risk_profile)}
+                  autoLeverage={paperAutoLeverage}
+                  onAutoLeverageChange={setPaperAutoLeverage}
+                  onChange={(profile, preset) =>
+                    setPaperRiskDraft((v) => ({
+                      ...v,
+                      risk_profile: fromRiskProfileId(profile),
+                      max_leverage: preset.maxLeverage,
+                      risk_per_trade_pct: String(preset.riskPerTradePct),
+                      max_daily_loss_pct: String(preset.maxDailyLossPct),
+                      risk_acknowledged: profile === "aggressive" ? false : v.risk_acknowledged,
+                    }))
+                  }
+                >
                 <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -4468,9 +4505,9 @@ export function TradingBotPanel() {
                     <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{paperRiskDraft.risk_per_trade_pct.trim() ? paperRiskDraft.risk_per_trade_pct + "%" : "—"}</b></div>
                       
-                      <input aria-label="ریسک هر موقعیت" type="range" min="0.1" max="2" step="0.1" value={Math.min(2,Math.max(0.1,Number(paperRiskDraft.risk_per_trade_pct)||1))} onChange={(e) => setPaperRiskDraft((v) => {const risk=Number(e.target.value);return {...v,risk_per_trade_pct:e.target.value,max_daily_loss_pct:String(Math.max(0.5,risk*Number(v.max_concurrent_positions)))};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
-                      <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1,1.5,2].map((value) => <button key={value} type="button" aria-pressed={Number(paperRiskDraft.risk_per_trade_pct)===value} onClick={() => setPaperRiskDraft((v) => ({...v,risk_per_trade_pct:String(value),max_daily_loss_pct:String(Math.max(0.5,value*Number(v.max_concurrent_positions)))}))} className={Number(paperRiskDraft.risk_per_trade_pct)===value ? "rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]" : "rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
-                      <p className="mt-2 text-[10px] text-slate-500">محدوده مجاز فعلی: 0.1 تا 2٪؛ برای شروع 1٪ گزینه متعادل‌تری است.</p>
+                      <input aria-label="ریسک هر موقعیت" type="range" min="0.1" max="2.5" step="0.1" value={Math.min(2.5,Math.max(0.1,Number(paperRiskDraft.risk_per_trade_pct)||1))} onChange={(e) => setPaperRiskDraft((v) => {const risk=Number(e.target.value);return {...v,risk_per_trade_pct:e.target.value,max_daily_loss_pct:String(Math.max(0.5,risk*Number(v.max_concurrent_positions)))};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
+                      <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1.5,2,2.5].map((value) => <button key={value} type="button" aria-pressed={Number(paperRiskDraft.risk_per_trade_pct)===value} onClick={() => setPaperRiskDraft((v) => ({...v,risk_per_trade_pct:String(value),max_daily_loss_pct:String(Math.max(0.5,value*Number(v.max_concurrent_positions)))}))} className={Number(paperRiskDraft.risk_per_trade_pct)===value ? "rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]" : "rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
+                      <p className="mt-2 text-[10px] text-slate-500">محدوده مجاز فعلی: 0.1 تا 2.5٪؛ برای شروع 1٪ گزینه متعادل‌تری است.</p>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">موقعیت‌های باز هم‌زمان</p><b className="font-mono text-lg text-white" dir="ltr">{paperRiskDraft.max_concurrent_positions === "" ? "—" : paperRiskDraft.max_concurrent_positions}</b></div>
@@ -4489,6 +4526,13 @@ export function TradingBotPanel() {
                     </label>
                   </div>
                 </div>
+                </RiskProfileSlider>
+                {paperRiskDraft.risk_profile === "high_leverage" && (
+                  <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100">
+                    <input type="checkbox" checked={paperRiskDraft.risk_acknowledged} onChange={(event) => setPaperRiskDraft((current) => ({ ...current, risk_acknowledged: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
+                    <span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. ربات بازار را پایش و فرصت‌ها را رتبه‌بندی می‌کند؛ تغییر ناگهانی شرایط بازار، لغزش قیمت، کمبود نقدشوندگی یا خروج بازار از الگوی تحلیلی می‌تواند زیان سنگین یا از دست رفتن کل وجه تضمین ایجاد کند. سود تضمین نمی‌شود.</span>
+                  </label>
+                )}
                 <label className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs leading-5 text-slate-300">
                   <input
                     type="checkbox"
@@ -5263,7 +5307,7 @@ export function TradingBotPanel() {
         onClose={dismissExternalPositionClose}
         onConfirm={confirmExternalPositionClose}
       />
-          <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
+          <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} availableMarginUsdt={typeof dryRunPlan?.available_margin_usdt === "string" || typeof dryRunPlan?.available_margin_usdt === "number" ? dryRunPlan.available_margin_usdt : (walletTotalsUsdt?.margin_active_usdt ?? null)} minNotionalUsdt={typeof dryRunPlan?.min_notional_usdt === "string" || typeof dryRunPlan?.min_notional_usdt === "number" ? dryRunPlan.min_notional_usdt : null} insufficientMargin={dryRunPlan?.insufficient_margin === true} />
       </div>
     </section>
   );
