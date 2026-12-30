@@ -1088,6 +1088,27 @@ def mark_main_order_submitted(
     return order
 
 
+def mark_main_order_rejected(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    error_code: str,
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    """Persist a definitive pre-submission rejection after the durable claim."""
+    return _transition(
+        session,
+        order_id=order_id,
+        user_id=user_id,
+        expected={SUBMITTING},
+        target=REJECTED,
+        event_type="entry_order_rejected",
+        error_code=error_code,
+        now=now,
+    )
+
+
 def _transition(
     session: Session, *, order_id: int, user_id: int, expected: set[str],
     target: str, event_type: str, error_code: str | None = None,
