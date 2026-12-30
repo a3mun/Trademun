@@ -94,7 +94,7 @@ def test_step20_no_duplicate_wallet_strip_closed_at_grid_and_no_main_leak():
         REPO_ROOT / "frontend" / "src" / "components" / "trading-bot" / "TradingBotPanel.tsx"
     ).read_text(encoding="utf-8")
     assert "موجودی واقعی کیف پول نوبیتکس (آزاد)" not in panel_src
-    assert "md:grid-cols-4" in panel_src
+    assert "lg:grid-cols-4" in panel_src
     assert "هنوز معامله بسته‌شده‌ای ثبت نشده" in panel_src
     assert "تاریخ بسته‌شدن" in panel_src
     assert "trade.closed_at" in panel_src
