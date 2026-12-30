@@ -582,3 +582,53 @@ def test_nightly_cache_maintenance_prunes_resolved_signals_beyond_1000(monkeypat
         assert sum(1 for row in remaining if row.result == "win") == 1000
 
     assert scheduler_worker._last_maintenance_status["signals_pruned"] == 5
+
+
+def test_successful_auto_backup_does_not_emit_routine_log_noise(tmp_path, monkeypatch, caplog):
+    import logging
+    from api import config, database
+    from services import backup
+
+    backup_dir = tmp_path / "data" / "backups"
+    backup_dir.mkdir(parents=True)
+    archive = backup_dir / "Trademun_Backup_20261230_030000.sql.gz"
+    archive.write_bytes(b"verified-backup")
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(database, "engine", object())
+    monkeypatch.setattr(database, "is_sqlite", False)
+    monkeypatch.setattr(backup, "create_compressed_database_backup", lambda *args: archive)
+    scheduler_worker._last_backup_status.update(ok=None, timestamp=None, archive=None, error=None)
+
+    with caplog.at_level(logging.INFO):
+        scheduler_worker.auto_backup()
+
+    assert scheduler_worker._last_backup_status["ok"] is True
+    assert scheduler_worker._last_backup_status["archive"] == archive.name
+    assert not [record for record in caplog.records if "[AutoBackup]" in record.message]
+
+
+def test_failed_auto_backup_emits_one_concise_error_without_traceback(tmp_path, monkeypatch, caplog):
+    import logging
+    from api import config, database
+    from services import backup
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(database, "engine", object())
+    monkeypatch.setattr(database, "is_sqlite", False)
+
+    def fail_backup(*args):
+        raise RuntimeError("sensitive backend details")
+
+    monkeypatch.setattr(backup, "create_compressed_database_backup", fail_backup)
+    scheduler_worker._last_backup_status.update(ok=None, timestamp=None, archive=None, error=None)
+
+    with caplog.at_level(logging.ERROR):
+        scheduler_worker.auto_backup()
+
+    records = [record for record in caplog.records if "[AutoBackup]" in record.message]
+    assert len(records) == 1
+    assert records[0].message == "[AutoBackup] failed (RuntimeError)"
+    assert records[0].exc_info is None
+    assert scheduler_worker._last_backup_status["ok"] is False
+    assert scheduler_worker._last_backup_status["error"] == "RuntimeError"
