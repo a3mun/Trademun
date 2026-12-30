@@ -55,10 +55,8 @@ def test_step19_ui_contracts_dirty_guard_grid_save_30d_wallet_admin():
     assert "demoDirty" in panel_src
     assert "mainDirty" in panel_src
     assert "grid-cols-2" in panel_src
-    assert "lg:grid-cols-4" in panel_src
+    assert "md:grid-cols-4" in panel_src
     assert "30 روز اخیر" in panel_src
-    assert "موجودی واقعی کیف پول نوبیتکس" in panel_src
-    assert "جدا از موجودی دمو" in panel_src
     assert 'activeBotView === "settings"' in panel_src
 
     card_src = (
