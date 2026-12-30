@@ -3846,7 +3846,7 @@ export function TradingBotPanel() {
                           <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         </div>
                       </details>
-                      <Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="mt-3 h-9 w-full border-rose-400/20 bg-rose-500/[0.05] text-[11px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
+                      <Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="mt-3 h-9 w-full border-rose-400/20 bg-rose-500/[0.05] text-[11px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
                     </article>
                   ))}
                 </div> : null}
@@ -3890,7 +3890,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td>
-                          <td className="whitespace-nowrap px-3 py-3"><Button type="button" variant="outline" disabled={mainGateStatus?.execution_authorized !== true || mainGateStatus?.live_orders_enabled !== true} onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 px-2 text-[10px] text-rose-200">بررسی شرایط بستن</Button></td>
+                          <td className="whitespace-nowrap px-3 py-3"><Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 px-2 text-[10px] text-rose-200">بررسی شرایط بستن</Button></td>
                         </tr>
                       ))}
                     </tbody>
