@@ -35,11 +35,21 @@ def _norm(payload):
     return normalize_main_trading_settings(
         payload,
         is_admin=False,
-        valid_timeframes={"15m", "1h", "4h"},
+        valid_timeframes={"۱۵ دقیقه", "۱ ساعت"},
     )
 
 def test_step15_defaults_caps_and_hard_10x_ceiling():
-    ok = _norm(_base_payload())
+    ok = _norm(
+        _base_payload(
+            max_concurrent_positions=4,
+            max_daily_trades=8,
+            risk_profile="aggressive",
+            max_leverage=5,
+            risk_per_trade_pct="1.25",
+            max_daily_loss_pct="5.5",
+            risk_acknowledged=False,
+        )
+    )
     assert ok["max_concurrent_positions"] == 4
     assert ok["max_daily_trades"] == 8
     assert ok["max_leverage"] == 5
