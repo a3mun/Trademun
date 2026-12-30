@@ -1193,7 +1193,7 @@ export function TradingBotPanel() {
   const mainAutoLeverageDirty = mainAutoLeverage !== savedMainAutoLeverage;
   const paperAutoLeverageDirty = paperAutoLeverage !== savedPaperAutoLeverage;
 
-  useEffect(() => {
+  useEffect(() => { const timer = window.setTimeout(() => {
     try {
       const storedMain = window.localStorage.getItem("trademun_main_auto_leverage");
       if (storedMain !== null) {
@@ -1209,7 +1209,7 @@ export function TradingBotPanel() {
       }
     } catch {
       // Ignore storage access errors
-    }
+    } }, 0); return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -1257,7 +1257,7 @@ export function TradingBotPanel() {
   const [mainEntrySubmitting, setMainEntrySubmitting] = useState(false);
   const mainEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [mainOpenOrders, setMainOpenOrders] = useState<Array<{ order_id?: string | number | null; symbol?: string; side?: string; type?: string; price?: string; amount?: string; matched_amount?: string; status?: string; created_at?: string | null; }>>([]);
-  const [mainTradeHistory, setMainTradeHistory] = useState<Array<{ position_id?: string | number | null; symbol?: string; side?: string; leverage?: string; entry_price?: string; exit_price?: string; amount?: string; collateral?: string; realized_pnl?: string; is_estimated_pnl?: boolean; status?: string; closed_at?: string | null; }>>([]); const filteredMainTradeHistory = useMemo(() => { if (tradeHistoryFilter === "all") return mainTradeHistory; const nowMs = Date.now(); const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); const cutoff = tradeHistoryFilter === "today" ? todayStart.getTime() : nowMs - 7 * 24 * 60 * 60 * 1000; return mainTradeHistory.filter((trade) => { if (!trade.closed_at) return false; const ts = new Date(trade.closed_at).getTime(); return Number.isFinite(ts) && ts >= cutoff; }); }, [mainTradeHistory, tradeHistoryFilter]); const tradeHistoryFilteredPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade) => { const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory]); const tradeHistorySelectedPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade, idx) => { const rowId = String(trade.position_id ?? idx); if (!selectedTradeIds.includes(rowId)) return sum; const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory, selectedTradeIds]); const allFilteredTradesSelected = filteredMainTradeHistory.length > 0 && filteredMainTradeHistory.every((trade, idx) => selectedTradeIds.includes(String(trade.position_id ?? idx)));
+  const [mainTradeHistory, setMainTradeHistory] = useState<Array<{ position_id?: string | number | null; symbol?: string; side?: string; leverage?: string; entry_price?: string; exit_price?: string; amount?: string; collateral?: string; realized_pnl?: string; is_estimated_pnl?: boolean; status?: string; closed_at?: string | null; }>>([]); const [tradeFilterNowMs, setTradeFilterNowMs] = useState<number>(0); const filteredMainTradeHistory = useMemo(() => { if (tradeHistoryFilter === "all" || tradeFilterNowMs === 0) return mainTradeHistory; const todayStart = new Date(tradeFilterNowMs); todayStart.setHours(0, 0, 0, 0); const cutoff = tradeHistoryFilter === "today" ? todayStart.getTime() : tradeFilterNowMs - 7 * 24 * 60 * 60 * 1000; return mainTradeHistory.filter((trade) => { if (!trade.closed_at) return false; const ts = new Date(trade.closed_at).getTime(); return Number.isFinite(ts) && ts >= cutoff; }); }, [mainTradeHistory, tradeHistoryFilter, tradeFilterNowMs]); const tradeHistoryFilteredPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade) => { const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory]); const tradeHistorySelectedPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade, idx) => { const rowId = String(trade.position_id ?? idx); if (!selectedTradeIds.includes(rowId)) return sum; const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory, selectedTradeIds]); const allFilteredTradesSelected = filteredMainTradeHistory.length > 0 && filteredMainTradeHistory.every((trade, idx) => selectedTradeIds.includes(String(trade.position_id ?? idx)));
   const [mainReportsScope, setMainReportsScope] = useState<"bot" | "nobitex">("bot");
   const [selectedMainCandidate, setSelectedMainCandidate] = useState<MainOpportunityCandidate | null>(null);
 
@@ -3686,7 +3686,7 @@ export function TradingBotPanel() {
         </>
           ) : (
             <div className="mt-3 rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
-              <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="فیلتر تاریخ معاملات">{([{ id: "all", label: "همه" }, { id: "today", label: "امروز" }, { id: "week", label: "7 روز اخیر" }] as const).map((pill) => (<button key={pill.id} type="button" onClick={() => { setTradeHistoryFilter(pill.id); setSelectedTradeIds([]); }} className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${tradeHistoryFilter === pill.id ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#0b1822] text-slate-300 hover:border-[#d6ad60]/40 hover:text-white"}`}>{pill.label}</button>))}</div>{filteredMainTradeHistory.length === 0 ? (
+              <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="فیلتر تاریخ معاملات">{([{ id: "all", label: "همه" }, { id: "today", label: "امروز" }, { id: "week", label: "7 روز اخیر" }] as const).map((pill) => (<button key={pill.id} type="button" onClick={() => { setTradeFilterNowMs(Date.now()); setTradeHistoryFilter(pill.id); setSelectedTradeIds([]); }} className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${tradeHistoryFilter === pill.id ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#0b1822] text-slate-300 hover:border-[#d6ad60]/40 hover:text-white"}`}>{pill.label}</button>))}</div>{filteredMainTradeHistory.length === 0 ? (
                 <p className="text-xs text-slate-400">معامله تکمیل‌شده‌ای در نوبیتکس یافت نشد.</p>
               ) : (
                 <div className="overflow-x-auto">
