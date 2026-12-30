@@ -2,7 +2,7 @@ from decimal import Decimal
 from pathlib import Path
 import pytest
 
-from services.trading_bot_main_settings import normalize_main_trading_settings
+from services.trading_bot_main_settings import normalize_main_trading_settings, MainTradingSettingsError
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +20,10 @@ def _base_payload(**overrides):
         "risk_per_trade_pct": "1.25",
         "max_daily_loss_pct": "5.5",
         "risk_acknowledged": False,
+        "mode": "semi_auto",
+        "manual_approval_required": True,
+        "withdrawals_enabled": False,
+        "live_orders_enabled": False,
     }
     payload.update(overrides)
     return payload
@@ -55,16 +59,16 @@ def test_step15_defaults_caps_and_hard_10x_ceiling():
     assert maxed["max_concurrent_positions"] == 8
     assert maxed["max_daily_trades"] == 15
 
-    with pytest.raises(ValueError, match="main_concurrent_position_limit_out_of_range"):
+    with pytest.raises((ValueError, MainTradingSettingsError), match="main_concurrent_position_limit_out_of_range"):
         _norm(_base_payload(max_concurrent_positions=9))
 
-    with pytest.raises(ValueError, match="main_daily_entry_limit_out_of_range"):
+    with pytest.raises((ValueError, MainTradingSettingsError), match="main_daily_entry_limit_out_of_range"):
         _norm(_base_payload(max_daily_trades=16))
 
-    with pytest.raises(ValueError, match="main_risk_per_trade_out_of_range"):
+    with pytest.raises((ValueError, MainTradingSettingsError), match="main_risk_per_trade_out_of_range"):
         _norm(_base_payload(risk_per_trade_pct="2.6"))
 
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, MainTradingSettingsError)):
         _norm(
             _base_payload(
                 risk_profile="high_leverage",
