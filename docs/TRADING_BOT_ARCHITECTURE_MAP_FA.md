@@ -2,16 +2,16 @@
 
 > این سند نقشه فنی لایه‌ها، APIها، سرویس‌ها، Workerها و تست‌هاست. برای وضعیت جاری، محدودیت‌های مالک، شاخه مجاز، تاریخچه چت‌ها و چک‌لیست‌های باز، ابتدا `docs/AI_HANDOFF_MASTER_FA.md` و سپس `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید. هر snapshot قدیمی در این سند صرفاً تاریخی است و بر handoff جاری مقدم نیست.
 
-## وضعیت مرجع در 2026-12-28
+## وضعیت مرجع — 2026-12-30
 
-- مخزن: `a3mun/Trademun`; شاخه مجاز `fix/paper-quote-exit-local-worker`; آخرین کد تأییدشده `a97194159eddd31c173d53a9e33dc478a00b9605`.
-- PR #18 همچنان OPEN و DRAFT روی base فعلی `feature/trading-bot-nobitex-v1` است؛ اختلاف base دست‌نخورده مانده است.
-- CI #6340 با ۶/۶ Job سبز: Backend Ubuntu/Windows هرکدام 1508 passed و 5 skipped؛ PostgreSQL integration پنج تست + Restore 29/29؛ Frontend Lint/Build و npm audit صفر آسیب‌پذیری؛ Deployment Audit. Graphify #2653 نیز موفق است.
-- Issue #17 همچنان باز است؛ CI و تست‌های Integration جایگزین اثبات Runtime واقعی Stop Loss نیستند.
-- `uvicorn api.main` فقط HTTP API را اجرا می‌کند؛ `api.scheduler_worker` پردازش جداگانه Scheduler است. طبق `AGENTS.md` عامل نباید پردازش محلی API/Worker/Scheduler را اجرا کند.
-- هیچ merge، rebase، retarget، تغییر main، اجرای سفارش واقعی یا deploy مجاز نیست.
-- این سند برای نقشه فایل و معماری است؛ اولویت کار و وضعیت تکمیل در Master Handoff نگهداری می‌شود.
-
+- مخزن: `a3mun/Trademun`؛ شاخه کاری `fix/paper-quote-exit-local-worker`؛ HEAD بازبینی‌شده: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`.
+- PR #18 باز و Draft روی base `feature/trading-bot-nobitex-v1` است؛ GitHub آن را `dirty` و غیرقابل‌ادغام گزارش می‌کند. تعارض عمداً دست‌نخورده است.
+- CI همین SHA: Trading bot foundation validation، هر ۷ Job موفق؛ Graphify نیز موفق. لینک‌ها در `docs/AI_HANDOFF_MASTER_FA.md` ثبت شده‌اند.
+- Issue #17 باز است. تست‌های PostgreSQL و CI مسیرهای stale-write، replay و بخش‌هایی از Quote Exit را پوشش می‌دهند؛ اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و recovery واقعی هنوز اثبات نشده‌اند.
+- مسیرهای نیمه‌خودکار حساب اصلی در `api/routers/trading_bot.py` شامل `POST /main/manual-entry` و `POST /main/close-position` هستند. هر دو به policy محیطی fail-closed و تأیید دستی وابسته‌اند؛ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` در نبود مقدار صریح فعال، خاموش است. وجود route به معنی فعال‌بودن اجرای واقعی نیست.
+- `mode="semi_auto"`، `manual_approval_required=true` و `withdrawals_enabled=false` باید حفظ شوند. هیچ برداشت یا انتقال وجهی مجاز نیست.
+- `uvicorn api.main` فقط HTTP API را اجرا می‌کند؛ Scheduler و Worker پردازش‌های جداگانه‌اند. طبق `AGENTS.md` هیچ‌کدام را در محیط محلی یا Production اجرا/متوقف/restart نکنید.
+- برای وضعیت جاری، اولویت‌ها و محدودیت‌های مالک، Master Handoff و Current Handoff مرجع‌اند؛ تاریخچه این سند را وضعیت زنده تلقی نکنید.
 
 ## تغییرات معماری ثبت‌شده در 2026-12-27
 
