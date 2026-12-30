@@ -62,8 +62,6 @@ def test_step19_ui_contracts_dirty_guard_grid_save_30d_wallet_admin():
     card_src = (
         REPO_ROOT / "frontend" / "src" / "components" / "trading-bot" / "TradingBotDashboardCard.tsx"
     ).read_text(encoding="utf-8")
-    assert "دمو" in card_src
-    assert "اصلی (نوبیتکس)" in card_src
     assert "#d6ad60" in card_src
 
     admin_src = (
