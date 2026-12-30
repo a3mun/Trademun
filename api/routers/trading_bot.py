@@ -4989,27 +4989,41 @@ def main_dry_run_preview(
         src_currency = symbol
         dst_currency = "USDT"
 
-    entry_price = Decimal(str(body.entry_price))
-    stop_loss = Decimal(str(body.stop_loss))
+    entry_price = round_price_to_step(
+        Decimal(str(body.entry_price)),
+        price_step,
+        direction="up" if body.side == "long" else "down",
+    )
+    stop_loss = round_price_to_step(
+        Decimal(str(body.stop_loss)),
+        price_step,
+        direction="down" if body.side == "long" else "up",
+    )
     if body.side == "long" and stop_loss >= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
     if body.side == "short" and stop_loss <= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
 
-    def _round_price(value: Decimal) -> Decimal:
-        steps = (value / price_step).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-        return steps * price_step
-
+    tp_rounding_direction = "up" if body.side == "long" else "down"
     if body.take_profits is None:
         risk = abs(entry_price - stop_loss)
         if body.side == "long":
-            tps_dec = [_round_price(entry_price + risk * Decimal(str(m))) for m in (1, 2, 3)]
+            tps_dec = [
+                round_price_to_step(entry_price + risk * Decimal(str(m)), price_step, direction=tp_rounding_direction)
+                for m in (1, 2, 3)
+            ]
         else:
-            tps_dec = [_round_price(entry_price - risk * Decimal(str(m))) for m in (1, 2, 3)]
+            tps_dec = [
+                round_price_to_step(entry_price - risk * Decimal(str(m)), price_step, direction=tp_rounding_direction)
+                for m in (1, 2, 3)
+            ]
     else:
         if len(body.take_profits) != 3:
             raise HTTPException(status_code=422, detail="take_profits_must_have_3_targets")
-        tps_dec = [Decimal(str(tp)) for tp in body.take_profits]
+        tps_dec = [
+            round_price_to_step(Decimal(str(tp)), price_step, direction=tp_rounding_direction)
+            for tp in body.take_profits
+        ]
     tps = [float(tp) for tp in tps_dec]
 
     leverage = Decimal(str(body.leverage))
@@ -5115,18 +5129,38 @@ def main_dry_run_preview(
             price_step = market_rules.price_step
             amount_step = market_rules.amount_step
             min_notional = USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT
+            entry_price = round_price_to_step(
+                Decimal(str(body.entry_price)),
+                price_step,
+                direction="up" if body.side == "long" else "down",
+            )
+            stop_loss = round_price_to_step(
+                Decimal(str(body.stop_loss)),
+                price_step,
+                direction="down" if body.side == "long" else "up",
+            )
             try:
                 position_size = round_quantity_down(notional_usdt / entry_price, amount_step)
             except NobitexMarketRulesError as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from None
+            tp_rounding_direction = "up" if body.side == "long" else "down"
             if body.take_profits is None:
                 risk = abs(entry_price - stop_loss)
                 if body.side == "long":
-                    tps_dec = [_round_price(entry_price + risk * Decimal(str(m))) for m in (1, 2, 3)]
+                    tps_dec = [
+                        round_price_to_step(entry_price + risk * Decimal(str(m)), price_step, direction=tp_rounding_direction)
+                        for m in (1, 2, 3)
+                    ]
                 else:
-                    tps_dec = [_round_price(entry_price - risk * Decimal(str(m))) for m in (1, 2, 3)]
+                    tps_dec = [
+                        round_price_to_step(entry_price - risk * Decimal(str(m)), price_step, direction=tp_rounding_direction)
+                        for m in (1, 2, 3)
+                    ]
             else:
-                tps_dec = [_round_price(Decimal(str(tp))) for tp in body.take_profits]
+                tps_dec = [
+                    round_price_to_step(Decimal(str(tp)), price_step, direction=tp_rounding_direction)
+                    for tp in body.take_profits
+                ]
             tps = [float(tp) for tp in tps_dec]
             client = _load_user_nobitex_client_for_main(user.id)
             orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
@@ -5552,8 +5586,16 @@ def main_manual_entry(
     if price_step is None:
         raise HTTPException(status_code=503, detail="main_market_price_precision_unavailable")
 
-    entry_price = Decimal(str(body.entry_price))
-    stop_loss = Decimal(str(body.stop_loss))
+    entry_price = round_price_to_step(
+        Decimal(str(body.entry_price)),
+        price_step,
+        direction="up" if body.side == "long" else "down",
+    )
+    stop_loss = round_price_to_step(
+        Decimal(str(body.stop_loss)),
+        price_step,
+        direction="down" if body.side == "long" else "up",
+    )
     if body.side == "long" and stop_loss >= entry_price:
         raise HTTPException(status_code=422, detail="invalid_stop_loss_direction")
     if body.side == "short" and stop_loss <= entry_price:
