@@ -59,7 +59,7 @@ export function TradingBotOverview({
   const [loadError, setLoadError] = useState(false);
   const [guest, setGuest] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (includeAccountSnapshot = false) => {
     const token = getToken();
     if (!token) {
       setGuest(true);
@@ -67,6 +67,7 @@ export function TradingBotOverview({
       setLoading(false);
       return;
     }
+    setLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
       const [connectionResponse, sessionResponse] = await Promise.all([
@@ -89,7 +90,7 @@ export function TradingBotOverview({
         paperRealizedPnl: session?.realized_pnl != null ? String(session.realized_pnl) : null,
         sessionStatus: typeof session?.status === "string" ? session.status : null,
       };
-      if (next.connection === "connected") {
+      if (includeAccountSnapshot && next.connection === "connected") {
         const [walletResponse, positionsResponse] = await Promise.all([
           fetch(`${API_URL}/trading-bot/account/wallets`, { headers, cache: "no-store" }),
           fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" }),
@@ -119,18 +120,9 @@ export function TradingBotOverview({
   }, []);
 
   useEffect(() => {
+    // The summary loads lightweight Trademun state automatically. Private exchange
+    // snapshots are fetched only after an explicit user refresh.
     void refresh();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, 60_000);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
   }, [refresh]);
 
   const days = remainingDays(subscriptionEndDate);
@@ -172,6 +164,9 @@ export function TradingBotOverview({
         <span className={`rounded-md border px-2 py-1 text-[10px] font-bold ${subscriptionActive || isAdmin ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : subscriptionReserved ? "border-amber-400/20 bg-amber-400/10 text-amber-200" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
           اشتراک {subscriptionLabel}
         </span>
+        <button type="button" onClick={() => void refresh(true)} disabled={loading || guest} className="rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
+          {loading ? "در حال دریافت…" : "به‌روزرسانی حساب"}
+        </button>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
