@@ -2822,7 +2822,7 @@ export function TradingBotPanel() {
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
       setMarginMarkets([]);
-      setNotice("حساب نوبیتکس با دسترسی READ متصل شد؛ ثبت سفارش واقعی در نسخه فعلی غیرفعال است.");
+      setNotice("اتصال نوبیتکس برقرار شد؛ وضعیت مجوز سفارش اصلی را در بخش وضعیت ربات بررسی کنید.");
     } catch (err) {
       setError(networkAwareError(err, "اتصال حساب انجام نشد."));
     } finally {
@@ -3426,7 +3426,7 @@ export function TradingBotPanel() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4" aria-labelledby="bot-main-report-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 id="bot-main-report-title" className="text-sm font-bold text-white">گزارش معاملات اصلی</h3><p className="mt-1 text-[11px] text-slate-400">گزارش فقط از معاملات واقعی تأییدشده نوبیتکس ساخته می‌شود.</p></div>
-            <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">در انتظار فعال‌سازی ایمن</span>
+            <span className={`rounded-full border px-3 py-1.5 text-[11px] font-bold ${mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "border-sky-400/20 bg-sky-400/[0.06] text-sky-200" : "border-amber-400/20 bg-amber-400/[0.06] text-amber-200"}`}>{mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "در انتظار اولین معامله ربات" : "مجوز سفارش قفل است"}</span>
           </div>
           <div className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد حساب اصلی">
             {["معاملات بسته‌شده", "نرخ برد", "سود/زیان خالص", "میانگین سود هر معامله", "ضریب سودآوری", "حداکثر افت سرمایه"].map((label) => (
@@ -3450,7 +3450,7 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-3 rounded-xl border border-dashed border-white/[0.09] bg-[#0b1822] p-4 text-center">
             <p className="text-xs font-semibold text-slate-200">هنوز معامله واقعی در ربات ثبت نشده است.</p>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">تا زمان فعال‌سازی ایمن و تأیید گردش معاملات و کارمزدها، سود، زیان و عملکرد واقعی با عدد ساختگی نمایش داده نمی‌شود.</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">تا ثبت و تطبیق معاملات واقعی، سود، زیان و عملکرد حساب با عدد ساختگی نمایش داده نمی‌شود.</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
         </section>
@@ -3800,7 +3800,7 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">9. معاملات اصلی</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">تنظیمات اصلی مستقل از دمو ذخیره می‌شوند و موجودی و موقعیت‌های واقعی نوبیتکس فقط‌خواندنی هستند. در نسخه فعلی هیچ سفارش واقعی ارسال نمی‌شود؛ فرم تنظیمات اصلی صرفاً برای آماده‌سازی و اعتبارسنجی پارامترهاست. برداشت وجه نیز پشتیبانی نمی‌شود.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">تنظیمات اصلی مستقل از دمو ذخیره می‌شوند. موجودی و موقعیت‌های واقعی نوبیتکس مستقیماً از صرافی دریافت می‌شوند؛ ورود و بستن موقعیت فقط در صورت فعال‌بودن مجوز اجرا و پس از تأیید دستی شما انجام می‌شود. برداشت وجه و انتقال دارایی پشتیبانی نمی‌شود.</p>
             </article>
           </div>
           <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
@@ -3858,7 +3858,7 @@ export function TradingBotPanel() {
           </section>
           <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <h4 className="text-xs font-bold text-white">موقعیت‌های منتسب به تریدمون</h4>
-            <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل بررسی در این بخش نمایش داده خواهند شد.</p>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">در این بخش فقط موقعیت‌هایی نمایش داده می‌شوند که با شناسه سفارش و سابقه اجرای قابل بررسی به تریدمون منتسب باشند. موقعیت‌های خارجی نوبیتکس در جدول جداگانه پایین صفحه قرار دارند.</p>
             <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] text-slate-500">موقعیت باز تأییدشده توسط تریدمون: 0</div>
           </div>
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
