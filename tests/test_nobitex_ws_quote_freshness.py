@@ -958,7 +958,7 @@ def test_rest_bulk_orderbook_bootstraps_active_symbol(monkeypatch):
     )
     with patch("core.nobitex_ws.requests.get", return_value=response) as get:
         result = nobitex_ws.refresh_nobitex_orderbooks_rest(["BTCUSDT"], force=True)
-    get.assert_called_once_with(nobitex_ws.NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=nobitex_ws.NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json"})
+    get.assert_called_once_with(nobitex_ws.NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=nobitex_ws.NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json", "Accept-Encoding": "gzip, deflate"})
     assert result == {"status": "ok", "requested": 1, "updated": 1}
     snap = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD")
     assert snap is not None and snap["book_transport_source"] == "rest_snapshot"
@@ -986,7 +986,7 @@ def test_rest_refresh_does_not_count_receipt_only_as_orderbook_update(monkeypatc
     second_received_at = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")["book_received_at"]
 
     assert first == {"status": "ok", "requested": 1, "updated": 1}
-    assert second == {"status": "ok", "requested": 1, "updated": 0}
+    assert second == {"status": "books_fresh", "requested": 1, "updated": 0}
     assert second_received_at >= first_received_at
 
 def test_websocket_book_wins_over_equal_timestamp_rest_snapshot():
