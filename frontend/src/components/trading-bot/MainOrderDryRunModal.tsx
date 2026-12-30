@@ -270,13 +270,13 @@ export default function MainOrderDryRunModal({
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">حجم / ارزش اسمی</p>
-              <p className="mt-1 font-mono text-xs font-bold tabular-nums text-white" dir="ltr">
+              <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-xs font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(positionSize)} / {formatDisplayValue(notionalUsdt, "USDT")}
               </p>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">مارجین لازم</p>
-              <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
+              <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(requiredMarginUsdt, "USDT")}
               </p>
             </div>
