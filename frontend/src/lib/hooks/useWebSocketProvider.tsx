@@ -277,7 +277,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       if (ev.code === 4401 || ev.code === 4403) {
         handleAuthFailure(
           ev.code === 4401 ? 401 : 403,
-          ev.code === 4403 ? "SUBSCRIPTION_REQUIRED" : ""
+          ev.code === 4403
+            ? "SUBSCRIPTION_REQUIRED"
+            : "توکن نامعتبر یا منقضی شده است"
         );
         setStatus("disconnected");
         reconnectTimerRef.current = setTimeout(() => {
