@@ -90,7 +90,7 @@ export function TradingBotOverview({
         paperRealizedPnl: session?.realized_pnl != null ? String(session.realized_pnl) : null,
         sessionStatus: typeof session?.status === "string" ? session.status : null,
       };
-      if (includeAccountSnapshot && next.connection === "connected") {
+      if (includeAccountSnapshot && next.connection === "connected" && next.accountMode === "main") {
         const [walletResponse, positionsResponse] = await Promise.all([
           fetch(`${API_URL}/trading-bot/account/wallets`, { headers, cache: "no-store" }),
           fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" }),
@@ -164,7 +164,7 @@ export function TradingBotOverview({
         <span className={`rounded-md border px-2 py-1 text-[10px] font-bold ${subscriptionActive || isAdmin ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : subscriptionReserved ? "border-amber-400/20 bg-amber-400/10 text-amber-200" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
           اشتراک {subscriptionLabel}
         </span>
-        <button type="button" onClick={() => void refresh(true)} disabled={loading || guest} className="rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
+        <button type="button" onClick={() => void refresh(true)} disabled={loading || guest || summary.accountMode !== "main"} className="rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
           {loading ? "در حال دریافت…" : "به‌روزرسانی حساب"}
         </button>
       </div>
