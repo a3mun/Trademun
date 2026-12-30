@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Settings,
@@ -218,30 +219,6 @@ export function BottomNav() {
     setMobileSheet(null);
   };
 
-  // رفتن به صفحه اصلی
-  const handleGoHome = () => {
-    close();
-    router.push("/");
-  };
-
-  // رفتن به داشبورد
-  const handleGoToDashboard = () => {
-    close();
-    router.push("/dashboard");
-  };
-
-  // رفتن به پنل مدیریت
-  const handleGoToAdmin = () => {
-    close();
-    router.push("/admin");
-  };
-
-  // ورود
-  const handleLogin = () => {
-    close();
-    router.push("/login");
-  };
-
   // خروج
   const handleLogout = () => {
     removeToken();
@@ -432,41 +409,42 @@ export function BottomNav() {
 
                   {/* دکمه‌های حساب */}
                   <div className="space-y-2.5">
-                    <Button
-                      onClick={handleGoToDashboard}
-                      className="h-12 w-full justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-[0_5px_20px_rgba(214,173,96,0.16)] transition-all hover:brightness-110 active:scale-[0.98]"
+                    <Link
+                      href="/dashboard"
+                      onClick={close}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-[0_5px_20px_rgba(214,173,96,0.16)] transition-all hover:brightness-110 active:scale-[0.98]"
                     >
                       <LayoutDashboard className="h-5 w-5" />
                       رفتن به داشبورد
-                    </Button>
+                    </Link>
 
-                    <Button
-                      onClick={() => { close(); router.push("/trading-bot"); }}
-                      variant="outline"
-                      className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                    <Link
+                      href="/trading-bot"
+                      onClick={close}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                     >
                       <Bot className="h-5 w-5" />
                       مرکز ربات معامله‌گر
-                    </Button>
+                    </Link>
 
-                    <Button
-                      onClick={handleGoHome}
-                      variant="outline"
-                      className="h-12 w-full justify-center gap-2 rounded-xl border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
+                    <Link
+                      href="/"
+                      onClick={close}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
                     >
                       <Home className="h-5 w-5" />
                       صفحه اصلی
-                    </Button>
+                    </Link>
 
                     {user.is_admin && (
-                      <Button
-                        onClick={handleGoToAdmin}
-                        variant="outline"
-                        className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/5 text-sm font-bold text-[#e4c17d] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                      <Link
+                        href="/admin"
+                        onClick={close}
+                        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/5 text-sm font-bold text-[#e4c17d] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                       >
                         <ShieldCheck className="h-5 w-5" />
                         پنل مدیریت
-                      </Button>
+                      </Link>
                     )}
 
                     <Button
@@ -495,22 +473,23 @@ export function BottomNav() {
                     </p>
                   </div>
 
-                  <Button
-                    onClick={handleLogin}
-                    className="h-12 w-full gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
+                  <Link
+                    href="/login"
+                    onClick={close}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
                   >
                     <LogIn className="h-5 w-5" />
                     ورود / ثبت‌نام
-                  </Button>
+                  </Link>
 
-                  <Button
-                    onClick={() => { close(); router.push("/trading-bot"); }}
-                    variant="outline"
-                    className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                  <Link
+                    href="/trading-bot"
+                    onClick={close}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                   >
                     <Bot className="h-5 w-5" />
                     معرفی ربات معامله‌گر
-                  </Button>
+                  </Link>
                 </div>
               )}
             </div>
