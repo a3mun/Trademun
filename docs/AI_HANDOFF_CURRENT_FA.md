@@ -1,5 +1,13 @@
 # تحویل جاری پروژهTrademun
 
+## مرحله 9: همگام‌سازی `GET /main/settings`، اندپوینت بستن دستی پوزیشن و toggle اسنپ‌شات زنده
+
+- **کامیت‌ها:**
+  - `af54e08` (`api/routers/trading_bot.py`): همگام‌سازی فلگ‌های `execution_authorized` و `live_orders_enabled` در `GET /trading-bot/main/settings` بر اساس `load_main_manual_gate_policy_from_env()` و افزودن اندپوینت `POST /trading-bot/main/close-position` با کنترل fail-closed مجوزها (`WITHDRAW` -> `403`, بدون `TRADE` -> `403`, بدون کلید -> `409`)، الزام `manual_approval_confirmed=true`، بدون auto-retry و همراه با `audit_events`.
+  - `33855fc`: افزودن toggle اسنپ‌شات زنده برای جریان عملیاتی.
+  - `b395e43` (`tests/test_main_step9_operational_unlock.py`): افزودن 8 تست واحد pytest بدون شبکه برای پوشش همگام‌سازی `GET /main/settings` و تمام مسیرهای امنیتی و اجرای تک‌مرحله‌ای `POST /trading-bot/main/close-position`.
+- **Invariantهای حفظ‌شده:** حالت پیش‌فرض `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` خاموش، `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false` و بدون auto-retry.
+
 ## مرحله 8: اتصال کلید رمزنگاری‌شده نوبیتکس کاربر و پیش‌بارگذاری اسنپ‌شات فقط‌خواندنی
 
 - **کامیت‌ها:**
