@@ -104,7 +104,7 @@ def test_main_risk_per_trade_matches_demo_ceiling():
 
 
 def test_account_limits_are_uniform_for_all_roles():
-    payload = {**BASE, "max_concurrent_positions": 8, "max_daily_trades": 15, "max_daily_loss_pct": "5", "max_leverage": 10, "risk_profile": "high_leverage", "risk_acknowledged": True}
+    payload = {**BASE, "risk_per_trade_pct": "1.0", "max_daily_loss_pct": "10", "max_concurrent_positions": 8, "max_daily_trades": 15, "max_leverage": 10, "risk_profile": "high_leverage", "risk_acknowledged": True}
     regular = normalize(payload, admin=False)
     admin = normalize(payload, admin=True)
     assert regular["max_concurrent_positions"] == admin["max_concurrent_positions"] == 8
