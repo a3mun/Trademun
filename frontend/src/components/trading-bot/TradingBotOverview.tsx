@@ -155,7 +155,7 @@ export function TradingBotOverview({
       : "text-slate-400";
   const metricCard = "min-w-0 rounded-lg border border-[#d6ad60]/10 bg-[#07111f] p-3";
   const metricLabel = "text-[10px] leading-4 text-slate-400";
-  const metricValue = "mt-1 truncate font-mono text-sm font-bold tabular-nums text-white";
+  const metricValue = "mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums text-white";
 
   return (
     <section className="mx-auto w-full max-w-4xl rounded-2xl border border-[#d6ad60]/15 bg-[#051118] p-3 text-right shadow-[0_8px_24px_rgba(0,0,0,0.16)] sm:p-4" dir="rtl">
@@ -211,7 +211,7 @@ export function TradingBotOverview({
             </div>
             <div className={metricCard}>
               <p className={metricLabel}>سود تحقق‌یافته</p>
-              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${summary.paperRealizedPnl === null ? "text-slate-400" : Number(summary.paperRealizedPnl) > 0 ? "text-emerald-300" : Number(summary.paperRealizedPnl) < 0 ? "text-red-300" : "text-white"}`} dir="ltr">{loading ? "—" : formatUsdt(summary.paperRealizedPnl)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p>
+              <p className={`mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums ${summary.paperRealizedPnl === null ? "text-slate-400" : Number(summary.paperRealizedPnl) > 0 ? "text-emerald-300" : Number(summary.paperRealizedPnl) < 0 ? "text-red-300" : "text-white"}`} dir="ltr">{loading ? "—" : formatUsdt(summary.paperRealizedPnl)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p>
             </div>
             <div className={`${metricCard} col-span-2 sm:col-span-1`}>
               <p className={metricLabel}>موقعیت باز</p>
