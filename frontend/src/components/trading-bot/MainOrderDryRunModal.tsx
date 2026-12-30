@@ -82,16 +82,21 @@ function blockerLabel(code: string | null | undefined): string | null {
 }
 
 function CheckRow({
+  preflightKey,
   label,
   passed,
   note,
 }: {
+  preflightKey: string;
   label: string;
   passed: boolean;
   note?: string | null;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
+    <div
+      data-preflight-key={preflightKey}
+      className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5"
+    >
       <div className="min-w-0">
         <p className="text-xs font-semibold text-slate-200">{label}</p>
         {note ? <p className="mt-0.5 text-[10px] leading-4 text-amber-200/90">{note}</p> : null}
@@ -170,6 +175,33 @@ export default function MainOrderDryRunModal({
     { label: "TP3", allocation: "20%", price: takeProfits?.[2] ?? null },
   ];
 
+  const preflightRows = [
+    {
+      key: "account_preflight_passed",
+      label: "پیش‌بررسی حساب و محدودیت‌های صرافی",
+      passed: accountPassed,
+      note: null,
+    },
+    {
+      key: "order_book_checked",
+      label: "تازگی و عمق دفتر سفارش",
+      passed: orderBookPassed,
+      note: !orderBookPassed ? blockerLabel(preflight?.order_book_blocker) : null,
+    },
+    {
+      key: "final_risk_checked",
+      label: "بررسی ریسک نهایی و کارمزد",
+      passed: finalRiskPassed,
+      note: !finalRiskPassed ? blockerLabel(preflight?.final_risk_blocker) : null,
+    },
+    {
+      key: "ready_for_manual_review",
+      label: "آمادگی برای بازبینی دستی کاربر",
+      passed: readyForReview,
+      note: null,
+    },
+  ];
+
   const statusLabel =
     dryRunStatus === "dry_run_ready"
       ? "پیش‌نمایش آماده بررسی"
@@ -243,38 +275,38 @@ export default function MainOrderDryRunModal({
               ) : null}
             </div>
           ) : null}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">نماد</p>
               <p className="mt-1 font-mono text-sm font-bold text-white" dir="ltr">
                 {formatDisplayValue(symbol)}
               </p>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">جهت معامله</p>
               <span className={`mt-1 inline-flex rounded px-2 py-0.5 text-xs font-bold ${sideClass}`}>
                 {sideLabel}
               </span>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">قیمت ورود</p>
               <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(entryPrice)}
               </p>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">اهرم</p>
               <p className="mt-1 font-mono text-sm font-bold tabular-nums text-[#e2c17e]" dir="ltr">
                 {leverage !== null && leverage !== undefined ? `${leverage}x` : "—"}
               </p>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">حجم / ارزش اسمی</p>
               <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-xs font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(positionSize)} / {formatDisplayValue(notionalUsdt, "USDT")}
               </p>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">مارجین لازم</p>
               <p className="mt-1 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
                 {formatDisplayValue(requiredMarginUsdt, "USDT")}
@@ -283,14 +315,14 @@ export default function MainOrderDryRunModal({
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">کارمزد مرجع رفت‌وبرگشت</p>
               <p className="mt-1 font-mono text-sm font-bold tabular-nums text-[#e2c17e]" dir="ltr">
                 {feeRatePerSidePct.toFixed(2)}% / side · {roundTripFeePct}% total
               </p>
               <p className="mt-1 text-[10px] text-slate-500">محاسبه بر مبنای نرخ مرجع نوبیتکس (بدون هزینه تمدید)</p>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="min-w-0 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-[10px] text-slate-400">حد ضرر (Stop Loss)</p>
               <p className="mt-1 font-mono text-sm font-bold tabular-nums text-rose-300" dir="ltr">
                 {formatDisplayValue(stopLoss)}
@@ -303,12 +335,12 @@ export default function MainOrderDryRunModal({
             <p className="mb-2 text-xs font-bold text-white">پلن حد سود سه‌پله‌ای (TP1 / TP2 / TP3)</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {tpLegs.map((leg) => (
-                <div key={leg.label} className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
+                <div key={leg.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-emerald-300" dir="ltr">
                       {leg.label}
                     </span>
-                    <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200" dir="ltr">
+                    <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-emerald-200" dir="ltr">
                       {leg.allocation}
                     </span>
                   </div>
@@ -323,30 +355,26 @@ export default function MainOrderDryRunModal({
           <div className="space-y-2 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#d6ad60]" />
-              <p className="text-xs font-bold text-white">چک‌لیست پیش‌بررسی ایمنی (Step 2 Preflight)</p>
+              <p className="text-xs font-bold text-white">چک‌لیست پیش‌بررسی ایمنی</p>
             </div>
-            <CheckRow label="پیش‌بررسی حساب و محدودیت‌های صرافی (account_preflight_passed)" passed={accountPassed} />
-            <CheckRow
-              label="تازگی و عمق دفتر سفارش (order_book_checked)"
-              passed={orderBookPassed}
-              note={!orderBookPassed ? blockerLabel(preflight?.order_book_blocker) : null}
-            />
-            <CheckRow
-              label="بررسی ریسک نهایی و کارمزد (final_risk_checked)"
-              passed={finalRiskPassed}
-              note={!finalRiskPassed ? blockerLabel(preflight?.final_risk_blocker) : null}
-            />
-            <CheckRow
-              label="آمادگی برای بازبینی دستی کاربر (ready_for_manual_review)"
-              passed={readyForReview}
-            />
+            {preflightRows.map((row) => (
+              <CheckRow
+                key={row.key}
+                preflightKey={row.key}
+                label={row.label}
+                passed={row.passed}
+                note={row.note}
+              />
+            ))}
           </div>
 
-          <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-[11px] leading-5 text-amber-100/90">
-            <p className="font-bold text-amber-200">محافظ سفارش‌های باز و رزرو تعهد (liabilityInOrder == 0)</p>
+          <div
+            data-guard="liabilityInOrder == 0"
+            className="rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-[11px] leading-5 text-amber-100/90"
+          >
+            <p className="font-bold text-amber-200/90">محافظ سفارش‌های باز و رزرو تعهد</p>
             <p className="mt-1">
-              پیش از ثبت هرگونه OCO محافظتی در حساب اصلی، صرافی باید نبود سفارش بستنِ قبلی را تأیید کند
-              (<span className="font-mono" dir="ltr">liabilityInOrder == 0</span>)؛ در غیر این صورت عملیات متوقف می‌شود.
+              پیش از ثبت هرگونه OCO محافظتی در حساب اصلی، صرافی باید نبود سفارش بستنِ قبلی را تأیید کند؛ در غیر این صورت عملیات متوقف می‌شود.
             </p>
           </div>
         </div>
