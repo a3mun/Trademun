@@ -3464,30 +3464,35 @@ export function TradingBotPanel() {
       )}
       <div className="grid grid-cols-1 items-start gap-2">
         <div data-bot-section="setup-cards" className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
-        <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-3 shadow-[inset_2px_2px_7px_rgba(0,0,0,.18),inset_-2px_-2px_7px_rgba(255,255,255,.025)] sm:p-4">
-          <h3 className="text-sm font-bold text-white">روش ورود و فعال‌سازی ربات</h3>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
-            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
+        <section data-bot-section="mode-selector" className="min-w-0 rounded-xl border border-white/[0.08] bg-[#142232] p-2.5 sm:p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-white sm:text-sm">فعال‌سازی ربات</h3>
+            <span className="rounded-md border border-white/[0.08] bg-[#0b1822] px-2 py-1 text-[10px] text-slate-400">{activeAccountMode === "paper" ? "حساب دمو" : "حساب اصلی"}</span>
           </div>
-          <div className="mt-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
-            <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === false} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === false} onClick={() => void setPaperAutoEntry(false)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled === false ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
-              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === true} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === true} onClick={() => void setPaperAutoEntry(true)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled === true ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
+          <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-lg bg-[#0b1822] p-1">
+            <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-9 rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors sm:text-xs ${activeAccountMode === "paper" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400 hover:bg-white/[0.04]"}`}>دمو</button>
+            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-9 rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors sm:text-xs ${activeAccountMode === "main" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400 hover:bg-white/[0.04]"}`}>اصلی</button>
+          </div>
+          <div className="mt-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-slate-200">شیوه ورود</p>
+              {activeAccountMode === "main" ? <span className="rounded-md bg-white/[0.05] px-2 py-1 text-[9px] text-slate-400">تأیید دستی</span> : <span className={`rounded-md px-2 py-1 text-[9px] ${paperDailyRisk?.paper_auto_entry_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار" : "نیمه‌خودکار"}</span>}
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? (mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "حساب اصلی آماده اجرای نیمه‌خودکار است؛ هر سفارش نیازمند تأیید مستقیم شماست." : mainGateStatus ? "ارسال سفارش حساب اصلی قفل است؛ وضعیت مجوز اجرا را بررسی کنید." : "در حال دریافت وضعیت مجوز اجرای حساب اصلی…") : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به فعال‌بودن سرویس‌های پس‌زمینه سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b1822] p-3" aria-live="polite">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-white">وضعیت ربات · ورود موقعیت‌های جدید</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? (mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "هر سفارش با تأیید شما ارسال می‌شود." : mainGateStatus ? "اتصال برقرار است؛ مجوز سفارش قفل است." : "در حال بررسی مجوز اجرای حساب اصلی…") : !paperSession || paperSession.status !== "active" ? "برای تغییر وضعیت، ابتدا حساب دمو را ایجاد و فعال کنید." : paperDailyRisk?.paper_kill_switch_active ? "خاموش است؛ ورودهای جدید و ورود خودکار متوقف‌اند، اما مدیریت موقعیت‌های باز ادامه دارد." : paperDailyRisk?.paper_auto_entry_enabled ? "روشن است؛ ورود خودکار دمو طبق محدودیت‌های ریسک و آمادگی سرویس‌های پس‌زمینه انجام می‌شود." : "روشن است؛ ورودهای جدید فقط پس از تأیید شما و طبق محدودیت‌های ریسک ثبت می‌شوند."}</p>
-              </div>
-              <Button type="button" variant="outline" onClick={() => void (paperDailyRisk?.paper_kill_switch_active ? setPaperKillSwitch(false) : stopPaperBotSafely())} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || paperAutoEntrySaving || !paperDailyRisk} className={`h-11 min-w-36 shrink-0 px-4 text-xs font-black shadow-md ${activeAccountMode === "paper" && paperSession?.status === "active" && !paperDailyRisk?.paper_kill_switch_active ? "border-emerald-500/30 bg-emerald-600 text-white hover:bg-emerald-700" : "border-white/10 text-slate-200"}`}>
-                {paperKillSwitchSaving || paperAutoEntrySaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {activeAccountMode === "main" ? "غیرفعال" : !paperSession || paperSession.status !== "active" ? "حساب دمو لازم است" : paperDailyRisk?.paper_kill_switch_active ? "فعال‌کردن ورودها" : "خاموش‌کردن ربات"}
-              </Button>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === false} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === false} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-md border px-2 py-1.5 text-[10px] font-semibold leading-4 sm:text-[11px] ${paperDailyRisk?.paper_auto_entry_enabled === false ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200" : "border-white/[0.07] bg-[#182a3b] text-slate-300"} disabled:opacity-40`}>نیمه‌خودکار</button>
+              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === true} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === true} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-md border px-2 py-1.5 text-[10px] font-semibold leading-4 sm:text-[11px] ${paperDailyRisk?.paper_auto_entry_enabled === true ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200" : "border-white/[0.07] bg-[#182a3b] text-slate-300"} disabled:opacity-40`}>خودکار</button>
             </div>
+            <p className="mt-2 text-[10px] leading-4 text-slate-500">{activeAccountMode === "main" ? (mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "هر سفارش اصلی با تأیید شما ارسال می‌شود." : mainGateStatus ? "مجوز ارسال سفارش فعال نیست." : "در حال بررسی مجوز حساب…") : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است." : "ورود پس از تأیید شما انجام می‌شود."}</p>
+          </div>
+          <div className="mt-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#0b1822] px-2.5 py-2" aria-live="polite">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-slate-200">وضعیت ورودهای جدید</p>
+              <p className="mt-0.5 text-[10px] leading-4 text-slate-500">{activeAccountMode === "main" ? (mainGateStatus?.execution_authorized === true && mainGateStatus?.live_orders_enabled === true ? "آماده · با تأیید دستی" : "مجوز سفارش غیرفعال") : !paperSession || paperSession.status !== "active" ? "ابتدا حساب دمو را فعال کنید" : paperDailyRisk?.paper_kill_switch_active ? "متوقف" : paperDailyRisk?.paper_auto_entry_enabled ? "فعال · ورود خودکار" : "فعال · با تأیید شما"}</p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => void (paperDailyRisk?.paper_kill_switch_active ? setPaperKillSwitch(false) : stopPaperBotSafely())} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || paperAutoEntrySaving || !paperDailyRisk} className={`h-8 shrink-0 px-2.5 text-[10px] ${activeAccountMode === "paper" && paperSession?.status === "active" && !paperDailyRisk?.paper_kill_switch_active ? "border-emerald-500/30 text-emerald-200" : "border-white/10 text-slate-300"}`}>
+              {paperKillSwitchSaving || paperAutoEntrySaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {activeAccountMode === "main" ? "فقط دمو" : !paperSession || paperSession.status !== "active" ? "نیاز به فعال‌سازی" : paperDailyRisk?.paper_kill_switch_active ? "روشن‌کردن" : "توقف"}
+            </Button>
           </div>
         </section>
         <div data-bot-section="account" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-3 shadow-[inset_2px_2px_7px_rgba(0,0,0,.18),inset_-2px_-2px_7px_rgba(255,255,255,.025)] sm:p-4">
@@ -3922,7 +3927,7 @@ export function TradingBotPanel() {
                   ))}
                 </div> : null}
                 {mainPositionDisplayMode === "table" ? <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
-                  <table className="w-max min-w-[1600px] table-auto border-collapse text-right text-[11px]">
+                  <table className="w-full min-w-[720px] table-fixed table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
                         <th className="whitespace-nowrap px-3 py-3">منبع</th><th className="whitespace-nowrap px-3 py-3">شناسه</th>
@@ -4474,7 +4479,7 @@ export function TradingBotPanel() {
                     </div>
                     <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه دوباره بر اساس جزئیات اجرای معاملات مقایسه می‌شود. «تأیید شد»: اختلاف ناچیز؛ «نیازمند بررسی»: نیازمند بررسی؛ «اطلاعات کافی نیست»: محاسبه نامعتبر. هزینه تمدید در این ارقام نیست و اعداد، کارمزد واقعی نوبیتکس نیستند.</div>
                     <div className={paperPositionDisplayMode === "table" ? "block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
-                      <table className="w-full min-w-[1850px] table-auto border-collapse text-right text-[10px]">
+                      <table className="w-full min-w-[900px] table-fixed table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             {([
@@ -4557,7 +4562,7 @@ export function TradingBotPanel() {
                       })}
                     </div>
                     <div className={paperPositionDisplayMode === "table" ? "block overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
-                      <table className="w-full min-w-[1320px] border-collapse text-right text-[10px]">
+                      <table className="w-full min-w-[760px] table-fixed border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">تایم‌فریم</th><th className="px-2 py-2 leading-4">جهت</th>
