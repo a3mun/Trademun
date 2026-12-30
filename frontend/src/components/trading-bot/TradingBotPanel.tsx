@@ -3300,6 +3300,30 @@ export function TradingBotPanel() {
       )}
 
       <style>{`
+        @media (max-width: 640px) {
+          .main-positions-table table { min-width: 0 !important; table-layout: fixed; width: 100%; }
+          .main-positions-table th, .main-positions-table td { padding: .35rem .3rem !important; font-size: 9px !important; white-space: normal !important; overflow-wrap: anywhere; }
+          .main-positions-table th:nth-child(1), .main-positions-table td:nth-child(1),
+          .main-positions-table th:nth-child(2), .main-positions-table td:nth-child(2),
+          .main-positions-table th:nth-child(7), .main-positions-table td:nth-child(7),
+          .main-positions-table th:nth-child(11), .main-positions-table td:nth-child(11),
+          .main-positions-table th:nth-child(12), .main-positions-table td:nth-child(12),
+          .main-positions-table th:nth-child(13), .main-positions-table td:nth-child(13),
+          .main-positions-table th:nth-child(14), .main-positions-table td:nth-child(14) { display:none; }
+          .closed-paper-table table { min-width: 0 !important; table-layout: fixed; width: 100%; }
+          .closed-paper-table th, .closed-paper-table td { padding: .35rem .3rem !important; font-size: 9px !important; white-space: normal !important; overflow-wrap: anywhere; }
+          .closed-paper-table th:nth-child(1), .closed-paper-table td:nth-child(1),
+          .closed-paper-table th:nth-child(3), .closed-paper-table td:nth-child(3),
+          .closed-paper-table th:nth-child(4), .closed-paper-table td:nth-child(4),
+          .closed-paper-table th:nth-child(8), .closed-paper-table td:nth-child(8),
+          .closed-paper-table th:nth-child(9), .closed-paper-table td:nth-child(9),
+          .closed-paper-table th:nth-child(12), .closed-paper-table td:nth-child(12),
+          .closed-paper-table th:nth-child(13), .closed-paper-table td:nth-child(13),
+          .closed-paper-table th:nth-child(14), .closed-paper-table td:nth-child(14),
+          .closed-paper-table th:nth-child(15), .closed-paper-table td:nth-child(15),
+          .closed-paper-table th:nth-child(18), .closed-paper-table td:nth-child(18) { display:none; }
+        }
+`;
         [data-trading-bot="true"] [data-bot-section]:not([data-bot-section="paper-engine-heading"]) {
           border-color: rgba(214,173,96,0.13);
           box-shadow: inset 0 1px 0 rgba(255,255,255,0.025), 0 6px 18px rgba(0,0,0,0.12);
@@ -3926,7 +3950,7 @@ export function TradingBotPanel() {
                     </article>
                   ))}
                 </div> : null}
-                {mainPositionDisplayMode === "table" ? <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
+                {mainPositionDisplayMode === "table" ? <div className="main-positions-table max-w-full overflow-x-auto rounded-lg border border-white/[0.07]">
                   <table className="w-full min-w-[720px] table-fixed table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
@@ -4478,7 +4502,7 @@ export function TradingBotPanel() {
                       })}
                     </div>
                     <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه دوباره بر اساس جزئیات اجرای معاملات مقایسه می‌شود. «تأیید شد»: اختلاف ناچیز؛ «نیازمند بررسی»: نیازمند بررسی؛ «اطلاعات کافی نیست»: محاسبه نامعتبر. هزینه تمدید در این ارقام نیست و اعداد، کارمزد واقعی نوبیتکس نیستند.</div>
-                    <div className={paperPositionDisplayMode === "table" ? "block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
+                    <div className={paperPositionDisplayMode === "table" ? "closed-paper-table block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                       <table className="w-full min-w-[900px] table-fixed table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
