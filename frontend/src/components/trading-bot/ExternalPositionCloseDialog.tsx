@@ -88,12 +88,12 @@ export default function ExternalPositionCloseDialog({
 
           <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.05] p-3 text-[10px] leading-5 text-amber-100">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>با ادامه، درخواست بستن کامل این موقعیت مستقیماً به نوبیتکس ارسال می‌شود. قبل از ارسال، سرور بازبودن موقعیت و شناسه آن را دوباره بررسی می‌کند.</p>
+            <p>برای فعال‌شدن ارسال، باید پیش‌نمایش تازه مقدار آزاد، قیمت قابل اجرا و عمق سفارش از سمت سرور تکمیل شود. تا آن زمان این پنجره فقط اطلاعات موقعیت را نمایش می‌دهد و هیچ سفارشی ارسال نمی‌کند.</p>
           </div>
 
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={onClose} className="h-10 border-white/10">انصراف</Button>
-            <Button type="button" disabled={!canClose || submitting} onClick={() => setConfirmFullClose(true)} className="h-10 bg-[#c6a15b] font-bold text-[#111720] hover:bg-[#d0ad6c] disabled:opacity-50">{!canClose ? "ارسال سفارش فعال نیست" : "ادامه و تأیید بستن"}</Button>
+            <Button type="button" disabled={!canClose || submitting} onClick={() => setConfirmFullClose(true)} className="h-10 bg-[#c6a15b] font-bold text-[#111720] hover:bg-[#d0ad6c] disabled:opacity-50">"پیش‌نمایش اجرای سفارش تکمیل نشده"</Button>
           </div>
         </section>
       </div>
@@ -102,14 +102,14 @@ export default function ExternalPositionCloseDialog({
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-3" role="alertdialog" aria-modal="true" aria-labelledby="external-position-confirm-title" dir="rtl">
           <section className="w-full max-w-md rounded-2xl border border-rose-400/20 bg-[#101d2a] p-4 shadow-2xl">
             <div className="flex items-center gap-2 text-rose-200"><AlertTriangle className="h-5 w-5" /><h3 id="external-position-confirm-title" className="font-bold">تأیید نهایی بستن موقعیت</h3></div>
-            <p className="mt-3 text-xs leading-6 text-slate-300">این موقعیت خارج از ربات تریدمون و مستقیماً در حساب نوبیتکس باز شده است. درخواست بستن کامل آن یک عملیات واقعی و غیرقابل برگشت در صرافی است.</p>
+            <p className="mt-3 text-xs leading-6 text-slate-300">این موقعیت خارج از ربات تریدمون و مستقیماً در حساب نوبیتکس باز شده است. درخواست بستن کامل آن یک عملیات واقعی و غیرقابل برگشت در صرافی است. تا تکمیل پیش‌نمایش قیمت و مقدار، امکان ارسال این درخواست از این پنجره فعال نیست.</p>
             <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-white/10 bg-black/15 p-3 text-[11px] leading-5 text-slate-200">
               <input type="checkbox" checked={confirmExternal} onChange={(event) => setConfirmExternal(event.target.checked)} className="mt-1 h-4 w-4 accent-[#c6a15b]" />
               تأیید می‌کنم این موقعیت خارج از تریدمون باز شده و می‌خواهم آن را در نوبیتکس ببندم.
             </label>
             <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" disabled={submitting} onClick={() => setConfirmFullClose(false)} className="h-10 border-white/10">بازگشت</Button>
-              <Button type="button" disabled={!confirmExternal || !canClose || submitting} onClick={() => void onConfirm(position)} className="h-10 bg-rose-600 font-bold text-white hover:bg-rose-500 disabled:opacity-50">{submitting ? "در حال ارسال…" : "تأیید و ارسال بستن به نوبیتکس"}</Button>
+              <Button type="button" disabled={!confirmExternal || !canClose || submitting} onClick={() => void onConfirm(position)} className="h-10 bg-rose-600 font-bold text-white hover:bg-rose-500 disabled:opacity-50">"ارسال تا تکمیل پیش‌نمایش غیرفعال است"</Button>
             </div>
           </section>
         </div>
