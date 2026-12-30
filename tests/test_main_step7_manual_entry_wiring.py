@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from api.deps import get_current_user_detached
@@ -124,6 +124,16 @@ def test_manual_entry_requires_manual_approval_confirmed(monkeypatch: pytest.Mon
 
 def test_manual_entry_returns_409_when_api_key_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(
+        trading_bot_router,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: (_ for _ in ()).throw(
+            HTTPException(
+                status_code=409,
+                detail={"blocker": "nobitex_api_key_not_configured"},
+            )
+        ),
+    )
     client = TestClient(_build_app(authenticated=True))
     payload = _valid_payload(
         observed_at=datetime.now(timezone.utc).isoformat(),
