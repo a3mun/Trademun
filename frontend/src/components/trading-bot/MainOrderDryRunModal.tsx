@@ -63,6 +63,16 @@ function formatDisplayValue(value: string | number | null | undefined, suffix = 
   if (value === null || value === undefined) return "—";
   const text = String(value).trim();
   if (!text) return "—";
+  if (suffix.toUpperCase() === "USDT") {
+    const numeric = Number(text);
+    if (Number.isFinite(numeric)) {
+      const formatted = new Intl.NumberFormat("en-US", {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+      }).format(numeric);
+      return formatted + " USDT";
+    }
+  }
   return suffix ? `${text} ${suffix}` : text;
 }
 
