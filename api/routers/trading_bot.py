@@ -5207,6 +5207,11 @@ def get_main_gate_status(
 
 
 class MainManualEntryRequest(MainDryRunPreviewRequest):
+    idempotency_key: str = Field(
+        min_length=8,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9._:-]{8,128}$",
+    )
     manual_approval_confirmed: bool = False
 
 def _load_user_nobitex_client_for_main(user_id: Any) -> Any:
@@ -5341,20 +5346,35 @@ def _resolve_main_execution_callbacks(
 @router.post("/main/manual-entry")
 def main_manual_entry(
     body: MainManualEntryRequest,
+    request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     """Gated live manual entry using server-fetched account and market snapshots."""
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
     from decimal import Decimal, ROUND_HALF_UP
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_orchestrator import (
         load_main_manual_gate_policy_from_env,
         run_manual_entry_cycle,
     )
-    from services.trading_bot_main_preflight import MainAccountPreflightError
+    from services.trading_bot_main_preflight import (
+        MainAccountPreflightError,
+        build_main_account_preflight,
+    )
+    from services.trading_bot_main_order_ledger import (
+        MainOrderLedgerError,
+        claim_main_order_submission,
+        create_pending_main_order,
+        mark_main_order_rejected,
+        mark_main_order_submission_unknown,
+        mark_main_order_submitted,
+    )
     from services.trading_bot_main_snapshot_adapter import fetch_live_read_only_dry_run_snapshots
     from services.trading_bot_paper_orderbook import fetch_nobitex_paper_orderbook
+
+    rate_limit_for(request, "trading_bot_main_manual_entry_ip", limit=2, window_sec=60)
+    rate_limit(f"trading_bot_main_manual_entry_user:{user.id}", limit=1, window_sec=15)
 
     policy = load_main_manual_gate_policy_from_env()
     if not policy.execution_authorized or not policy.live_orders_enabled:
@@ -5538,6 +5558,69 @@ def main_manual_entry(
     }
 
     try:
+        fresh_preflight = build_main_account_preflight(**preflight_kwargs)
+    except MainAccountPreflightError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    if fresh_preflight.get("ready_for_manual_review") is not True:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                fresh_preflight.get("order_book_blocker")
+                or fresh_preflight.get("final_risk_blocker")
+                or "main_live_preflight_not_ready"
+            ),
+        )
+
+    confirmation_token = uuid4().hex
+    ledger_order = None
+    try:
+        ledger_order, created = create_pending_main_order(
+            session,
+            user_id=int(user.id),
+            idempotency_key=body.idempotency_key,
+            client_reference="tm-" + hashlib.sha256(
+                f"{user.id}:{body.idempotency_key}".encode("utf-8")
+            ).hexdigest()[:32],
+            market_symbol=symbol,
+            timeframe=str(settings_payload["timeframes"][0]),
+            direction=body.side,
+            leverage=format(leverage, "f"),
+            request_payload={
+                "symbol": symbol,
+                "side": body.side,
+                "entry_price": str(entry_price),
+                "stop_loss": str(stop_loss),
+                "leverage": format(leverage, "f"),
+                "margin_usdt": str(margin_usdt),
+                "fee_rate_per_side": str(fee_rate),
+                "order_book_observed_at": live_snapshot["order_book_snapshot"].get("observed_at"),
+                "preflight_ready": True,
+            },
+            confirmation_token=confirmation_token,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=2),
+        )
+        if not created:
+            raise MainOrderLedgerError("idempotency_request_already_exists")
+        session.commit()
+        ledger_order = claim_main_order_submission(
+            session,
+            order_id=ledger_order.id,
+            user_id=int(user.id),
+            confirmation_token=confirmation_token,
+            manual_approval_required=policy.manual_approval_required,
+            live_orders_enabled=policy.live_orders_enabled,
+            execution_authorized=policy.execution_authorized,
+        )
+        session.commit()
+    except MainOrderLedgerError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except Exception:
+        session.rollback()
+        logger.error("[TradingBot] Main order submission claim failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="main_order_claim_failed") from None
+
+    try:
         cycle = run_manual_entry_cycle(
             policy=policy,
             user_id=str(user.id),
@@ -5548,8 +5631,50 @@ def main_manual_entry(
             oco_plan_kwargs=oco_plan_kwargs,
             **callbacks,
         )
-    except (MainAccountPreflightError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except Exception:
+        try:
+            mark_main_order_submission_unknown(
+                session,
+                order_id=ledger_order.id,
+                user_id=int(user.id),
+                error_code="manual_entry_cycle_exception",
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+            logger.error("[TradingBot] Main order unknown-state persistence failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=502, detail="main_entry_result_requires_reconciliation") from None
+
+    try:
+        if cycle.get("order_submitted") is True:
+            exchange_order_id = cycle.get("exchange_order_id")
+            if isinstance(exchange_order_id, bool) or not isinstance(exchange_order_id, int) or exchange_order_id <= 0:
+                mark_main_order_submission_unknown(
+                    session,
+                    order_id=ledger_order.id,
+                    user_id=int(user.id),
+                    error_code="exchange_order_id_unavailable",
+                )
+            else:
+                mark_main_order_submitted(
+                    session,
+                    order_id=ledger_order.id,
+                    user_id=int(user.id),
+                    entry_order_id=exchange_order_id,
+                    response_payload={"status": "ok", "order_id": exchange_order_id},
+                )
+        else:
+            mark_main_order_rejected(
+                session,
+                order_id=ledger_order.id,
+                user_id=int(user.id),
+                error_code=str(cycle.get("blocker") or cycle.get("status") or "entry_not_submitted"),
+            )
+        session.commit()
+    except Exception:
+        session.rollback()
+        logger.error("[TradingBot] Main order ledger result persistence failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="main_order_result_persistence_failed") from None
 
     pf = cycle.get("preflight") or {}
     preflight_summary = {
@@ -5571,6 +5696,9 @@ def main_manual_entry(
         "gate": cycle.get("gate", {}),
         "order_submitted": bool(cycle.get("order_submitted", False)),
         "exchange_order_id": cycle.get("exchange_order_id"),
+        "ledger_order_id": ledger_order.id,
+        "ledger_state": ledger_order.state,
+        "requires_manual_reconciliation": bool(cycle.get("requires_manual_reconciliation", False)),
         "place_protective_oco": bool(cycle.get("place_protective_oco", False)),
         "reconciliation": cycle.get("reconciliation"),
         "submitted_oco_legs": cycle.get("submitted_oco_legs", []),
