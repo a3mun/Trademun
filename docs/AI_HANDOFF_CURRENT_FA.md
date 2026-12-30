@@ -3,6 +3,17 @@
 ## مرحله 16: قالب‌بندی فارسی سفارشات باز و نشانگر منبع (ربات · OCO / دستی)
 
 - `7c78f1e` (`frontend/src/components/trading-bot/TradingBotPanel.tsx`): قالب‌بندی فارسی گام 16 (`BTC/USDT`، `خرید`/`فروش`، `محدود`/`بازار`، `فعال`/`انجام‌شده`/`لغوشده`، قیمت با جداکننده هزارگان) و نشانگر منبع `ربات · OCO` / `دستی` در «سفارشات باز نوبیتکس».
+## مرحله 17
+
+- `d3a76bc`: `api/routers/trading_bot.py` — expanded `_normalize_nobitex_past_position` with `_first_non_empty` to map volume (`filledAmount`, `matchedAmount`, `size`, `quantity`, `totalAmount`, `liability`, `amount`) and PnL (`realizedPnl`, `realized_pnl`, `netProfit`, `net_profit`, `profit`, `totalProfit`, `pnl`).
+- `0010a19`: `frontend/src/components/trading-bot/RiskProfileSlider.tsx` — added explicit **«تأیید و ذخیره تنظیمات پیشرفته»** button (`onSaveAdvanced`) decoupled from the 10-step slider curve.
+- `4c27d23`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — polished «همه معاملات نوبیتکس» table (`BTC/USDT`, `XAUT/USDT`, pill badges `خرید`/`فروش`, `بسته‌شده`/`لیکوییدشده`, comma-formatted prices, colored PnL), removed redundant `LockedFloatingLeverageOption` (kept single primary `اهرم خودکار`), and wired `onSaveAdvanced`.
+- `311d017`: `frontend/src/components/trading-bot/TradingBotOverview.tsx` — added lightweight zero-dependency inline SVG monitoring strip (win-rate gauge, equity sparkline, `5.5%` daily loss bar, 4-slot indicator, `15m / 1h`).
+- `6d7d207`: `frontend/src/components/trading-bot/TradingBotDashboardCard.tsx` — refreshed User Dashboard Bot tab with muted gold `#d6ad60` palette, updated label `نیمه‌خودکار با تأیید دستی`, and compact defaults strip (`5× پیش‌فرض · سقف 10×`, `4/8 هم‌زمان`, `8/15 روزانه`, `15m / 1h`).
+- `2bfe717`: `frontend/src/components/admin/TradingBotDiagnosticsPanel.tsx` — added read-only safety invariants & current defaults summary card (`semi_auto`, `withdrawals_enabled=False`, `10×`, `TRADEMUN_LIVE_SEMI_AUTO_ENABLED`, `15m / 1h`).
+- `b23410f`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — fixed «اهرم خودکار» dirty state (`mainAutoLeverageDirty`, `paperAutoLeverageDirty`) so toggling immediately enables Save and persists across reloads via `localStorage` (`trademun_main_auto_leverage`, `trademun_paper_auto_leverage`).
+- `94df172`: `tests/test_main_step17_reports_svg_admin.py` — regression tests for trade-history mapping, deduped auto-leverage & dirty state, inline SVG overview, dashboard card, and admin refresh.
+
 
 ## مرحله 15 (نهایی‌شده): اسلایدر 10 پله‌ای (1x تا 10x، پیش‌فرض 5x)
 
