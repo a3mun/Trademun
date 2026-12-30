@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
 import MainOrderDryRunModal from "./MainOrderDryRunModal";
-import ExternalPositionCloseDialog, { type ExternalNobitexPosition } from "./ExternalPositionCloseDialog";
+import ExternalPositionCloseDialog, { type ExternalNobitexPosition, type ExternalPositionCloseQuote } from "./ExternalPositionCloseDialog";
 import type { MainDryRunPreflightSummary } from "./MainOrderDryRunModal";
 import { api } from "@/lib/api";
 type Connection = {
@@ -789,6 +789,14 @@ function errorText(detail: unknown): string {
     main_timeframe_not_selected: "این تایم‌فریم در تنظیمات حساب اصلی انتخاب نشده است.",
     main_orderbook_depth_insufficient: "عمق سفارش برای حجم محاسبه‌شده کافی نیست.",
     main_orderbook_slippage_not_converged: "لغزش قیمت در عمق سفارش پایدار نشد؛ برای جلوگیری از برآورد نادرست محاسبه متوقف شد.",
+    main_position_close_has_open_orders: "برای این موقعیت سفارش خروج باز وجود دارد؛ ابتدا وضعیت آن سفارش‌ها را در نوبیتکس بررسی کنید.",
+    main_position_close_depth_insufficient: "حجم کامل موقعیت در بهترین قیمت دفتر سفارش موجود نیست.",
+    main_position_close_quote_changed: "قیمت یا مقدار موقعیت تغییر کرده است؛ پیش‌نمایش تازه بگیرید.",
+    main_position_close_quote_stale: "اطلاعات دفتر سفارش قدیمی است؛ دوباره تلاش کنید.",
+    main_position_close_market_data_unavailable: "داده بازار برای محاسبه قیمت خروج در دسترس نیست.",
+    main_position_close_market_unsupported: "بازار این موقعیت برای بستن از تریدمون پشتیبانی نمی‌شود.",
+    main_position_close_preview_required: "ابتدا پیش‌نمایش تازه بستن موقعیت را دریافت کنید.",
+
     orderbook_unavailable: "دفتر سفارش تازه نوبیتکس دریافت نشد.",
     orderbook_wrong_source: "منبع دفتر سفارش با بازار انتخاب‌شده مطابقت ندارد.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
@@ -1072,6 +1080,32 @@ export function TradingBotPanel() {
   const [positionsLoadError, setPositionsLoadError] = useState(false);
   const [positionsHasNext, setPositionsHasNext] = useState(false);
   const [selectedExternalClosePosition, setSelectedExternalClosePosition] = useState<ExternalNobitexPosition | null>(null);
+  const [externalCloseQuote, setExternalCloseQuote] = useState<ExternalPositionCloseQuote | null>(null);
+  const [externalClosePreviewLoading, setExternalClosePreviewLoading] = useState(false);
+  const [externalCloseSubmitting, setExternalCloseSubmitting] = useState(false);
+  const [externalCloseError, setExternalCloseError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setExternalCloseQuote(null);
+    setExternalCloseError(null);
+    if (!selectedExternalClosePosition) {
+      setExternalClosePreviewLoading(false);
+      return;
+    }
+    setExternalClosePreviewLoading(true);
+    api.get<{ quote: ExternalPositionCloseQuote }>(
+      `/trading-bot/main/positions/${encodeURIComponent(selectedExternalClosePosition.id)}/close-preview`,
+    ).then((response) => {
+      if (!cancelled) setExternalCloseQuote(response.data.quote ?? null);
+    }).catch((err) => {
+      if (!cancelled) setExternalCloseError(networkAwareError(err, "دریافت قیمت خروج از دفتر سفارش انجام نشد."));
+    }).finally(() => {
+      if (!cancelled) setExternalClosePreviewLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [selectedExternalClosePosition?.id]);
+
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [mainSettings, setMainSettings] = useState<MainTradingSettings | null>(null);
@@ -1667,6 +1701,33 @@ export function TradingBotPanel() {
 
 
 
+
+  const confirmExternalPositionClose = async (position: ExternalNobitexPosition) => {
+    if (!externalCloseQuote || externalCloseSubmitting) return;
+    setExternalCloseSubmitting(true);
+    setExternalCloseError(null);
+    try {
+      const response = await api.post("/trading-bot/main/close-position", {
+        position_id: Number(position.id),
+        symbol: externalCloseQuote.symbol,
+        amount: externalCloseQuote.amount,
+        price: externalCloseQuote.price,
+        manual_approval_confirmed: true,
+      });
+      if (response.data?.ok !== true || response.data?.status !== "close_position_submitted") {
+        throw new Error("نتیجه ثبت سفارش خروج از نوبیتکس تأیید نشد.");
+      }
+      setNotice("سفارش خروج در نوبیتکس ثبت شد؛ وضعیت موقعیت را پس از تطبیق تازه کنید.");
+      setSelectedExternalClosePosition(null);
+      setExternalCloseQuote(null);
+      positionsLastRequestAt.current = 0;
+      await loadPositions();
+    } catch (err) {
+      setExternalCloseError(networkAwareError(err, "ثبت سفارش خروج انجام نشد."));
+    } finally {
+      setExternalCloseSubmitting(false);
+    }
+  };
 
   const selectAccountMode = async (mode: "paper" | "main") => {
     if (!token || activeAccountMode === mode) return;
@@ -3822,21 +3883,21 @@ export function TradingBotPanel() {
               <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-5 text-slate-400">در حال حاضر موقعیت تعهدی بازی در حساب نوبیتکس دریافت نشد.</p>
             ) : (
               <>
-                {mainPositionDisplayMode === "cards" ? <div className="space-y-2">
+                {mainPositionDisplayMode === "cards" ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {sortedMainPositions.map((item) => (
-                    <article key={item.id} className="rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
+                    <article key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className="rounded bg-slate-500/10 px-2 py-1 text-[9px] text-slate-400">خارجی · نوبیتکس</span></span>
                         <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</span>
                       </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">وثیقه <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.collateral, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">سود/زیان محقق‌نشده اعلامی نوبیتکس <b className={`block mt-1 font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "مبلغ نامشخص" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!, item.dstCurrency)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
+                      <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px]">
+                        <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">وثیقه <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.collateral, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
+                        <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
+                        <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
+                        <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
+                        <p className="col-span-2 min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">سود/زیان اعلامی نوبیتکس <b className={`block mt-1 font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "مبلغ نامشخص" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!, item.dstCurrency)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
+                        <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
+                        <p className="min-w-0 rounded-lg bg-black/15 p-1.5 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
                                             <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
                         <summary className="cursor-pointer text-[10px] text-slate-400">زمان و هزینه تمدید</summary>
@@ -3846,7 +3907,7 @@ export function TradingBotPanel() {
                           <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         </div>
                       </details>
-                      <Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="mt-3 h-9 w-full border-rose-400/20 bg-rose-500/[0.05] text-[11px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
+                      <Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="mt-2 h-8 w-full border-rose-400/20 bg-rose-500/[0.05] px-2 text-[10px] font-bold text-rose-200 hover:bg-rose-500/10">بررسی شرایط بستن</Button>
                     </article>
                   ))}
                 </div> : null}
@@ -3871,7 +3932,7 @@ export function TradingBotPanel() {
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان شروع</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان انقضا</th>
-                        <th className="whitespace-nowrap px-3 py-3">هزینه تمدید</th><th className="whitespace-nowrap px-3 py-3">عملیات</th>
+                        <th className="whitespace-nowrap px-3 py-3">هزینه تمدید</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3890,7 +3951,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td>
-                          <td className="whitespace-nowrap px-3 py-3"><Button type="button" variant="outline" onClick={() => setSelectedExternalClosePosition(item)} className="h-8 border-rose-400/20 px-2 text-[10px] text-rose-200">بررسی شرایط بستن</Button></td>
+                          
                         </tr>
                       ))}
                     </tbody>
@@ -5020,7 +5081,20 @@ export function TradingBotPanel() {
             <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>      <ExternalPositionCloseDialog position={selectedExternalClosePosition} canClose={false} submitting={false} onClose={() => setSelectedExternalClosePosition(null)} onConfirm={async () => undefined} />
+      </Dialog>      <ExternalPositionCloseDialog
+        position={selectedExternalClosePosition}
+        quote={externalCloseQuote}
+        previewLoading={externalClosePreviewLoading}
+        previewError={externalCloseError}
+        canClose={Boolean(externalCloseQuote) && !externalClosePreviewLoading && !externalCloseError}
+        submitting={externalCloseSubmitting}
+        onClose={() => {
+          setSelectedExternalClosePosition(null);
+          setExternalCloseQuote(null);
+          setExternalCloseError(null);
+        }}
+        onConfirm={confirmExternalPositionClose}
+      />
           <MainOrderDryRunModal open={mainDryRunOpen} onClose={() => setMainDryRunOpen(false)} symbol={typeof dryRunPlan?.symbol === "string" ? dryRunPlan.symbol : mainSettings?.symbols?.[0] ?? null} direction={dryRunPlan?.direction === "long" || dryRunPlan?.direction === "short" ? dryRunPlan.direction : null} entryPrice={typeof dryRunPlan?.entry_price === "string" || typeof dryRunPlan?.entry_price === "number" ? dryRunPlan.entry_price : null} leverage={typeof dryRunPlan?.leverage === "string" || typeof dryRunPlan?.leverage === "number" ? dryRunPlan.leverage : mainSettings?.max_leverage !== undefined && mainSettings?.max_leverage !== "" ? mainSettings.max_leverage : null} positionSize={typeof dryRunPlan?.position_size === "string" || typeof dryRunPlan?.position_size === "number" ? dryRunPlan.position_size : null} notionalUsdt={typeof dryRunPlan?.notional_usdt === "string" || typeof dryRunPlan?.notional_usdt === "number" ? dryRunPlan.notional_usdt : null} requiredMarginUsdt={typeof dryRunPlan?.required_margin_usdt === "string" || typeof dryRunPlan?.required_margin_usdt === "number" ? dryRunPlan.required_margin_usdt : null} stopLoss={typeof dryRunPlan?.stop_loss === "string" || typeof dryRunPlan?.stop_loss === "number" ? dryRunPlan.stop_loss : null} takeProfits={Array.isArray(dryRunPlan?.take_profits) ? (dryRunPlan.take_profits as Array<string | number | null>) : null} feeRatePerSidePct={0.13} preflight={mainDryRunData && typeof mainDryRunData.preflight === "object" && mainDryRunData.preflight !== null ? (mainDryRunData.preflight as MainDryRunPreflightSummary) : null} dryRunStatus={typeof mainDryRunData?.status === "string" ? mainDryRunData.status : typeof mainDryRunData?.dry_run_status === "string" ? mainDryRunData.dry_run_status : null} gateBlocker={typeof mainDryRunData?.gate_blocker === "string" ? mainDryRunData.gate_blocker : null} loading={mainDryRunLoading} error={mainDryRunError} executionAuthorized={mainGateStatus?.execution_authorized === true} liveOrdersEnabled={mainGateStatus?.live_orders_enabled === true} orderSubmitted={mainDryRunData?.order_submitted === true && mainDryRunData?.status !== "entry_canceled_unfilled"} onConfirmManualEntry={handleConfirmMainManualEntry} submitting={mainEntrySubmitting} />
       </div>
     </section>
