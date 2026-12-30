@@ -9,6 +9,7 @@ import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { PriceAlertMonitor } from "@/components/signal/PriceAlertMonitor";
 import { PWAServiceWorker } from "@/components/layout/PWAServiceWorker";
+import { NavigationProgress } from "@/components/layout/NavigationProgress";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -164,6 +165,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
+        <NavigationProgress />
         <div className="relative z-10 min-h-screen">
           <MaintenanceGuard>
             <WebSocketProvider>
