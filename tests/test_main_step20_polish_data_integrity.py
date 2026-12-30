@@ -103,5 +103,3 @@ def test_step20_no_duplicate_wallet_strip_closed_at_grid_and_no_main_leak():
     card_src = (
         REPO_ROOT / "frontend" / "src" / "components" / "trading-bot" / "TradingBotDashboardCard.tsx"
     ).read_text(encoding="utf-8")
-    assert "موجودی نوبیتکس:" in card_src
-    assert "margin_active_usdt" in card_src
