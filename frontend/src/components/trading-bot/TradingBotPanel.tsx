@@ -3593,15 +3593,15 @@ export function TradingBotPanel() {
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3>
-              <p className="mt-1 max-w-3xl text-[11px] leading-6 text-slate-400">حساب اصلی در حالت نیمه‌خودکار کار می‌کند: هر ورود یا بستن موقعیت پس از بررسی شرایط و تأیید مستقیم شما به نوبیتکس ارسال می‌شود. ورود خودکار بدون تأیید و برداشت وجه فعال نیست.</p>
+              <p className="mt-1 max-w-3xl text-[11px] leading-6 text-slate-400">هر سفارش اصلی پس از بررسی شرایط، با تأیید شما ارسال می‌شود.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span>
               <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            <div className="rounded-xl border border-white/[0.07] bg-[#0d1b27] p-3 sm:col-span-2 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">سرمایه معاملات اصلی</p></div><span className="text-[10px] text-slate-500">بدون انتقال وجه</span></div>
               <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                 <Button type="button" size="sm" variant={mainSettingsDraft.allocation_mode === "fixed" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, allocation_mode:"fixed"}) : v)} className={mainSettingsDraft.allocation_mode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
@@ -3648,7 +3648,7 @@ export function TradingBotPanel() {
               {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
               <div className="mt-2"><LockedFloatingLeverageOption /></div>
             </div>
-            <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
+            <div className="rounded-xl border border-white/[0.06] bg-[#0d1b27] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.risk_per_trade_pct}%</b></div>
               
               <input aria-label="ریسک هر موقعیت اصلی" type="range" min="0.1" max="2" step="0.1" value={Math.min(2,Math.max(0.1,Number(mainSettingsDraft.risk_per_trade_pct)||1))} onChange={(e) => setMainSettingsDraft(v => {if(!v)return v;const risk=Number(e.target.value);const required=risk*Number(v.max_concurrent_positions);return {...v,risk_per_trade_pct:e.target.value,max_daily_loss_pct:required<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,required)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]"/>
@@ -3671,7 +3671,7 @@ export function TradingBotPanel() {
             </label></div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p></div>
-              <div className="mt-2 grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
+              <div className="mt-2 grid grid-cols-1 items-start gap-2 lg:grid-cols-3">
                 <label className="text-xs text-slate-400">کارمزد هر سمت (%)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
                 <label className="text-xs text-slate-400">لغزش احتمالی خروج (%)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
                 <div className="rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
