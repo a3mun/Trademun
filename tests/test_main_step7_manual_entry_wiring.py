@@ -204,6 +204,8 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
     monkeypatch.setattr(trading_bot_main_order_ledger, "claim_main_order_submission", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitting") or ledger_order))
     monkeypatch.setattr(trading_bot_main_order_ledger, "mark_main_order_submitted", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitted") or ledger_order))
     monkeypatch.setattr(trading_bot_router, "record_main_order_reconciliation", lambda *_args, **_kwargs: ledger_order)
+    monkeypatch.setattr(trading_bot_router, "persist_main_order_oco_plan", lambda *_args, **_kwargs: (ledger_order, True))
+    monkeypatch.setattr(trading_bot_router, "record_main_order_oco_pair_result", lambda *_args, **_kwargs: (ledger_order, True))
 
     client = TestClient(_build_app(authenticated=True))
     payload = _valid_payload(
