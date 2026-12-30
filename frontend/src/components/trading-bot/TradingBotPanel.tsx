@@ -3216,7 +3216,7 @@ export function TradingBotPanel() {
               {dashboardMetrics.map((item) => (
                 <div key={item.label} className="flex min-h-[104px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3 transition-colors hover:border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]">
                   <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
-                  <p className={`mt-2 break-words whitespace-normal font-mono text-base font-bold tabular-nums sm:text-lg ${item.tone}`} dir="ltr">
+                  <p className={`mt-2 max-w-full overflow-x-auto whitespace-nowrap font-mono text-base font-bold tabular-nums sm:text-lg ${item.tone}`} dir="ltr">
                     {item.value}{item.unit ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.unit}</span> : null}
                   </p>
                   <p className="mt-2 text-[10px] leading-4 text-slate-500">{item.note}</p>
@@ -5090,7 +5090,7 @@ export function TradingBotPanel() {
                     ].map((item) => (
                       <div key={item.label} className="flex min-h-[96px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-black/[0.10] p-3">
                         <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
-                        <p className={"mt-2 break-words whitespace-normal font-mono text-base font-bold tabular-nums " + item.tone} dir="ltr">{item.value}</p>
+                        <p className={"mt-2 max-w-full overflow-x-auto whitespace-nowrap font-mono text-base font-bold tabular-nums " + item.tone} dir="ltr">{item.value}</p>
                         <p className="mt-2 text-[10px] leading-4 text-slate-500">{item.note}</p>
                       </div>
                     ))}
