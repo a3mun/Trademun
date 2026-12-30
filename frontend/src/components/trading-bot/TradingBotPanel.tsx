@@ -1658,7 +1658,7 @@ export function TradingBotPanel() {
 
   const loadWallets = useCallback(async () => {
     const now = Date.now();
-    if (!token || walletRequestInFlight.current || now - walletLastRequestAt.current < 15_000) return;
+    if (!token || walletRequestInFlight.current || now - walletLastRequestAt.current < 30_000) return;
     walletRequestInFlight.current = true;
     walletLastRequestAt.current = now;
     setWalletLoading(true);
@@ -1683,7 +1683,7 @@ export function TradingBotPanel() {
 
   const loadPositions = useCallback(async () => {
     const now = Date.now();
-    if (!token || positionsRequestInFlight.current || now - positionsLastRequestAt.current < 10_000) return;
+    if (!token || positionsRequestInFlight.current || now - positionsLastRequestAt.current < 30_000) return;
     positionsRequestInFlight.current = true;
     positionsLastRequestAt.current = now;
     try {
@@ -2768,13 +2768,8 @@ export function TradingBotPanel() {
       void loadWallets();
       if (activeAccountMode === "main") void loadPositions();
     };
+    // Load one snapshot when entering the relevant view; subsequent refreshes are manual.
     refreshAccountSnapshot();
-    const timer = window.setInterval(refreshAccountSnapshot, 60000);
-    document.addEventListener("visibilitychange", refreshAccountSnapshot);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshAccountSnapshot);
-    };
   }, [connection?.connected, activeAccountMode, activeBotView, paperEquityMode, loadWallets, loadPositions]);
 
   useEffect(() => {
@@ -3250,7 +3245,7 @@ export function TradingBotPanel() {
           {activeAccountMode === "paper" ? null : (
                     <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div>
+              <div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT · به‌روزرسانی دستی{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div>
               <button type="button" onClick={() => { void loadWallets(); if (activeAccountMode === "main") void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button>
             </div>
             {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-3 gap-2">
