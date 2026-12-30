@@ -189,6 +189,11 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
         "sell_enabled": True,
         "max_leverage": "10",
     }])
+    monkeypatch.setattr(trading_bot_router, "fetch_public_market_rules", lambda **_kwargs: SimpleNamespace(
+        amount_step=Decimal("0.0001"),
+        price_step=Decimal("0.01"),
+        min_notional=None,
+    ))
     monkeypatch.setattr(trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook", lambda *_args, **_kwargs: SimpleNamespace(
         bids=((Decimal("49995"), Decimal("1")),),
         asks=((Decimal("50005"), Decimal("1")),),
