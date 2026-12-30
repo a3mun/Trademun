@@ -24,6 +24,8 @@ MAIN_AUDIT_EVENT_TYPES = frozenset(
         "position_protected",
         "restart_recovered_ok",
         "restart_mismatch_halted",
+        "manual_external_position_close_submitted",
+        "manual_external_position_close_halted",
     }
 )
 
