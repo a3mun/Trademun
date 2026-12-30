@@ -5104,7 +5104,7 @@ export function TradingBotPanel() {
                       </div>
                       <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
                         <p className="text-[10px] text-slate-400">لغزش ثبت‌شده Fillهای ۳۰ روز</p>
-                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{!paperReport.period_costs_complete ? "داده زمانی کافی نیست" : paperReport.simulated_fill_slippage === null ? "—" : displayUsdtAmount(paperReport.simulated_fill_slippage) + " USDT"}</p>
+                        <p className="mt-2 max-w-full overflow-x-auto whitespace-nowrap font-mono text-sm font-bold text-slate-200" dir="ltr">{!paperReport.period_costs_complete ? "داده زمانی کافی نیست" : paperReport.simulated_fill_slippage === null ? "—" : displayUsdtAmount(paperReport.simulated_fill_slippage) + " USDT"}</p>
                       </div>
                       <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
                         <p className="text-[10px] text-slate-400">هزینه تمدید ثبت‌شده در موقعیت‌ها</p>
