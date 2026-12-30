@@ -6398,3 +6398,91 @@ def supervise_main_breakeven_endpoint(
         "live_orders_enabled": policy.live_orders_enabled,
     }
     
+
+def _normalize_nobitex_open_order(row: Any) -> dict[str, Any]:
+    if not isinstance(row, dict):
+        return {}
+    src = str(row.get("srcCurrency") or "").strip().upper()
+    dst = str(row.get("dstCurrency") or "").strip().upper()
+    symbol = f"{src}{dst}" if src and dst else str(row.get("market") or "").strip().upper()
+    return {
+        "order_id": row.get("id") or row.get("order_id"),
+        "symbol": symbol,
+        "side": str(row.get("type") or row.get("side") or "").strip().lower(),
+        "type": str(row.get("execution") or row.get("order_type") or "limit").strip().lower(),
+        "price": str(row.get("price") or ""),
+        "amount": str(row.get("amount") or ""),
+        "matched_amount": str(row.get("matchedAmount") or row.get("matched_amount") or "0"),
+        "status": str(row.get("status") or "").strip().lower(),
+        "created_at": row.get("created_at") or row.get("createdAt"),
+    }
+
+
+def _normalize_nobitex_past_position(row: Any) -> dict[str, Any]:
+    if not isinstance(row, dict):
+        return {}
+    src = str(row.get("srcCurrency") or "").strip().upper()
+    dst = str(row.get("dstCurrency") or "").strip().upper()
+    symbol = f"{src}{dst}" if src and dst else str(row.get("market") or "").strip().upper()
+    return {
+        "position_id": row.get("id") or row.get("position_id"),
+        "symbol": symbol,
+        "side": str(row.get("side") or "").strip().lower(),
+        "leverage": str(row.get("leverage") or "1"),
+        "entry_price": str(row.get("entryPrice") or row.get("entry_price") or ""),
+        "exit_price": str(row.get("exitPrice") or row.get("exit_price") or ""),
+        "amount": str(row.get("liability") or row.get("amount") or ""),
+        "collateral": str(row.get("collateral") or ""),
+        "realized_pnl": str(row.get("pnl") or row.get("realized_pnl") or ""),
+        "status": str(row.get("status") or "").strip().lower(),
+        "closed_at": row.get("closedAt") or row.get("closed_at") or row.get("createdAt"),
+    }
+
+
+@router.get("/main/open-orders")
+def get_main_open_orders(
+    user: User = Depends(get_current_user_detached),
+) -> dict[str, Any]:
+    """Return read-only open Nobitex margin orders with safe fields only."""
+    try:
+        client = _load_user_nobitex_client_for_main(user.id)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            return {"ok": True, "connected": False, "orders": []}
+        raise
+    try:
+        resp = client.list_orders(status="open", trade_type="margin")
+    except Exception:
+        return {"ok": True, "connected": True, "orders": [], "unavailable": True}
+    raw_orders = resp.get("orders") if isinstance(resp, dict) else []
+    orders = [
+        mapped
+        for item in (raw_orders if isinstance(raw_orders, list) else [])
+        if (mapped := _normalize_nobitex_open_order(item))
+    ]
+    return {"ok": True, "connected": True, "orders": orders}
+
+
+@router.get("/main/trade-history")
+def get_main_trade_history(
+    user: User = Depends(get_current_user_detached),
+) -> dict[str, Any]:
+    """Return read-only completed Nobitex margin positions with safe fields only."""
+    try:
+        client = _load_user_nobitex_client_for_main(user.id)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            return {"ok": True, "connected": False, "trades": []}
+        raise
+    try:
+        resp = client.list_positions(status="past", dst_currency="usdt")
+    except Exception:
+        return {"ok": True, "connected": True, "trades": [], "unavailable": True}
+    raw_positions = resp.get("positions") if isinstance(resp, dict) else []
+    trades = [
+        mapped
+        for item in (raw_positions if isinstance(raw_positions, list) else [])
+        if (mapped := _normalize_nobitex_past_position(item))
+    ]
+    return {"ok": True, "connected": True, "trades": trades}
+
