@@ -168,6 +168,23 @@ def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
         _buckets.popitem(last=False)
 
 
+def rate_limit_user(
+    request: Request,
+    scope: str,
+    user_id: int | str,
+    limit: int,
+    window_sec: int = 60,
+) -> None:
+    """Apply a per-user feature limit while exempting verified active admins.
+
+    Authentication throttles (OTP/login) intentionally keep using rate_limit()
+    directly and are therefore never bypassed by this helper.
+    """
+    if _is_verified_admin_request(request):
+        return
+    rate_limit(f"{scope}:{user_id}", limit, window_sec)
+
+
 def reset_rate_limits() -> None:
     _buckets.clear()
     _admin_rate_bypass_cache.clear()
