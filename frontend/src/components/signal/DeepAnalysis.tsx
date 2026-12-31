@@ -17,6 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppStore } from "@/store/useAppStore";
 import { useSignalData } from "@/hooks/useSignalData";
+import { getSignalStatus } from "@/lib/thresholds";
 
 const TRAP_LABELS: Record<string, string> = {
   bull_trap: "تله صعودی",
@@ -57,16 +58,15 @@ function buildNarrative(data: any): {
   const strategyMeta =
     STRATEGY_LABELS[strategy] || STRATEGY_LABELS.swing;
 
-  // ابتدا وضعیت‌های خاص را تشخیص می‌دهیم تا direction خنثی
-  // باعث اشتباه در تشخیص «در حال تشکیل» یا «دور» نشود.
-  const isForming = signal.includes("در حال تشکیل");
-  const isFar = signal.includes("دور");
+  const signalStatus = getSignalStatus(signal, data.direction);
+  const isForming = signalStatus === "forming";
+  const isFar = signalStatus === "far";
 
-  const isLong = !isForming && !isFar && (
+  const isLong = signalStatus === "active" && (
     data.direction === "long" || signal.includes("LONG")
   );
 
-  const isShort = !isForming && !isFar && (
+  const isShort = signalStatus === "active" && (
     data.direction === "short" || signal.includes("SHORT")
   );
 
@@ -119,7 +119,7 @@ function buildNarrative(data: any): {
         .map((s: string) => `• ${s}`)
         .join("\n")}`;
     } else {
-      why = `جهت تحلیل فعلی ${dirFa} است، اما توضیح مشخصی از دلایل این جهت در داده‌های تحلیل دریافت نشده است.\n• اطمینان فعلی: ${conf}٪`;
+      why = `جهت تحلیل فعلی ${dirFa} است، اما توضیح مشخصی از دلایل این جهت در داده‌های تحلیل دریافت نشده است.\n• امتیاز تحلیل: ${conf}/100`;
     }
 
     // هشدارهای موجود در دلایل تحلیل را از کاربر پنهان نمی‌کنیم.
