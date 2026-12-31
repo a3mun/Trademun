@@ -115,7 +115,7 @@ def test_audit_event_rejects_invalid_event_type_and_empty_user() -> None:
 
 
 def test_audit_event_supports_all_defined_types() -> None:
-    assert len(MAIN_AUDIT_EVENT_TYPES) == 14
+    assert len(MAIN_AUDIT_EVENT_TYPES) == 16
     assert {
         "manual_external_position_close_submitted",
         "manual_external_position_close_halted",
