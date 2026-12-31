@@ -146,6 +146,7 @@ def _patch_live_context(monkeypatch: pytest.MonkeyPatch, snapshot: dict) -> None
 
 def test_resolve_callbacks_missing_key_raises_409(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(trading_bot_router, "has_unresolved_user_main_orders", lambda *_args, **_kwargs: False)
 
     def _raise_missing(_user_id):
         raise _missing_key_exc()
@@ -379,7 +380,7 @@ def test_manual_entry_blocks_when_previous_main_order_is_unresolved(monkeypatch:
         "_load_user_nobitex_client_for_main",
         lambda *_args, **_kwargs: pytest.fail("must block before loading exchange client"),
     )
-    client = TestClient(_build_app(authenticated=True))
+    client = TestClient(_build_app())
     payload = _valid_payload(manual_approval_confirmed=True)
 
     resp = client.post("/trading-bot/main/manual-entry", json=payload)
