@@ -378,7 +378,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
     rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
-    from services.analyzer_service import analyze, _apply_multi_tf_quality_scores
+    from services.analyzer_service import analyze, _apply_multi_tf_quality_scores, record_multi_tf_signals
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
     from api.analysis_timeframes import prioritize_timeframes
@@ -418,6 +418,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                         strategy=req.strategy,
                         ticker_name=req.ticker_name,
                         include_extras=needs_extras,
+                        skip_record=str(req.strategy or "").strip().lower() == "swing",
                     )
                     if res:
                         all_results[tf] = res
@@ -453,6 +454,16 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
         if str(req.strategy or "").lower() == "swing" and all_results:
             _apply_multi_tf_quality_scores(
                 all_results, strategy=req.strategy, main_tf=main_tf
+            )
+            await run_in_threadpool(
+                record_multi_tf_signals,
+                all_results,
+                ticker=req.ticker,
+                source=req.source,
+                market_type=req.market_type,
+                risk_profile=req.risk_profile,
+                strategy=req.strategy,
+                ticker_name=req.ticker_name,
             )
             update_fields = (
                 "confidence",
