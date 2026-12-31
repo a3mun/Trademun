@@ -28,6 +28,7 @@ from services.subscription_service import (
     activate_or_reserve_subscription,
     sync_subscription_status,
 )
+from typing import Optional
 from pydantic import BaseModel
 from sqlalchemy import text
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
@@ -2529,8 +2530,10 @@ SUBSCRIPTION_SALES_DEFAULTS = {
 
 
 class SubscriptionSalesSettingsUpdate(BaseModel):
-    new_customer_purchases_enabled: bool
-    bot_addon_sales_enabled: bool
+    new_customer_purchases_enabled: Optional[bool] = None
+    bot_addon_sales_enabled: Optional[bool] = None
+    gateway_temporarily_disabled: Optional[bool] = None
+    card_to_card_temporarily_disabled: Optional[bool] = None
 
 
 @router.get("/subscription-sales")
@@ -2548,9 +2551,34 @@ async def get_subscription_sales_settings(
         ).first()
         if legacy is not None:
             stored["bot_addon_sales_enabled"] = legacy.value
+    payment_rows = session.exec(
+        select(SiteSetting).where(
+            SiteSetting.key.in_(["gateway_temporarily_disabled", "card_to_card_temporarily_disabled"])
+        )
+    ).all()
+    payment_stored = {row.key: row.value for row in payment_rows}
+    plan_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.startswith("plan_temporarily_disabled:"))
+    ).all()
+    disabled_plan_ids = sorted(
+        row.key[len("plan_temporarily_disabled:"):]
+        for row in plan_rows
+        if row.value is not None and row.value.strip().lower() in {"true", "1", "on", "yes"}
+    )
     return {
-        key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
-        for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+        **{
+            key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
+            for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+        },
+        "gateway_temporarily_disabled": (
+            payment_stored.get("gateway_temporarily_disabled", "false").strip().lower()
+            in {"true", "1", "on", "yes"}
+        ),
+        "card_to_card_temporarily_disabled": (
+            payment_stored.get("card_to_card_temporarily_disabled", "false").strip().lower()
+            in {"true", "1", "on", "yes"}
+        ),
+        "disabled_plan_ids": disabled_plan_ids,
     }
 
 
@@ -2560,10 +2588,15 @@ async def update_subscription_sales_settings(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    values = {
-        "new_customer_purchases_enabled": "true" if req.new_customer_purchases_enabled else "false",
-        "bot_addon_sales_enabled": "true" if req.bot_addon_sales_enabled else "false",
-    }
+    values = {}
+    if req.new_customer_purchases_enabled is not None:
+        values["new_customer_purchases_enabled"] = "true" if req.new_customer_purchases_enabled else "false"
+    if req.bot_addon_sales_enabled is not None:
+        values["bot_addon_sales_enabled"] = "true" if req.bot_addon_sales_enabled else "false"
+    if req.gateway_temporarily_disabled is not None:
+        values["gateway_temporarily_disabled"] = "true" if req.gateway_temporarily_disabled else "false"
+    if req.card_to_card_temporarily_disabled is not None:
+        values["card_to_card_temporarily_disabled"] = "true" if req.card_to_card_temporarily_disabled else "false"
     now = datetime.now(timezone.utc)
     for key, value in values.items():
         row = session.exec(select(SiteSetting).where(SiteSetting.key == key)).first()
@@ -2578,13 +2611,11 @@ async def update_subscription_sales_settings(
         user_id=admin.id,
         admin_phone=admin.phone,
         action_type="subscription_sales_settings",
-        description=(
-            f"new_customer_purchases_enabled={values['new_customer_purchases_enabled']}; "
-            f"bot_addon_sales_enabled={values['bot_addon_sales_enabled']}"
-        ),
+        description="; ".join(f"{key}={value}" for key, value in values.items()) or "no_changes",
     ))
     session.commit()
-    return {"ok": True, **{key: value == "true" for key, value in values.items()}}
+    updated = await get_subscription_sales_settings(admin=admin, session=session)
+    return {"ok": True, **updated}
 
 
 @router.get("/pricing")
@@ -2592,6 +2623,15 @@ async def get_pricing_settings(session: Session = Depends(get_session)):
     """Public catalog; product metadata comes from PLANS and prices from admin settings."""
     settings_rows = session.exec(select(PricingSettings)).all()
     saved = {row.plan_id: row for row in settings_rows}
+    disabled_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.startswith("plan_temporarily_disabled:"))
+    ).all()
+    disabled_plans = {
+        row.key[len("plan_temporarily_disabled:"):]: (
+            row.value is not None and row.value.strip().lower() in {"true", "1", "on", "yes"}
+        )
+        for row in disabled_rows
+    }
     result = {}
     for plan_id, plan in PLANS.items():
         if plan_id == "free" or plan.get("is_bundle"):
@@ -2612,6 +2652,7 @@ async def get_pricing_settings(session: Session = Depends(get_session)):
             "popular": bool(row.popular) if row is not None else False,
             "requires_base_subscription": bool(plan.get("requires_base_subscription", False)),
             "is_addon": bool(plan.get("is_addon", False)),
+            "temporarily_disabled": bool(disabled_plans.get(plan_id, False)),
         }
     return result
 
@@ -2623,6 +2664,7 @@ class PricingUpdateItem(BaseModel):
     old_price: int
     discount: int
     popular: bool
+    temporarily_disabled: bool = False
 
 
 @router.post("/pricing/update")
@@ -2664,6 +2706,25 @@ async def update_pricing_settings(
                     popular=item.popular,
                 )
             )
+        disable_key = f"plan_temporarily_disabled:{item.plan_id}"
+        disable_val = "true" if item.temporarily_disabled else "false"
+        disable_row = session.exec(
+            select(SiteSetting).where(SiteSetting.key == disable_key)
+        ).first()
+        if disable_row is None:
+            session.add(
+                SiteSetting(
+                    key=disable_key,
+                    value=disable_val,
+                    updated_by=admin.phone,
+                    updated_at=datetime.now(timezone.utc),
+                )
+            )
+        else:
+            disable_row.value = disable_val
+            disable_row.updated_by = admin.phone
+            disable_row.updated_at = datetime.now(timezone.utc)
+            session.add(disable_row)
     session.commit()
     return {"ok": True, "message": "قیمت‌ها با موفقیت به‌روزرسانی شدند"}
 
