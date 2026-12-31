@@ -387,7 +387,7 @@ def verify_main_oco_aggregate_snapshot(
         if set(indexed) != set(normalized_ids):
             raise MainOcoPlanningError("invalid_oco_order_snapshot")
         statuses = {str(row.get("status") or "").strip().lower() for row in indexed.values()}
-        if statuses and statuses.issubset({"active", "inactive"}):
+        if statuses.issubset({"active", "inactive"}) and "active" in statuses:
             states[target] = "active"
             active_amount += amount
         elif statuses == {"canceled"}:
