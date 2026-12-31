@@ -674,14 +674,18 @@ def run_main_order_reconciliation_cycle():
     """Read-only reconciliation of at most one Main OCO ledger order per minute."""
     from sqlmodel import Session
     from api.database import engine
-    from api.routers.trading_bot import reconcile_main_order_oco
-    from services.trading_bot_main_reconciler import process_next_main_oco_reconciliation
+    from api.routers.trading_bot import (
+        reconcile_main_order_oco,
+        reconcile_main_order_position,
+    )
+    from services.trading_bot_main_reconciler import process_next_main_order_reconciliation
 
     try:
         with Session(engine) as db:
-            stats = process_next_main_oco_reconciliation(
+            stats = process_next_main_order_reconciliation(
                 db,
-                reconcile_fn=reconcile_main_order_oco,
+                reconcile_entry_fn=reconcile_main_order_position,
+                reconcile_oco_fn=reconcile_main_order_oco,
             )
         cycle_status = (
             "error"
