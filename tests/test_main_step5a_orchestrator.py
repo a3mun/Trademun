@@ -617,6 +617,37 @@ def test_oco_sequence_halts_when_fresh_market_price_invalidates_protection_price
     assert result["requires_manual_reconciliation"] is True
 
 
+def test_oco_sequence_halts_when_exchange_returns_incomplete_pair() -> None:
+    now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    submitted_targets: list[str] = []
+
+    def submit_oco_leg(leg: dict[str, str]) -> dict:
+        submitted_targets.append(str(leg["target_index"]))
+        return {"status": "ok"}
+
+    result = run_manual_entry_cycle(
+        policy=_allowed_test_policy(),
+        user_id="owner-1",
+        manual_approval_confirmed=True,
+        dry_run=False,
+        order_margin_usdt="100",
+        preflight_kwargs=_valid_preflight_kwargs(now),
+        oco_plan_kwargs=_valid_oco_plan_kwargs(),
+        submit_entry_fn=lambda: {"order_id": 7001},
+        fetch_order_fn=lambda _: _entry_order(now),
+        fetch_positions_fn=lambda: [_entry_position(now)],
+        submit_oco_leg_fn=submit_oco_leg,
+        fetch_current_price_fn=lambda: "100",
+        submitted_at=now,
+    )
+
+    assert submitted_targets == ["1"]
+    assert result["status"] == "oco_leg_submit_halted"
+    assert result["blocker"] == "oco_exchange_pair_incomplete"
+    assert result["requires_manual_reconciliation"] is True
+    assert result["submitted_oco_legs"] == []
+
+
 def test_restart_recovery_halts_on_wrong_side_or_missing_tp3() -> None:
     wrong_side = recover_position_after_restart(
         position=_position_snapshot(side="sell"),
