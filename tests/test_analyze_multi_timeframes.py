@@ -41,3 +41,28 @@ def test_multi_timeframe_analysis_uses_strategy_timeframes_and_bounded_workers(m
         assert list(result) == expected
 
     assert max_active <= 2
+
+
+def test_multi_timeframe_analysis_prioritizes_requested_main_timeframe(monkeypatch):
+    monkeypatch.setattr(
+        analyzer_service,
+        "analyze",
+        lambda *, ticker, source, tf_name, **_kwargs: {
+            "ticker": ticker,
+            "timeframe": tf_name,
+            "close_series": [],
+        },
+    )
+
+    result = analyzer_service._compute_multi_tf(
+        ticker="BTCUSDT",
+        source="nobitex",
+        tf_list=None,
+        market_type="futures",
+        risk_profile="aggressive",
+        strategy="swing",
+        main_tf="۳۰ دقیقه",
+    )
+
+    assert list(result)[0] == "۳۰ دقیقه"
+    assert set(result) == set(TF_NAMES)
