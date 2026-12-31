@@ -20,6 +20,8 @@ MAIN_AUDIT_EVENT_TYPES = frozenset(
         "entry_canceled_unfilled",
         "entry_remainder_open",
         "oco_plan_created",
+        "oco_plan_revalidated",
+        "oco_plan_revalidation_halted",
         "oco_leg_failed",
         "position_protected",
         "restart_recovered_ok",
