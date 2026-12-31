@@ -1551,9 +1551,9 @@ def list_main_order_history(
             exit_protection.append({
                 "target": pair.get("target"),
                 "amount": pair.get("amount"),
-                "take_profit_price": pair.get("price"),
-                "stop_price": pair.get("stop_price"),
-                "stop_limit_price": pair.get("stop_limit_price"),
+                "take_profit_price": pair.get("take_profit_price") or pair.get("price"),
+                "stop_price": pair.get("stop_price") or pair.get("stopPrice"),
+                "stop_limit_price": pair.get("stop_limit_price") or pair.get("stopLimitPrice"),
                 "state": pair.get("state"),
                 "exchange_order_ids": order_ids if isinstance(order_ids, list) else [],
                 "failure_code": pair.get("failure_code"),
