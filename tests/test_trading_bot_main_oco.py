@@ -337,7 +337,7 @@ def test_oco_cancel_requests_only_one_member_and_verifies_both_members_afterward
 
     def read_order(order_id):
         read_calls.append(order_id)
-        return {"id": order_id, "status": states[order_id]}
+        return {"id": order_id, "pairId": 7102 if order_id == 7101 else 7101, "status": states[order_id]}
 
     def cancel_order(order_id):
         cancel_calls.append(order_id)
@@ -363,7 +363,7 @@ def test_oco_cancel_does_not_send_write_when_pair_is_already_canceled():
     cancel_calls = []
     result = cancel_main_oco_pair_safely(
         order_ids=[7201, 7202],
-        read_order=lambda order_id: {"id": order_id, "status": "Canceled"},
+        read_order=lambda order_id: {"id": order_id, "pairId": 7202 if order_id == 7201 else 7201, "status": "Canceled"},
         cancel_order=lambda order_id: cancel_calls.append(order_id),
     )
 
@@ -379,7 +379,7 @@ def test_oco_cancel_does_not_cancel_or_replace_a_pair_with_an_executed_leg():
     statuses = {7301: "Done", 7302: "Canceled"}
     result = cancel_main_oco_pair_safely(
         order_ids=[7301, 7302],
-        read_order=lambda order_id: {"id": order_id, "status": statuses[order_id]},
+        read_order=lambda order_id: {"id": order_id, "pairId": 7302 if order_id == 7301 else 7301, "status": statuses[order_id]},
         cancel_order=lambda order_id: cancel_calls.append(order_id),
     )
 
@@ -395,7 +395,7 @@ def test_oco_cancel_fails_closed_on_mixed_terminal_and_open_pair():
     statuses = {7401: "Canceled", 7402: "Active"}
     result = cancel_main_oco_pair_safely(
         order_ids=[7401, 7402],
-        read_order=lambda order_id: {"id": order_id, "status": statuses[order_id]},
+        read_order=lambda order_id: {"id": order_id, "pairId": 7402 if order_id == 7401 else 7401, "status": statuses[order_id]},
         cancel_order=lambda order_id: cancel_calls.append(order_id),
     )
 
@@ -418,7 +418,7 @@ def test_oco_cancel_recovers_after_write_timeout_by_reading_both_exact_ids():
 
     result = cancel_main_oco_pair_safely(
         order_ids=[7501, 7502],
-        read_order=lambda order_id: {"id": order_id, "status": states[order_id]},
+        read_order=lambda order_id: {"id": order_id, "pairId": 7502 if order_id == 7501 else 7501, "status": states[order_id]},
         cancel_order=cancel_order,
     )
 
@@ -433,7 +433,7 @@ def test_oco_cancel_remains_unresolved_if_exchange_keeps_either_leg_open():
     states = {7601: "Active", 7602: "Inactive"}
     result = cancel_main_oco_pair_safely(
         order_ids=[7601, 7602],
-        read_order=lambda order_id: {"id": order_id, "status": states[order_id]},
+        read_order=lambda order_id: {"id": order_id, "pairId": 7602 if order_id == 7601 else 7601, "status": states[order_id]},
         cancel_order=lambda order_id: {
             "status": "ok", "order": {"id": order_id, "status": "Canceled"},
         },
