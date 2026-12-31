@@ -378,7 +378,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
     rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
-    from services.analyzer_service import analyze
+    from services.analyzer_service import analyze, _apply_multi_tf_quality_scores
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
     from api.analysis_timeframes import prioritize_timeframes
@@ -400,6 +400,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     async def event_generator():
         import asyncio
         timeframe_semaphore = asyncio.Semaphore(2)
+        all_results: dict[str, dict] = {}
 
         async def process_tf(tf: str, is_priority: bool = False):
             # Bound work spawned by one stream; the app-wide analysis limiter
@@ -419,6 +420,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                         include_extras=needs_extras,
                     )
                     if res:
+                        all_results[tf] = res
                         return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n")
                 except Exception as e:
                     logger.error("[Stream] %s failed: %s", tf, e)
@@ -445,6 +447,16 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                 task.cancel()
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
+
+        # Re-emit the completed timeframe set with the same shared Swing
+        # quality/alignment score used by the bot. This is in-memory only.
+        if str(req.strategy or "").lower() == "swing" and all_results:
+            _apply_multi_tf_quality_scores(
+                all_results, strategy=req.strategy, main_tf=main_tf
+            )
+            for tf in allowed_tfs:
+                if tf in all_results:
+                    yield f"data: {json.dumps({tf: all_results[tf]}, ensure_ascii=False)}\n\n"
 
         yield "data: [DONE]\n\n"
 
