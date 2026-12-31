@@ -48,9 +48,9 @@ def _read_exact_pair(
         observed_pair_id = _canonical_order_id(snapshot.get("pairId"))
         if observed_pair_id != expected_pair_id:
             raise MainOcoCancellationError("oco_cancel_snapshot_pair_mismatch")
+        # Unknown exchange states are not malformed identity data. Preserve
+        # them as unresolved so the caller can fail closed without a write.
         status = str(snapshot.get("status") or "").strip().lower()
-        if status not in _KNOWN_STATUSES:
-            raise MainOcoCancellationError("oco_cancel_snapshot_status_unresolved")
         snapshots[expected_id] = snapshot
         statuses[expected_id] = status
     return snapshots, statuses
