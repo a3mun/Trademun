@@ -1027,13 +1027,22 @@ def test_quote_worker_latches_stop_when_initial_orderbook_has_no_valid_fill(
     assert state["stop_triggered"] is True
     assert Decimal(state["remaining_quantity"]) == Decimal("1")
 
-    second = process_nobitex_quote_exits(paper_worker_db, now=second_now)
-    paper_worker_db.refresh(row)
-    state = json.loads(row.state_json)
-    assert second["closed_positions"] == 1
-    assert row.status == "closed"
-    assert state["stop_triggered"] is False
-    assert Decimal(state["remaining_quantity"]) == Decimal("0")
+    # Simulate a Scheduler process/session restart between the stop latch
+    # and the next executable quote. The latch must survive only in the DB.
+    bind = paper_worker_db.get_bind()
+    paper_worker_db.close()
+    with Session(bind) as restarted_db:
+        second = process_nobitex_quote_exits(restarted_db, now=second_now)
+        restarted_row = restarted_db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.id == position_id
+            )
+        ).one()
+        state = json.loads(restarted_row.state_json)
+        assert second["closed_positions"] == 1
+        assert restarted_row.status == "closed"
+        assert state["stop_triggered"] is False
+        assert Decimal(state["remaining_quantity"]) == Decimal("0")
 
 
 def test_quote_worker_latches_stop_when_partial_fill_is_below_margin_minimum(
