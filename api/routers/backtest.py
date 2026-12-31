@@ -115,6 +115,7 @@ async def backtest_history(
                 "expired_pnl_pct": r.expired_pnl_pct,
                 "expired_bias": r.expired_bias,
                 "tp_hit_level": r.tp_hit_level,
+                "timeout_planned_min": r.timeout_planned_min,
                 "exit_reason": r.exit_reason,
             }
             for r in rows
