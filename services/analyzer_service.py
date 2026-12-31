@@ -1146,10 +1146,10 @@ def _apply_multi_tf_quality_scores(
     main_tf: str | None = None,
 ) -> dict:
     """
-    Attach Swing timeframe-alignment metadata without changing signal criteria.
+    Apply the shared Swing quality adjustment using higher-timeframe alignment.
 
-    The analyzer's original confidence, signal and trade plan remain authoritative.
-    The bot may apply multi_tf_ok as a separate, stricter eligibility gate.
+    Keep the original signal decision and trade plan intact: MTF changes the
+    shared quality score, while the bot applies its separate stricter gate.
     """
     strategy = str(strategy or "swing").strip().lower()
     if not isinstance(results, dict) or strategy != "swing":
@@ -1183,9 +1183,23 @@ def _apply_multi_tf_quality_scores(
                 continue
             higher_results.append((higher_tf, higher))
 
+        base_score = item.get(
+            "trade_quality_score_base",
+            item.get("trade_quality_score", item.get("confidence", 0)),
+        )
+        if (
+            isinstance(base_score, bool)
+            or not isinstance(base_score, (int, float))
+            or not math.isfinite(float(base_score))
+        ):
+            continue
+        base_score = max(0, min(100, int(base_score)))
+        item["trade_quality_score_base"] = base_score
+
         if not higher_results:
             item["multi_tf_ok"] = True
             item["multi_tf_info"] = "بدون تایم‌فریم بالاتر"
+            adjusted_score = base_score
         else:
             confirms = 0
             for higher_tf, higher in higher_results:
@@ -1198,27 +1212,28 @@ def _apply_multi_tf_quality_scores(
                     confirms += 1
 
             total = len(higher_results)
-            item["multi_tf_ok"] = confirms == total
+            multi_tf_ok = confirms == total
+            item["multi_tf_ok"] = multi_tf_ok
             item["multi_tf_info"] = f"تأیید {confirms} از {total} تایم‌فریم بالاتر"
 
-        base_score = item.get(
-            "trade_quality_score_base",
-            item.get("trade_quality_score", item.get("confidence", 0)),
-        )
-        if (
-            isinstance(base_score, bool)
-            or not isinstance(base_score, (int, float))
-            or not math.isfinite(float(base_score))
-        ):
-            continue
+            multiplier = (
+                1.15 if multi_tf_ok
+                else 1.08 * 0.9 if confirms >= total / 2
+                else 0.75 * 0.9 if confirms == 0
+                else 0.9
+            )
+            was_directional = SigEnum.is_directional(item.get("signal", ""))
+            adjusted_score = (
+                max(0, min(100, int(base_score * multiplier)))
+                if was_directional
+                else base_score
+            )
 
-        base_score = max(0, min(100, int(base_score)))
-        item["trade_quality_score_base"] = base_score
-        item["trade_quality_score"] = base_score
-        item["confidence"] = base_score
-        item["confidence_tier"] = _confidence_tier(base_score)
+        item["trade_quality_score"] = adjusted_score
+        item["confidence"] = adjusted_score
+        item["confidence_tier"] = _confidence_tier(adjusted_score)
         item["is_golden"] = (
-            base_score >= 85 and SigEnum.is_directional(item.get("signal", ""))
+            adjusted_score >= 85 and SigEnum.is_directional(item.get("signal", ""))
         )
 
     if main_tf in results and isinstance(results.get(main_tf), dict):
