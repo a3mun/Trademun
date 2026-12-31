@@ -325,7 +325,11 @@ def test_close_position_valid_mock_executes_once_at_revalidated_orderbook_quote(
     assert isinstance(data["audit_events"], list) and len(data["audit_events"]) == 1
 
 
-def test_close_position_blocks_bot_owned_position_with_unresolved_oco(monkeypatch):
+@pytest.mark.parametrize(
+    "protected_state",
+    ["protection_planned", "protection_installing", "protection_active", "reconciliation_required"],
+)
+def test_close_position_blocks_every_bot_owned_unresolved_oco_state(monkeypatch, protected_state):
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
     fake_client = _FakeNobitexClient({"READ", "TRADE"})
     monkeypatch.setattr(
@@ -338,10 +342,7 @@ def test_close_position_blocks_bot_owned_position_with_unresolved_oco(monkeypatc
         "_fresh_external_position_close_quote",
         lambda **_kwargs: _close_quote(),
     )
-    order = SimpleNamespace(
-        id=789,
-        state="protection_active",
-    )
+    order = SimpleNamespace(id=789, state=protected_state)
     client = _make_client(order=order)
 
     resp = client.post(
@@ -360,6 +361,7 @@ def test_close_position_blocks_bot_owned_position_with_unresolved_oco(monkeypatc
         "main_bot_oco_protection_must_be_reconciled_before_manual_close"
     )
     assert resp.json()["detail"]["ledger_order_id"] == 789
+    assert resp.json()["detail"]["order_state"] == protected_state
     assert fake_client.calls == []
 
 
