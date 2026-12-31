@@ -4,8 +4,8 @@
 
 - شاخه: `fix/paper-quote-exit-local-worker`
 - PR: [#18](https://github.com/a3mun/Trademun/pull/18) — باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`؛ 227 فایل تغییرکرده؛ GitHub وضعیت mergeable را `false` گزارش می‌کند. تا رفع اختلاف base و بازبینی کامل، Merge نکنید.
-- HEAD تأییدشده این مرحله: `73a758e0dfb09046608ee13ae29ec68a67be70eb`.
-- CI روی همین SHA: Trading bot foundation validation با نتیجه Success؛ هفت job شامل Backend روی Ubuntu/Windows/Python 3.14، PostgreSQL integration، Signal Analytics، Frontend lint/build/Lighthouse و Deployment Audit همگی Success هستند. Graphify در اجرای جداگانه هنوز Pending گزارش شده است.
+- آخرین HEAD کد در این مرحله: `796d5e8b1892039dfd3ff6f27d2c312991f27899`؛ commit تست تکمیلی، اثبات می‌کند Scheduler پیش از کشف موقعیت باز هیچ feed جداگانه‌ای را شروع نمی‌کند.
+- CI روی SHA قبلی `73a758e0`: Trading bot foundation validation با نتیجه Success؛ هفت job شامل Backend روی Ubuntu/Windows/Python 3.14، PostgreSQL integration، Signal Analytics، Frontend lint/build/Lighthouse و Deployment Audit همگی Success هستند. commit تست تکمیلی `796d5e8b` اجرای CI جدید را آغاز کرده؛ قبل از اعلام تأیید نهایی باید همان اجرای جدید سبز شود. Graphify در اجراهای اخیر با تأخیر صف مواجه بوده است.
 - تغییر 2026-12-31: Scheduler feed نوبیتکس دیگر در startup اتصال ثابت ایجاد نمی‌کند. ابتدا چرخه quote worker نمادهای تمام موقعیت‌های باز را از DB استخراج و در cache محلی process ثبت می‌کند؛ سپس feed محدود به OrderBook/Trades همان نمادها را بالا می‌آورد. با صفرشدن موقعیت‌های باز، feed Scheduler متوقف می‌شود. feed اصلی API و کانال‌های عمومی آن بدون تغییر باقی مانده‌اند.
 - دامنه بهینه‌سازی: اتصال ثابت 39 کاناله تکراری API/Scheduler حذف شده، نه تمام ترافیک نوبیتکس. API هنوز feed عمومی را مستقل نگه می‌دارد. صرفه‌جویی واقعی ماهانه باید با اندازه‌گیری RX/TX پس از استقرار مجاز اثبات شود؛ CI اثبات پهنای باند نیست.
 - REST orderbook fallback و سقف refresh پنج‌ثانیه‌ای حفظ شده‌اند. Quote worker همچنان هر 2 ثانیه و candle/position manager هر 60 ثانیه زمان‌بندی می‌شوند. هیچ حالت کم‌مصرفی نباید مدیریت موقعیت باز، SL/TP یا کنترل ریسک را متوقف کند.
