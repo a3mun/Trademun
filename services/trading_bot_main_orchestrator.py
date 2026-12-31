@@ -139,6 +139,85 @@ def _extract_error_code(exc: BaseException) -> str:
     return text or exc.__class__.__name__
 
 
+def _validate_oco_pair_response(
+    response: dict[str, Any],
+    *,
+    leg: dict[str, Any],
+    direction: str,
+) -> None:
+    """Require both exact, mutually linked exchange orders before proceeding to the next leg."""
+    if not isinstance(response, dict) or response.get("status") != "ok":
+        raise MainOcoPlanningError("oco_exchange_response_unconfirmed")
+    raw_orders = response.get("orders")
+    if not isinstance(raw_orders, list) or len(raw_orders) != 2:
+        raise MainOcoPlanningError("oco_exchange_pair_incomplete")
+
+    parsed: list[dict[str, Any]] = []
+    for raw in raw_orders:
+        if not isinstance(raw, dict):
+            raise MainOcoPlanningError("oco_exchange_pair_invalid")
+        order_id = raw.get("id")
+        pair_id = raw.get("pairId")
+        if (
+            isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0
+            or isinstance(pair_id, bool) or not isinstance(pair_id, int) or pair_id <= 0
+        ):
+            raise MainOcoPlanningError("oco_exchange_pair_ids_invalid")
+        try:
+            amount = Decimal(str(raw.get("amount")))
+            price = Decimal(str(raw.get("price")))
+            param1 = Decimal(str(raw.get("param1"))) if raw.get("param1") is not None else None
+        except (InvalidOperation, TypeError, ValueError):
+            raise MainOcoPlanningError("oco_exchange_pair_values_invalid") from None
+        if (
+            not amount.is_finite() or not price.is_finite()
+            or (param1 is not None and not param1.is_finite())
+        ):
+            raise MainOcoPlanningError("oco_exchange_pair_values_invalid")
+        parsed.append({
+            "id": order_id,
+            "pair_id": pair_id,
+            "type": str(raw.get("type") or "").strip().lower(),
+            "execution": str(raw.get("execution") or "").strip().lower(),
+            "status": str(raw.get("status") or "").strip().lower(),
+            "amount": amount,
+            "price": price,
+            "param1": param1,
+        })
+
+    if parsed[0]["id"] == parsed[1]["id"]:
+        raise MainOcoPlanningError("oco_exchange_pair_ids_invalid")
+    limit_orders = [item for item in parsed if item["execution"] == "limit"]
+    stop_orders = [item for item in parsed if item["execution"] == "stoplimit"]
+    if len(limit_orders) != 1 or len(stop_orders) != 1:
+        raise MainOcoPlanningError("oco_exchange_pair_execution_invalid")
+    tp, sl = limit_orders[0], stop_orders[0]
+    expected_side = "sell" if direction == "long" else "buy"
+    try:
+        expected_amount = Decimal(str(leg.get("amount")))
+        expected_tp = Decimal(str(leg.get("price")))
+        expected_stop = Decimal(str(leg.get("stopPrice")))
+        expected_stop_limit = Decimal(str(leg.get("stopLimitPrice")))
+    except (InvalidOperation, TypeError, ValueError):
+        raise MainOcoPlanningError("oco_plan_values_invalid") from None
+    open_statuses = {"active", "inactive", "new"}
+    if not (
+        tp["pair_id"] == sl["id"]
+        and sl["pair_id"] == tp["id"]
+        and tp["type"] == expected_side
+        and sl["type"] == expected_side
+        and tp["amount"] == expected_amount
+        and sl["amount"] == expected_amount
+        and tp["price"] == expected_tp
+        and sl["price"] == expected_stop_limit
+        and sl["param1"] == expected_stop
+        and tp["status"] in open_statuses
+        and sl["status"] in open_statuses
+        and (tp["status"] in {"active", "new"} or sl["status"] in {"active", "new"})
+    ):
+        raise MainOcoPlanningError("oco_exchange_pair_mismatch")
+
+
 def run_manual_entry_cycle(
     *,
     policy: MainManualGatePolicy,
@@ -418,11 +497,11 @@ def run_manual_entry_cycle(
             if validation.get("position_id") != expected_position_id:
                 raise MainOcoPlanningError("oco_position_id_mismatch")
             leg_response = submit_oco_leg_fn(leg)
-            if (
-                not isinstance(leg_response, dict)
-                or str(leg_response.get("status") or "").strip().lower() not in {"ok", "success"}
-            ):
-                raise MainOcoPlanningError("oco_exchange_response_unconfirmed")
+            _validate_oco_pair_response(
+                leg_response,
+                leg=leg,
+                direction=direction,
+            )
             expected_reserved_liability += Decimal(str(leg.get("amount")))
         except Exception as exc:
             code = _extract_error_code(exc)
