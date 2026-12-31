@@ -351,6 +351,7 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     assert data["withdrawals_enabled"] is False
     assert len(fake_client.margin_orders) == 1
     assert len(fake_client.oco_calls) == 3
+    assert all(call["position_id"] == 9901 for call in fake_client.oco_calls)
     assert recorded_oco_targets == ["TP1", "TP2", "TP3"]
     assert data["status"] == "position_protected"
     assert data["ledger_state"] == "protection_active"
