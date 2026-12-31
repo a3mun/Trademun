@@ -6109,7 +6109,10 @@ def main_manual_entry(
         session.commit()
     except Exception:
         session.rollback()
-        logger.error("[TradingBot] Main order ledger result persistence failed (user_id=%s)", user.id)
+        logger.exception(
+            "[TradingBot] Main order ledger result persistence failed (user_id=%s)",
+            user.id,
+        )
         raise HTTPException(status_code=500, detail="main_order_result_persistence_failed") from None
 
     oco_reconciliation: dict[str, Any] | None = None
