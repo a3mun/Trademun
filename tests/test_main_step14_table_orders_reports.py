@@ -215,6 +215,7 @@ def test_open_orders_and_trade_history_map_safe_fields_without_writes(
         "collateral",
         "realized_pnl",
         "status",
+        "opened_at",
         "closed_at",
         "is_estimated_pnl",
     }
