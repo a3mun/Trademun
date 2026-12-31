@@ -1130,6 +1130,8 @@ def test_oco_read_reconciliation_rejects_asymmetric_pair_side_amount_and_price_m
     ("tp_status", "sl_status", "expected_outcome", "expected_error"),
     [
         ("Pending", "Inactive", "reconciliation_required", "oco_pair_status_unresolved"),
+        ("New", "Inactive", "reconciliation_required", "oco_pair_status_unresolved"),
+        ("Active", "New", "reconciliation_required", "oco_pair_status_unresolved"),
         ("Canceled", "Canceled", "cancelled_unverified", "oco_pair_cancelled_requires_position_check"),
         ("Active", "Canceled", "reconciliation_required", "oco_pair_status_unresolved"),
         ("Done", "Active", "reconciliation_required", "oco_pair_status_unresolved"),
