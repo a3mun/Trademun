@@ -40,6 +40,13 @@ SUBSCRIPTION_SALES_DEFAULTS = {
 }
 
 
+PAYMENT_METHOD_DISABLE_KEYS = {
+    "gateway_temporarily_disabled": "false",
+    "card_to_card_temporarily_disabled": "false",
+}
+PLAN_DISABLE_PREFIX = "plan_temporarily_disabled:"
+
+
 def _read_subscription_sales_settings(session: Session) -> dict[str, bool]:
     rows = session.exec(
         select(SiteSetting).where(SiteSetting.key.in_(SUBSCRIPTION_SALES_DEFAULTS.keys()))
@@ -58,6 +65,48 @@ def _read_subscription_sales_settings(session: Session) -> dict[str, bool]:
     }
 
 
+def _parse_bool_setting(raw: str | None, default: bool = False) -> bool:
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"true", "1", "on", "yes"}
+
+
+def _read_payment_control_settings(session: Session) -> dict:
+    payment_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(PAYMENT_METHOD_DISABLE_KEYS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in payment_rows}
+    plan_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.startswith(PLAN_DISABLE_PREFIX))
+    ).all()
+    disabled_plan_ids = sorted(
+        row.key[len(PLAN_DISABLE_PREFIX):]
+        for row in plan_rows
+        if _parse_bool_setting(row.value, default=False)
+    )
+    return {
+        "gateway_temporarily_disabled": _parse_bool_setting(
+            stored.get("gateway_temporarily_disabled"), default=False
+        ),
+        "card_to_card_temporarily_disabled": _parse_bool_setting(
+            stored.get("card_to_card_temporarily_disabled"), default=False
+        ),
+        "disabled_plan_ids": disabled_plan_ids,
+    }
+
+
+def _is_plan_temporarily_disabled(session: Session, plan: str) -> bool:
+    controls = _read_payment_control_settings(session)
+    disabled = set(controls["disabled_plan_ids"])
+    if plan in disabled:
+        return True
+    if plan in BOT_BUNDLE_PLAN_MAP:
+        base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
+        if base_plan_id in disabled or BOT_ADDON_PLAN_ID in disabled:
+            return True
+    return False
+
+
 def _has_paid_subscription_history(session: Session, user_id: int) -> bool:
     previous = session.exec(
         select(Subscription.id)
@@ -68,7 +117,28 @@ def _has_paid_subscription_history(session: Session, user_id: int) -> bool:
     return previous is not None
 
 
-def _ensure_public_purchase_allowed(session: Session, user: User, plan: str) -> None:
+def _ensure_public_purchase_allowed(
+    session: Session,
+    user: User,
+    plan: str,
+    payment_method: str | None = None,
+) -> None:
+    controls = _read_payment_control_settings(session)
+    if plan != "free" and _is_plan_temporarily_disabled(session, plan):
+        raise HTTPException(
+            status_code=403,
+            detail="این پلن موقتاً غیرفعال است و امکان خرید یا تمدید آن وجود ندارد.",
+        )
+    if payment_method == "zibal" and controls["gateway_temporarily_disabled"]:
+        raise HTTPException(
+            status_code=403,
+            detail="پرداخت از طریق درگاه بانکی موقتاً غیرفعال است.",
+        )
+    if payment_method == "card" and controls["card_to_card_temporarily_disabled"]:
+        raise HTTPException(
+            status_code=403,
+            detail="پرداخت از طریق کارت به کارت موقتاً غیرفعال است.",
+        )
     if user.is_admin or plan == "free":
         return
     sales = _read_subscription_sales_settings(session)
@@ -97,7 +167,7 @@ def _ensure_bot_sales_enabled(session: Session, plan: str, user_id: int) -> None
 @router.get("/sales-status")
 def get_public_subscription_sales_status(session: Session = Depends(get_session)):
     """Public checkout availability; does not expose account or payment information."""
-    return {"ok": True, **_read_subscription_sales_settings(session)}
+    return {"ok": True, **_read_subscription_sales_settings(session), **_read_payment_control_settings(session)}
 
 
 def _get_server_price(session: Session, plan: str) -> int:
@@ -491,7 +561,7 @@ async def pay_with_zibal(
     if sync_subscription_status(session, user.id):
         session.commit()
 
-    _ensure_public_purchase_allowed(session, user, req.plan)
+    _ensure_public_purchase_allowed(session, user, req.plan, payment_method="zibal")
     server_price = _get_server_price(session, req.plan)
     if server_price == 0:
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
@@ -759,7 +829,7 @@ async def create_manual_payment_request(
     if sync_subscription_status(session, user.id):
         session.commit()
 
-    _ensure_public_purchase_allowed(session, user, req.plan)
+    _ensure_public_purchase_allowed(session, user, req.plan, payment_method="card")
     server_price = _get_server_price(session, req.plan)
     if server_price == 0:
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
