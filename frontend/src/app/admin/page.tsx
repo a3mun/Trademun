@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import AdminAnalyticsPanel from "@/components/admin/AdminAnalyticsPanel";
+import AdminTicketsPanel from "@/components/admin/AdminTicketsPanel";
 import { 
   User as UserIcon, Wallet as WalletIcon, ShieldCheck, Lock as LockIcon, 
   Clock as ClockIcon, History as HistoryIcon, Receipt as ReceiptIcon, Activity, Server,
@@ -206,7 +207,8 @@ type TabKey =
   | "verification"
   | "pricing"
   | "broadcasts"
-  | "trading_bot";
+  | "trading_bot"
+  | "tickets";
 
 
 // 🔴 تابع تشخیص دستگاه و مرورگر
@@ -1752,19 +1754,19 @@ const handleDeleteSub = async (subId: number) => {
             const swipe = offset.x;
             if (swipe < -50) {
               // سوایپ به چپ
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot", "tickets"];
               const idx = tabs.indexOf(activeTab);
               if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
             } else if (swipe > 50) {
               // سوایپ به راست
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot", "tickets"];
               const idx = tabs.indexOf(activeTab);
               if (idx > 0) setActiveTab(tabs[idx - 1]);
             }
           }}
         ></motion.div>
 
-          <div className="flex w-full gap-1 overflow-x-auto md:w-auto">
+          <div className="flex w-full gap-1 overflow-x-auto whitespace-nowrap scroll-smooth [scrollbar-width:none] md:w-auto">
             <Button
               variant={activeTab === "users" ? "default" : "ghost"}
               onClick={() => setActiveTab("users")}
@@ -1824,7 +1826,7 @@ const handleDeleteSub = async (subId: number) => {
               onClick={() => { setTransactionsPage(1); setActiveTab("zibal"); }}
               className={`shrink-0 gap-2 ${
                 activeTab === "zibal"
-                  ? "bg-[#d6ad60] text-[#101827]"
+                  ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90"
                   : "text-gray-400 hover:bg-white/5 hover:text-white"
               }`}
             >
@@ -1832,15 +1834,18 @@ const handleDeleteSub = async (subId: number) => {
               <span className="hidden sm:inline">زیبال</span>
             </Button>
 
-            <Link href="/admin/tickets">
-              <Button
-                variant="ghost"
-                className="shrink-0 gap-2 text-gray-400 hover:bg-[#0b151f] hover:text-white"
+            <Button
+                variant={activeTab === "tickets" ? "default" : "ghost"}
+                onClick={() => setActiveTab("tickets")}
+                className={`shrink-0 gap-2 ${
+                  activeTab === "tickets"
+                    ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90"
+                    : "text-gray-400 hover:bg-white/5 hover:text-white"
+                }`}
               >
                 <MessageSquare className="h-4 w-4" />
                 <span className="hidden sm:inline">تیکت‌ها</span>
-              </Button>
-            </Link>
+            </Button>
 
 
             <Button
@@ -2838,6 +2843,7 @@ const handleDeleteSub = async (subId: number) => {
 
         {/* ═══ تب verification ═══ */}
         {activeTab === "analytics" && <AdminAnalyticsPanel token={token} />}
+        {activeTab === "tickets" && <AdminTicketsPanel token={token} />}
 
         {activeTab === "verification" && (
           <div className="space-y-4">
