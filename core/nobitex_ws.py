@@ -17,6 +17,9 @@ import asyncio
 import logging
 import threading
 import time
+import json
+import os
+from pathlib import Path
 
 import requests
 from datetime import datetime, timezone
@@ -44,6 +47,10 @@ NOBITEX_REST_ORDERBOOK_ALL_URL = "https://apiv2.nobitex.ir/v3/orderbook/all"
 NOBITEX_REST_ORDERBOOK_REFRESH_SECONDS = 5.0
 NOBITEX_REST_ORDERBOOK_TIMEOUT = (2, 3)
 NOBITEX_REST_ORDERBOOK_STALE_SECONDS = 15.0
+NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_PATH = Path(
+    os.getenv("NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_PATH", "data/nobitex_orderbook_shared_snapshot.json")
+)
+NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_MAX_AGE_SECONDS = 15.0
 
 # کش‌های سراسری
 _nobitex_prices: dict[str, float] = {}
@@ -631,7 +638,52 @@ def _active_nobitex_exchange_symbols() -> set[str]:
 def _active_nobitex_channels() -> set[str]:
     return {f"{prefix}{symbol}" for symbol in _active_nobitex_exchange_symbols() for prefix in ("public:orderbook-", "public:trades-")}
 
+def _read_shared_orderbook_snapshot(
+    max_age_seconds: float = NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_MAX_AGE_SECONDS,
+) -> Optional[dict]:
+    """Read cross-process /v3/orderbook/all payload if fresh and valid."""
+    path = NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_PATH
+    try:
+        if not path.is_file():
+            return None
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return None
+        written_at = float(raw.get("written_at_epoch") or 0.0)
+        age = time.time() - written_at
+        if age < 0 or age > max_age_seconds:
+            return None
+        payload = raw.get("payload")
+        if not isinstance(payload, dict) or payload.get("status") != "ok":
+            return None
+        return payload
+    except Exception:
+        return None
 
+
+def _write_shared_orderbook_snapshot(payload: dict) -> None:
+    """Atomically publish /v3/orderbook/all payload for sibling processes."""
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        return
+    path = NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_PATH
+    tmp_path = path.with_suffix(f".{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        body = json.dumps(
+            {"written_at_epoch": time.time(), "payload": payload},
+            separators=(",", ":"),
+        )
+        tmp_path.write_text(body, encoding="utf-8")
+        os.replace(tmp_path, path)
+    except Exception as exc:
+        logger.debug("[NobitexWS] shared snapshot write skipped: %s", type(exc).__name__)
+        try:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        except Exception:
+            pass
+
+    
 def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dict:
     """Bootstrap/recover active books from Nobitex's public v3 bulk endpoint."""
     global _nobitex_rest_refresh_last_attempt
@@ -661,16 +713,20 @@ def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dic
         if not force and mono - _nobitex_rest_refresh_last_attempt < NOBITEX_REST_ORDERBOOK_REFRESH_SECONDS:
             return {"status": "rate_limited", "requested": len(stale), "updated": 0}
         _nobitex_rest_refresh_last_attempt = mono
-        try:
-            response = requests.get(NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json", "Accept-Encoding": "gzip, deflate"})
-            response.raise_for_status()
-            payload = response.json()
-        except Exception as exc:
-            logger.warning("[NobitexWS] REST orderbook bootstrap failed: %s", type(exc).__name__)
-            return {"status": "request_failed", "requested": len(stale), "updated": 0}
-        if not isinstance(payload, dict) or payload.get("status") != "ok":
-            logger.warning("[NobitexWS] REST orderbook bootstrap returned invalid payload")
-            return {"status": "invalid_payload", "requested": len(stale), "updated": 0}
+        payload = _read_shared_orderbook_snapshot() if not force else None
+        from_shared = payload is not None
+        if payload is None:
+            try:
+                response = requests.get(NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json", "Accept-Encoding": "gzip, deflate"})
+                response.raise_for_status()
+                payload = response.json()
+            except Exception as exc:
+                logger.warning("[NobitexWS] REST orderbook bootstrap failed: %s", type(exc).__name__)
+                return {"status": "request_failed", "requested": len(stale), "updated": 0}
+            if not isinstance(payload, dict) or payload.get("status") != "ok":
+                logger.warning("[NobitexWS] REST orderbook bootstrap returned invalid payload")
+                return {"status": "invalid_payload", "requested": len(stale), "updated": 0}
+            _write_shared_orderbook_snapshot(payload)
         updated = 0
         for symbol in sorted(stale):
             book = payload.get(symbol)
