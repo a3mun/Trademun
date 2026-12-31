@@ -223,7 +223,7 @@ class SiteTrafficVisitorDaily(SQLModel, table=True):
     visit_date: date = Field(primary_key=True)
     visitor_hash: str = Field(primary_key=True, max_length=64)
     is_member: bool = Field(default=False, index=True)
-    first_seen_at: datetime = Field(default_factory=datetime.utcnow)
+    first_seen_at: datetime = Field(default_factory=_utcnow)
     
 class SiteTrafficSourceDaily(SQLModel, table=True):
     """Daily aggregated traffic source/referrer counts per Tehran day."""
