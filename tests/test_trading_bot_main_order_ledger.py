@@ -18,6 +18,7 @@ from services.trading_bot_main_order_ledger import (
     create_pending_main_order,
     create_review_draft_main_order,
     get_user_main_order,
+    has_unresolved_user_main_orders,
     list_user_main_orders,
     mark_main_order_submission_unknown,
     mark_main_order_submitted,
@@ -111,6 +112,38 @@ def test_list_user_main_orders_is_paginated_and_user_scoped(db_session):
     assert has_more_two is False
     assert [row.id for row in other_page] == [other_user.id]
     assert other_has_more is False
+
+
+def test_unresolved_main_order_gate_blocks_only_nonterminal_lifecycles(db_session):
+    pending, _ = prepare(
+        db_session,
+        key="idem-key-unresolved-0001",
+        ref="main-ref-unresolved-0001",
+    )
+    other_user, _ = prepare(
+        db_session,
+        user_id=2,
+        key="idem-key-unresolved-0002",
+        ref="main-ref-unresolved-0002",
+    )
+    db_session.commit()
+
+    mark_main_order_submitted(
+        db_session,
+        order_id=pending.id,
+        user_id=1,
+        exchange_order_id=88001,
+    )
+    db_session.commit()
+
+    assert has_unresolved_user_main_orders(db_session, user_id=1) is True
+    assert has_unresolved_user_main_orders(db_session, user_id=2) is False
+
+    pending.state = "protection_active"
+    db_session.add(pending)
+    db_session.commit()
+    assert has_unresolved_user_main_orders(db_session, user_id=1) is False
+    assert other_user.user_id == 2
 
 
 def test_prepare_rejects_reusing_idempotency_key_for_different_payload(db_session):
