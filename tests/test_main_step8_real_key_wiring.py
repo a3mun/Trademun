@@ -314,14 +314,28 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     monkeypatch.setattr(trading_bot_main_order_ledger, "mark_main_order_submitted", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitted") or ledger_order))
     recorded_oco_targets: list[str] = []
 
-    monkeypatch.setattr(trading_bot_router, "record_main_order_reconciliation", lambda *_args, **_kwargs: ledger_order)
-    monkeypatch.setattr(trading_bot_router, "persist_main_order_oco_plan", lambda *_args, **_kwargs: (ledger_order, True))
+    def _record_position_reconciliation(*_args, **_kwargs):
+        ledger_order.state = "position_open_unprotected"
+        return ledger_order
+
+    def _persist_oco_plan(*_args, **_kwargs):
+        ledger_order.state = "protection_planned"
+        return ledger_order, True
 
     def _record_oco_pair(*_args, **kwargs):
         recorded_oco_targets.append(kwargs["target"])
+        ledger_order.state = "protection_installing"
         return ledger_order, True
 
+    def _reconcile_oco(*_args, **_kwargs):
+        ledger_order.state = "protection_active"
+        return {"ok": True, "state": "protection_active", "position_verification": {"verified": True}}
+
+    monkeypatch.setattr(trading_bot_router, "record_main_order_reconciliation", _record_position_reconciliation)
+    monkeypatch.setattr(trading_bot_router, "persist_main_order_oco_plan", _persist_oco_plan)
     monkeypatch.setattr(trading_bot_router, "record_main_order_oco_pair_result", _record_oco_pair)
+    monkeypatch.setattr(trading_bot_router, "reconcile_main_order_oco", _reconcile_oco)
+    monkeypatch.setattr(trading_bot_router, "get_user_main_order", lambda *_args, **_kwargs: ledger_order)
 
     client = TestClient(_build_app())
     payload = _valid_payload(manual_approval_confirmed=True)
@@ -337,6 +351,10 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     assert len(fake_client.margin_orders) == 1
     assert len(fake_client.oco_calls) == 3
     assert recorded_oco_targets == ["TP1", "TP2", "TP3"]
+    assert data["status"] == "position_protected"
+    assert data["ledger_state"] == "protection_active"
+    assert data["requires_manual_reconciliation"] is False
+    assert data["oco_reconciliation"]["position_verification"]["verified"] is True
 
     audit_blob = json.dumps(data["audit_events"])
     assert secret_token not in audit_blob
