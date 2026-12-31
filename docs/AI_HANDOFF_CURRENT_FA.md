@@ -1,4 +1,12 @@
 # تحویل جاری پروژه Trademun
+## Step 25
+
+- Step 25 (Category 2 bandwidth optimizations — NO Redis, NO second DB, NO Forex edits, NO Rust):
+  - `08eb6c4`: `services/data_service.py` — added `get_fresh_nobitex_ws_orderbook_quote(ticker, max_age_seconds=15.0)` returning explicit `orderbook_mid` (`best_bid`/`best_ask`/`mid`) for calm symbols while keeping `fetch_quote()`'s strict `last_trade` safety contract 100% untouched (preserving `test_fresh_orderbook_does_not_make_old_last_trade_look_fresh`).
+  - `14083d6`: `core/nobitex_ws.py` — added atomic cross-process shared orderbook snapshot (`data/nobitex_orderbook_shared_snapshot.json`, `NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_MAX_AGE_SECONDS = 15.0`, atomic `.tmp` + `os.replace`) so `api/main.py` and `api/scheduler_worker.py` reuse fresh `/v3/orderbook/all` payloads without duplicate HTTP calls (immediate fail-safe fallback to live REST if missing/stale/corrupt).
+  - `3a27086`: `tests/test_step25_bandwidth_cat2_shared_cache.py` — regression tests for calm-symbol WS orderbook helper, stale fallback, shared snapshot dedup, and stale/corrupt fallback.
+- Pending local 1-liner for `frontend-build` CI (`npm audit --audit-level=high` for upstream `js-yaml` / `minimatch`): run `cd frontend; npm audit fix` locally and push regenerated `package-lock.json`.
+
 ## Step 24
 
 - Step 24 (Category 1 low-risk bandwidth quick wins — no Redis, no second DB, no Forex/protected-path edits):
