@@ -307,6 +307,10 @@ def _check_one(log: SignalLog) -> Optional[str]:
         if df.index.tz is None
         else df.index.tz_convert("UTC")
     )
+    # Keep the dataframe index in UTC too, so event-time comparisons are safe
+    # for both naive and timezone-aware exchange responses.
+    df = df.copy()
+    df.index = df_idx_utc
     # OHLCV indices are candle-open timestamps. Use only bars that were fully
     # closed by the timeout boundary; a bar that starts before timeout_end may
     # still contain highs/lows formed after the signal's expiry.
