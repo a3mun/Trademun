@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable
 
+from core.contracts import Signal as SignalEnum
+from core.strategies import get_min_confidence
 from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES
 
 SUPPORTED_RISK_PROFILES = {"conservative", "aggressive"}
@@ -43,7 +45,7 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
             diagnostic[key] = value
 
     for key in (
-        "confidence", "score", "raw_score", "adx", "votes_long",
+        "confidence", "trade_quality_score", "score", "raw_score", "adx", "votes_long",
         "votes_short", "votes_neutral", "required_votes", "rr_net", "rr_gross",
         "signal_entry_price",
         "round_trip_cost_pct",
@@ -181,7 +183,7 @@ def analyze_bot_symbol(
             continue
 
         direction = str(result.get("direction") or "neutral").lower()
-        raw_confidence = result.get("confidence", 0)
+        raw_confidence = result.get("trade_quality_score", result.get("confidence", 0))
         if (
             isinstance(raw_confidence, bool)
             or not isinstance(raw_confidence, (int, float))
@@ -191,6 +193,37 @@ def analyze_bot_symbol(
             rejected.append({"timeframe": timeframe, "reason": "invalid_confidence", "engine": _engine_diagnostic(result)})
             continue
         confidence = int(raw_confidence)
+        minimum_quality_score = get_min_confidence(strategy, risk_profile)
+        if confidence < minimum_quality_score:
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "trade_quality_score_below_minimum",
+                "engine": {
+                    **_engine_diagnostic(result),
+                    "minimum_trade_quality_score": minimum_quality_score,
+                },
+            })
+            continue
+
+        # Aggregate direction may exist while the user-facing signal is still
+        # neutral, far, or forming. Never trade that pre-signal state.
+        signal_text = str(result.get("signal") or "")
+        if not SignalEnum.is_directional(signal_text):
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "signal_not_active",
+                "engine": _engine_diagnostic(result),
+            })
+            continue
+        signal_direction = "long" if SignalEnum.is_long(signal_text) else "short"
+        if signal_direction != direction:
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "signal_direction_mismatch",
+                "engine": _engine_diagnostic(result),
+            })
+            continue
+
         # SL/TP are generated from the analyzer's reference price. Never
         # substitute a separately refreshed display quote as the bot's entry basis.
         price = result.get("signal_entry_price")
@@ -252,6 +285,7 @@ def analyze_bot_symbol(
             "strategy": strategy,
             "direction": direction,
             "confidence": confidence,
+            "trade_quality_score": confidence,
             "confidence_tier": result.get("confidence_tier"),
             "price": float(price),
             "stop_loss": float(stop_loss),
