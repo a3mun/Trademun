@@ -380,7 +380,12 @@ def test_oco_leg_failed_and_position_protected_emit_audit_events() -> None:
         submitted_at=now,
     )
     assert protected["status"] == "position_protected"
-    assert _event_types(protected) == ["gate_evaluated", "oco_plan_created", "position_protected"]
+    assert _event_types(protected) == [
+        "gate_evaluated",
+        "oco_plan_created",
+        "oco_plan_revalidated",
+        "position_protected",
+    ]
     prot_ev = protected["audit_events"][-1]
     assert prot_ev["metadata"]["leg_count"] == 3
 
