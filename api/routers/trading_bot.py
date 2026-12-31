@@ -1785,11 +1785,9 @@ def reconcile_main_order_oco(
     request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
-    *,
-    enforce_rate_limits: bool = True,
 ):
     """Read all six persisted OCO orders and verify their reservation against the exact Position snapshot."""
-    if enforce_rate_limits:
+    if not getattr(request.state, "_trademun_internal_oco_reconcile", False):
         rate_limit_for(request, "trading_bot_main_oco_reconcile_ip", limit=3, window_sec=3600)
         rate_limit_user(request, "trading_bot_main_oco_reconcile_user", user.id, limit=1, window_sec=60)
     try:
@@ -6036,13 +6034,16 @@ def main_manual_entry(
     oco_reconciliation_error: str | None = None
     if cycle.get("status") == "position_protected" and ledger_order.state == "protection_installing":
         try:
-            oco_reconciliation = reconcile_main_order_oco(
-                ledger_order.id,
-                request,
-                user,
-                session,
-                enforce_rate_limits=False,
-            )
+            request.state._trademun_internal_oco_reconcile = True
+            try:
+                oco_reconciliation = reconcile_main_order_oco(
+                    ledger_order.id,
+                    request,
+                    user,
+                    session,
+                )
+            finally:
+                request.state._trademun_internal_oco_reconcile = False
             refreshed_order = get_user_main_order(
                 session,
                 order_id=ledger_order.id,
