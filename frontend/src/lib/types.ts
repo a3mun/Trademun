@@ -70,6 +70,7 @@ export interface AnalyzeResponse {
   signal: string;
   direction: "long" | "short" | "neutral";
   confidence: number;
+  trade_quality_score?: number;
   confidence_tier: string;
   consensus: string;
   regime: string;
