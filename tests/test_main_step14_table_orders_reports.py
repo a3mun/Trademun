@@ -102,7 +102,9 @@ def test_main_order_ledger_list_is_paginated_and_redacts_raw_payloads(monkeypatc
         return [row], True
 
     monkeypatch.setattr(trading_bot_router, "list_user_main_orders", _list_orders)
-    client = TestClient(_build_app(authenticated=True, user_id=1))
+    app = _build_app(authenticated=True, user_id=1)
+    app.dependency_overrides[trading_bot_router.get_session] = lambda: SimpleNamespace()
+    client = TestClient(app)
 
     resp = client.get("/trading-bot/main/orders?limit=5&offset=10")
 
