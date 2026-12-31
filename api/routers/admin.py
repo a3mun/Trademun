@@ -15,7 +15,7 @@ import re
 import gc
 import json
 from decimal import Decimal, InvalidOperation
-from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
+from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily, SiteTrafficSourceDaily, SiteTrafficVisitorDaily
 from fastapi import Body
 from datetime import datetime, timezone
 from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
@@ -30,7 +30,7 @@ from services.subscription_service import (
 )
 from pydantic import BaseModel
 from sqlalchemy import text
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlmodel import Session, select
 
@@ -2208,6 +2208,148 @@ async def get_traffic_stats(
         "page_views_last_7_days": sum(day["page_views"] for day in daily),
     }
 
+
+def _pct_delta(current: int, previous: int):
+    if previous <= 0:
+        return None
+    return round(((current - previous) / previous) * 100.0, 1)
+
+
+@router.get("/analytics")
+async def get_admin_analytics(
+    days: int = Query(default=7, ge=7, le=30),
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Lightweight privacy-safe admin analytics with period-over-period comparison."""
+    tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
+    tehran_yesterday = tehran_today - timedelta(days=1)
+    curr_start = tehran_today - timedelta(days=days - 1)
+    prev_end = curr_start - timedelta(days=1)
+    prev_start = prev_end - timedelta(days=days - 1)
+
+    today_row = session.get(SiteTrafficDaily, tehran_today)
+    yesterday_row = session.get(SiteTrafficDaily, tehran_yesterday)
+
+    pv_rows = session.exec(
+        select(SiteTrafficDaily)
+        .where(SiteTrafficDaily.visit_date >= prev_start)
+        .where(SiteTrafficDaily.visit_date <= tehran_today)
+    ).all()
+    pv_by_date = {row.visit_date: int(row.page_views or 0) for row in pv_rows}
+
+    vis_by_date: dict = {}
+    has_visitor_tracking_data = False
+    try:
+        vis_rows = session.exec(
+            select(SiteTrafficVisitorDaily)
+            .where(SiteTrafficVisitorDaily.visit_date >= prev_start)
+            .where(SiteTrafficVisitorDaily.visit_date <= tehran_today)
+        ).all()
+        has_visitor_tracking_data = len(vis_rows) > 0
+        for row in vis_rows:
+            bucket = vis_by_date.setdefault(row.visit_date, {"member": 0, "guest": 0})
+            if row.is_member:
+                bucket["member"] += 1
+            else:
+                bucket["guest"] += 1
+    except Exception:
+        vis_by_date = {}
+
+    def _build_series(start_date):
+        series = []
+        for offset in range(days):
+            d = start_date + timedelta(days=offset)
+            vb = vis_by_date.get(d, {"member": 0, "guest": 0})
+            member_c = int(vb["member"])
+            guest_c = int(vb["guest"])
+            series.append(
+                {
+                    "date": d.isoformat(),
+                    "page_views": int(pv_by_date.get(d, 0)),
+                    "unique_visitors": member_c + guest_c,
+                    "member_visitors": member_c,
+                    "guest_visitors": guest_c,
+                }
+            )
+        return series
+
+    daily = _build_series(curr_start)
+    previous_daily = _build_series(prev_start)
+
+    def _sum_period(series, start_date, end_date):
+        return {
+            "start": start_date.isoformat(),
+            "end": end_date.isoformat(),
+            "page_views": sum(item["page_views"] for item in series),
+            "unique_visitors": sum(item["unique_visitors"] for item in series),
+            "member_visitors": sum(item["member_visitors"] for item in series),
+            "guest_visitors": sum(item["guest_visitors"] for item in series),
+        }
+
+    current_period = _sum_period(daily, curr_start, tehran_today)
+    previous_period = _sum_period(previous_daily, prev_start, prev_end)
+
+    source_totals = {"direct": 0, "google": 0, "search": 0, "social": 0, "referral": 0}
+    sources_map: dict = {}
+    has_source_tracking_data = False
+    try:
+        src_rows = session.exec(
+            select(SiteTrafficSourceDaily)
+            .where(SiteTrafficSourceDaily.visit_date >= curr_start)
+            .where(SiteTrafficSourceDaily.visit_date <= tehran_today)
+        ).all()
+        has_source_tracking_data = len(src_rows) > 0
+        for row in src_rows:
+            cat = str(row.source_category or "referral").lower()
+            host = str(row.source_host or "direct").lower()
+            cnt = int(row.visits or 0)
+            if cat not in source_totals:
+                source_totals[cat] = 0
+            source_totals[cat] += cnt
+            key = (cat, host)
+            sources_map[key] = sources_map.get(key, 0) + cnt
+    except Exception:
+        sources_map = {}
+
+    sources = sorted(
+        (
+            {"category": cat, "host": host, "visits": visits}
+            for (cat, host), visits in sources_map.items()
+        ),
+        key=lambda item: item["visits"],
+        reverse=True,
+    )[:20]
+
+    today_vb = vis_by_date.get(tehran_today, {"member": 0, "guest": 0})
+    total_registered_users = int(session.exec(select(func.count()).select_from(User)).one() or 0)
+
+    return {
+        "ok": True,
+        "days": days,
+        "date": tehran_today.isoformat(),
+        "has_visitor_tracking_data": has_visitor_tracking_data,
+        "has_source_tracking_data": has_source_tracking_data,
+        "summary": {
+            "page_views_today": int(today_row.page_views if today_row else 0),
+            "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
+            "unique_visitors_today": int(today_vb["member"] + today_vb["guest"]),
+            "member_visitors_today": int(today_vb["member"]),
+            "guest_visitors_today": int(today_vb["guest"]),
+            "total_registered_users": total_registered_users,
+        },
+        "current_period": current_period,
+        "previous_period": previous_period,
+        "deltas": {
+            "page_views_pct": _pct_delta(current_period["page_views"], previous_period["page_views"]),
+            "unique_visitors_pct": _pct_delta(current_period["unique_visitors"], previous_period["unique_visitors"]),
+            "member_visitors_pct": _pct_delta(current_period["member_visitors"], previous_period["member_visitors"]),
+        },
+        "daily": daily,
+        "previous_daily": previous_daily,
+        "source_totals": source_totals,
+        "sources": sources,
+    }
 
 @router.get("/dashboard-stats")
 async def get_dashboard_stats(
