@@ -5556,6 +5556,7 @@ def update_admin_emergency_pause(
 @router.post("/main/manual-entry")
 def main_manual_entry(
     body: MainManualEntryRequest,
+    request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
@@ -6028,6 +6029,43 @@ def main_manual_entry(
         logger.error("[TradingBot] Main order ledger result persistence failed (user_id=%s)", user.id)
         raise HTTPException(status_code=500, detail="main_order_result_persistence_failed") from None
 
+    oco_reconciliation: dict[str, Any] | None = None
+    oco_reconciliation_error: str | None = None
+    if cycle.get("status") == "position_protected" and ledger_order.state == "protection_installing":
+        try:
+            oco_reconciliation = reconcile_main_order_oco(
+                ledger_order.id,
+                request,
+                user,
+                session,
+            )
+            refreshed_order = get_user_main_order(
+                session,
+                order_id=ledger_order.id,
+                user_id=user.id,
+            )
+            if refreshed_order is not None:
+                ledger_order = refreshed_order
+        except HTTPException as exc:
+            oco_reconciliation_error = (
+                str(exc.detail.get("blocker") or "main_oco_reconciliation_unavailable")
+                if isinstance(exc.detail, dict)
+                else "main_oco_reconciliation_unavailable"
+            )
+            session.rollback()
+        except Exception:
+            oco_reconciliation_error = "main_oco_reconciliation_unavailable"
+            session.rollback()
+            logger.warning(
+                "[TradingBot] Immediate main OCO verification deferred (user_id=%s, order_id=%s)",
+                user.id,
+                ledger_order.id,
+            )
+
+    final_status = cycle.get("status")
+    if cycle.get("status") == "position_protected" and ledger_order.state != "protection_active":
+        final_status = "protection_reconciliation_required"
+
     pf = cycle.get("preflight") or {}
     preflight_summary = {
         "account_preflight_passed": pf.get("account_preflight_passed", False),
@@ -6043,7 +6081,7 @@ def main_manual_entry(
 
     return {
         "ok": True,
-        "status": cycle.get("status"),
+        "status": final_status,
         "preflight": preflight_summary,
         "gate": cycle.get("gate", {}),
         "order_submitted": bool(cycle.get("order_submitted", False)),
@@ -6052,14 +6090,21 @@ def main_manual_entry(
         "ledger_state": ledger_order.state,
         "requires_manual_reconciliation": bool(
             cycle.get("requires_manual_reconciliation", False)
-            or (
-                cycle.get("order_submitted") is True
-                and cycle.get("status") != "entry_canceled_unfilled"
-            )
-            or ledger_order.state == "reconciliation_required"
+            or ledger_order.state in {
+                "submitted",
+                "submission_unknown",
+                "entry_order_remainder_open",
+                "position_open_unprotected",
+                "position_closed_pre_protection",
+                "protection_planned",
+                "protection_installing",
+                "reconciliation_required",
+            }
         ),
         "place_protective_oco": bool(cycle.get("place_protective_oco", False)),
         "reconciliation": cycle.get("reconciliation"),
+        "oco_reconciliation": oco_reconciliation,
+        "oco_reconciliation_error": oco_reconciliation_error,
         "submitted_oco_legs": cycle.get("submitted_oco_legs", []),
         "audit_events": cycle.get("audit_events", []),
         "mode": "semi_auto",
