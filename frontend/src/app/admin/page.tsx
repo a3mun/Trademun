@@ -316,6 +316,8 @@ export default function AdminPage() {
   const [subscriptionSalesSettings, setSubscriptionSalesSettings] = useState({
     new_customer_purchases_enabled: true,
     bot_addon_sales_enabled: true,
+    gateway_temporarily_disabled: false,
+    card_to_card_temporarily_disabled: false,
   });
   const [subscriptionSalesLoading, setSubscriptionSalesLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
@@ -554,6 +556,7 @@ const fetchPricing = async () => {
         discount: v.discount,
         days: id === "1_month" || id === "trading_bot_1_month" ? 30 : id === "3_months" ? 90 : id === "6_months" ? 180 : 365,
         popular: v.popular,
+        temporarilyDisabled: Boolean(v.temporarily_disabled),
         isAddon: Boolean(v.is_addon),
       }));
       setPricingPlans(formatted);
@@ -603,6 +606,8 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
       setSubscriptionSalesSettings({
         new_customer_purchases_enabled: payload.new_customer_purchases_enabled !== false,
         bot_addon_sales_enabled: payload.bot_addon_sales_enabled !== false,
+        gateway_temporarily_disabled: payload?.gateway_temporarily_disabled === true,
+        card_to_card_temporarily_disabled: payload?.card_to_card_temporarily_disabled === true,
       });
     } catch (error) {
       alert(error instanceof Error ? error.message : "دریافت تنظیمات فروش ناموفق بود.");
@@ -610,22 +615,23 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
   };
 
   const updateSubscriptionSalesSetting = async (
-    key: "new_customer_purchases_enabled" | "bot_addon_sales_enabled",
+    key: "gateway_temporarily_disabled" | "card_to_card_temporarily_disabled" | "new_customer_purchases_enabled" | "bot_addon_sales_enabled",
     value: boolean,
   ) => {
-    const next = { ...subscriptionSalesSettings, [key]: value };
     setSubscriptionSalesLoading(true);
     try {
       const response = await fetch(`${apiUrl}/admin/subscription-sales`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(next),
+        body: JSON.stringify({ [key]: value }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "ذخیره تنظیمات فروش ناموفق بود.");
       setSubscriptionSalesSettings({
         new_customer_purchases_enabled: payload.new_customer_purchases_enabled === true,
         bot_addon_sales_enabled: payload.bot_addon_sales_enabled === true,
+        gateway_temporarily_disabled: payload?.gateway_temporarily_disabled === true,
+        card_to_card_temporarily_disabled: payload?.card_to_card_temporarily_disabled === true,
       });
     } catch (error) {
       alert(error instanceof Error ? error.message : "ذخیره تنظیمات فروش ناموفق بود.");
@@ -649,6 +655,7 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
             old_price: p.oldPrice,
             discount: p.discount,
             popular: p.popular,
+            temporarily_disabled: Boolean(p.temporarilyDisabled),
           }))
         ),
       });
@@ -2901,27 +2908,27 @@ const handleDeleteSub = async (subId: number) => {
                 <h3 className="text-sm font-bold text-white">کنترل موقت فروش</h3>
                 <p className="mt-1 text-[10px] leading-5 text-gray-400">این گزینه‌ها فقط خرید عمومی را کنترل می‌کنند؛ اشتراک‌های فعال و دسترسی کاربران فعلی قطع نمی‌شود.</p>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2">
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                   <div>
-                    <p className="text-xs font-semibold text-white">پذیرش مشتری جدید</p>
-                    <p className="mt-1 text-[9px] leading-5 text-gray-500">کاربران بدون سابقه اشتراک پولی امکان خرید اول ندارند؛ مشتریان قبلی می‌توانند تمدید کنند.</p>
+                    <p className="text-xs font-semibold text-white">غیرفعال کردن موقت درگاه</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">توقف موقت پرداخت آنلاین زیبال در صفحه اشتراک‌ها</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
-                    onClick={() => void updateSubscriptionSalesSetting("new_customer_purchases_enabled", !subscriptionSalesSettings.new_customer_purchases_enabled)}
-                    className={subscriptionSalesSettings.new_customer_purchases_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
-                    {subscriptionSalesSettings.new_customer_purchases_enabled ? "فعال" : "متوقف"}
+                    onClick={() => void updateSubscriptionSalesSetting("gateway_temporarily_disabled", !subscriptionSalesSettings.gateway_temporarily_disabled)}
+                    className={subscriptionSalesSettings.gateway_temporarily_disabled ? "shrink-0 bg-red-500/20 text-red-300 border border-red-500/40" : "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
+                    {subscriptionSalesSettings.gateway_temporarily_disabled ? "غیرفعال شده" : "فعال (عادی)"}
                   </Button>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                   <div>
-                    <p className="text-xs font-semibold text-white">فروش افزونه ربات</p>
-                    <p className="mt-1 text-[9px] leading-5 text-gray-500">خرید افزونه برای مشتری جدید متوقف می‌شود؛ دسترسی اشتراک‌های فعال باقی می‌ماند.</p>
+                    <p className="text-xs font-semibold text-white">غیرفعال کردن موقت کارت به کارت</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">توقف موقت ثبت فیش کارت به کارت در صفحه اشتراک‌ها</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
-                    onClick={() => void updateSubscriptionSalesSetting("bot_addon_sales_enabled", !subscriptionSalesSettings.bot_addon_sales_enabled)}
-                    className={subscriptionSalesSettings.bot_addon_sales_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
-                    {subscriptionSalesSettings.bot_addon_sales_enabled ? "فعال" : "متوقف"}
+                    onClick={() => void updateSubscriptionSalesSetting("card_to_card_temporarily_disabled", !subscriptionSalesSettings.card_to_card_temporarily_disabled)}
+                    className={subscriptionSalesSettings.card_to_card_temporarily_disabled ? "shrink-0 bg-red-500/20 text-red-300 border border-red-500/40" : "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
+                    {subscriptionSalesSettings.card_to_card_temporarily_disabled ? "غیرفعال شده" : "فعال (عادی)"}
                   </Button>
                 </div>
               </div>
@@ -2960,12 +2967,15 @@ const handleDeleteSub = async (subId: number) => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {pricingPlans.map((plan, idx) => (
-                  <div key={plan.id} className="rounded-xl border border-white/5 bg-black/20 p-4 space-y-3">
+                  <div key={plan.id} className={`rounded-xl border bg-black/20 p-4 space-y-3 ${plan.temporarilyDisabled ? "border-red-500/40" : "border-white/5"}`}>
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-gray-200">{plan.title} ({plan.days} روز)</h3>
                       {plan.isAddon && <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-bold text-emerald-300">افزونه ربات</span>}
                       {plan.popular && (
                         <span className="bg-[#d6ad60] text-[#030712] text-[9px] font-bold px-2 py-0.5 rounded-full">پرفروش</span>
+                      )}
+                      {plan.temporarilyDisabled && (
+                        <span className="rounded-full border border-red-500/40 bg-red-500/20 px-2 py-0.5 text-[9px] font-bold text-red-300">غیرفعال موقت</span>
                       )}
                     </div>
 
@@ -3012,7 +3022,8 @@ const handleDeleteSub = async (subId: number) => {
                       <span className="text-sm font-bold text-[#d6ad60]">{plan.discount}٪</span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="flex items-center gap-2">
                       <input
                         type="checkbox"
                         id={`popular-${plan.id}`}
@@ -3028,6 +3039,23 @@ const handleDeleteSub = async (subId: number) => {
                       <label htmlFor={`popular-${plan.id}`} className="text-xs text-gray-400 cursor-pointer">
                         نمایش به عنوان «پیشنهاد ویژه»
                       </label>
+                    </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id={`temp-disabled-${plan.id}`}
+                          checked={Boolean(plan.temporarilyDisabled)}
+                          onChange={(e) => {
+                            const newPlans = [...pricingPlans];
+                            newPlans[idx].temporarilyDisabled = e.target.checked;
+                            setPricingPlans(newPlans);
+                          }}
+                          className="accent-red-500"
+                        />
+                        <label htmlFor={`temp-disabled-${plan.id}`} className="text-xs text-red-300 cursor-pointer">
+                          غیرفعال موقت
+                        </label>
+                      </div>
                     </div>
                   </div>
                 ))}
