@@ -214,7 +214,7 @@ def _compute_timeout_planned_min(
     result: dict,
     tf_name: str,
     market_type: str,
-    strategy: str = "swing",
+    strategy: str | None = None,
 ) -> int:
     """
     محاسبه timeout بر اساس فاصله TP؛ سقف Swing سی‌دقیقه/یک‌ساعته ۱۰ کندل است.
@@ -230,7 +230,10 @@ def _compute_timeout_planned_min(
 
     fallback_td = get_signal_timeout(tf_name, market_type)
     fallback_min = int(fallback_td.total_seconds() / 60)
-    if str(strategy or "").strip().lower() == "swing" and tf_name in {"۳۰ دقیقه", "۱ ساعت"}:
+    if (
+        str(strategy or "").strip().lower() == "swing"
+        and tf_name in {"۳۰ دقیقه", "۱ ساعت"}
+    ):
         fallback_min = min(fallback_min, get_strategy_timeout("swing", tf_name))
 
     try:
@@ -252,7 +255,10 @@ def _compute_timeout_planned_min(
         timeout_candles = candles_needed * 1.5
         timeout_candles = max(3, min(60, timeout_candles))
         timeout_min = int(timeout_candles * tf_minutes)
-        if str(strategy or "").strip().lower() == "swing" and tf_name in {"۳۰ دقیقه", "۱ ساعت"}:
+        if (
+            str(strategy or "").strip().lower() == "swing"
+            and tf_name in {"۳۰ دقیقه", "۱ ساعت"}
+        ):
             timeout_min = min(timeout_min, get_strategy_timeout("swing", tf_name))
 
         logger.debug(
