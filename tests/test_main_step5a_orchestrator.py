@@ -134,6 +134,35 @@ def _entry_position(now: datetime, **overrides) -> dict:
     }
 
 
+def _oco_pair_response(leg: dict[str, str], index: int) -> dict:
+    take_profit_id = 8100 + index * 2
+    stop_loss_id = take_profit_id + 1
+    return {
+        "status": "ok",
+        "orders": [
+            {
+                "id": take_profit_id,
+                "pairId": stop_loss_id,
+                "type": "sell",
+                "execution": "Limit",
+                "status": "Active",
+                "amount": leg["amount"],
+                "price": leg["price"],
+            },
+            {
+                "id": stop_loss_id,
+                "pairId": take_profit_id,
+                "type": "sell",
+                "execution": "StopLimit",
+                "status": "Active",
+                "amount": leg["amount"],
+                "price": leg["stopLimitPrice"],
+                "param1": leg["stopPrice"],
+            },
+        ],
+    }
+
+
 def _persisted_oco_pairs() -> list[dict]:
     return [
         {"target": "TP1", "amount": "0.5", "take_profit_price": "102", "stop_limit_price": "97"},
@@ -295,9 +324,10 @@ def test_full_mocked_manual_entry_lifecycle_and_restart_recovery() -> None:
 
     def submit_oco_leg(leg: dict[str, str]) -> dict:
         nonlocal reserved_liability
+        index = len(oco_target_order)
         oco_target_order.append(str(leg["target_index"]))
         reserved_liability += Decimal(str(leg["amount"]))
-        return {"status": "ok", "target_index": leg["target_index"]}
+        return _oco_pair_response(leg, index)
 
     result = run_manual_entry_cycle(
         policy=_allowed_test_policy(),
@@ -501,7 +531,7 @@ def test_oco_leg_two_error_halts_mid_sequence_without_calling_leg_three() -> Non
         if idx == "2":
             raise NobitexApiKeyError("nobitex_server_error")
         reserved_liability += Decimal(str(leg["amount"]))
-        return {"status": "ok", "target_index": idx}
+        return _oco_pair_response(leg, 0)
 
     result = run_manual_entry_cycle(
         policy=_allowed_test_policy(),
