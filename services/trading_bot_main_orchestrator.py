@@ -8,6 +8,7 @@ end-to-end before any owner-approved activation.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -27,6 +28,8 @@ from services.trading_bot_main_oco import (
 )
 from services.trading_bot_main_preflight import build_main_account_preflight
 from services.trading_bot_main_reconciliation import reconcile_margin_entry_position
+
+logger = logging.getLogger(__name__)
 
 AMBIGUOUS_ERROR_CODES = frozenset(
     {
@@ -495,6 +498,7 @@ def run_manual_entry_cycle(
             },
         )
     except Exception as exc:
+        logger.exception("Main OCO plan revalidation failed")
         code = _extract_error_code(exc)
         record(
             "oco_plan_revalidation_halted",
@@ -582,6 +586,10 @@ def run_manual_entry_cycle(
             )
             expected_reserved_liability += Decimal(str(leg.get("amount")))
         except Exception as exc:
+            logger.exception(
+                "Main OCO leg submission failed (target_index=%s)",
+                leg.get("target_index"),
+            )
             code = _extract_error_code(exc)
             record(
                 "oco_leg_failed",
