@@ -78,12 +78,14 @@ def test_admin_analytics_endpoint_aggregates_real_rows():
     with Session(engine) as session:
         admin_user = User(
             username="admin_test",
+            phone="09120000001",
             email="admin@example.com",
             hashed_password="x",
             is_admin=True,
         )
         regular_user = User(
             username="member_test",
+            phone="09120000002",
             email="member@example.com",
             hashed_password="x",
             is_admin=False,
