@@ -35,7 +35,6 @@ _FALLBACK_SHARED = {
 _CACHE_LOCK = threading.Lock()
 _CACHE_AT = 0.0
 _CACHE_SHARED: tuple[str, ...] = ()
-_CACHE_OK: bool = False
 _CACHE_TTL_SUCCESS = 6 * 60 * 60
 _CACHE_TTL_FAILURE = 10 * 60
 
@@ -74,10 +73,10 @@ def _catalog_symbols(payload: Any) -> set[str]:
 
 
 def _get_shared_biquote_symbols() -> tuple[str, ...]:
-    global _CACHE_AT, _CACHE_SHARED, _CACHE_OK
+    global _CACHE_AT, _CACHE_SHARED
     now = time.monotonic()
     with _CACHE_LOCK:
-        ttl = _CACHE_TTL_SUCCESS if _CACHE_OK else _CACHE_TTL_FAILURE
+        ttl = _CACHE_TTL_SUCCESS if _CACHE_SHARED else _CACHE_TTL_FAILURE
         if _CACHE_AT and now - _CACHE_AT < ttl:
             return _CACHE_SHARED
         nobitex_pairs = {
@@ -98,11 +97,9 @@ def _get_shared_biquote_symbols() -> tuple[str, ...]:
             if not shared:
                 raise ValueError("Biquote returned no matching Nobitex USDT pairs")
             _CACHE_SHARED = tuple(sorted(shared, key=lambda value: (value != "BTCUSDT", value)))
-            _CACHE_OK = True
         except Exception as exc:
             logger.debug("[GlobalSymbols] Biquote catalog unavailable; using verified fallback: %s", exc)
             _CACHE_SHARED = tuple(sorted(_FALLBACK_SHARED.intersection(nobitex_pairs), key=lambda value: (value != "BTCUSDT", value)))
-            _CACHE_OK = False
         _CACHE_AT = now
         return _CACHE_SHARED
 
