@@ -2560,6 +2560,7 @@ def analyze_symbol(
             "neutral_explain": neutral_explain_dict,
             "action_fa": action_fa,
             "confidence": confidence,
+            "trade_quality_score": confidence,
             "confidence_tier": tier,
             "is_golden": is_golden,
             "reasons": all_reasons,
