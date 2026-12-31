@@ -1,13 +1,22 @@
-# وضعیت معتبر جاری — 2026-12-31
+# وضعیت معتبر جاری — 2027-01-01
 
 > این بخش بر یادداشت‌های تاریخی پایین فایل اولویت دارد. HEAD زنده GitHub و CI همان SHA معیار وضعیت کد هستند.
 
 - شاخه مجاز: `fix/paper-quote-exit-local-worker`
-- HEAD تأییدشده کد/تست: `7adea89b409d0075cdc71c911f069e66f06a7814`
-- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52981827400): هر ۷ Job موفق؛ Backend در Ubuntu، Windows و Python 3.14 هرکدام ۱۷۸۷ passed، ۶ skipped و ۲۱ warnings؛ PostgreSQL integration، Signal Analytics، Deployment Audit و Frontend Build نیز موفق.
-- [Graphify](https://github.com/a3mun/Trademun/actions/runs/52981827396): موفق.
-- PR #18 باز و Draft، base برابر `feature/trading-bot-nobitex-v1`، ۲۲۵ فایل تغییرکرده و ۱۰۹۲ commit؛ GitHub هنوز `mergeable=false` گزارش می‌کند. Merge یا تغییر base بدون بازبینی اختلاف ممنوع است.
-- مسیر ورود دستی حساب اصلی در کد موجود است و فقط در صورت فعال بودن `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true` و تأیید صریح همان سفارش می‌تواند سفارش واقعی ارسال کند. این flag در این مرحله فعال نشده و هیچ env/Production تغییر نکرده است.
+- HEAD کد/تست تأییدشده: `698124ea35f55c19776da67f1ff78f99a2e4e975`.
+- CI run `53051308512`: هر ۷ Job موفق؛ Backend در Ubuntu، Windows و Python 3.14، تست‌های اختصاصی Signal Analytics، PostgreSQL integration، Deployment Audit و Frontend Build/Lint/Lighthouse همگی موفق.
+- Graphify run `53051308452`: موفق.
+- Lighthouse: صفحه اصلی Performance 96، `/about` برابر 99، `/subscription` برابر 99، `/trading-bot` برابر 75 و `/extension/guide` برابر 99؛ Accessibility همه 89 تا 96. تنها نقطه قابل بررسی بعدی Performance صفحه ربات است؛ در این مرحله redesign انجام نشده.
+- PR #18 باز و Draft، base برابر `feature/trading-bot-nobitex-v1`، ۲۴۰ فایل تغییرکرده و ۱۲۱۳ commit؛ GitHub وضعیت `mergeable=false / dirty` گزارش می‌کند. Merge، تغییر base و Deploy انجام نشود تا اختلاف‌ها جداگانه بررسی و تأیید شوند.
+- دسترسی نیمه‌خودکار در کد برای همه کاربران دارای افزونه فعال ربات (`bot add-on`) باز است؛ `allow_all_subscribers=true` و `allow_all_settings_symbols=true`. اشتراک پایه سایت به‌تنهایی جایگزین افزونه ربات نیست. تأیید دستی هر سفارش، کنترل موجودی، preflight، سقف‌های ریسک و ممنوعیت برداشت همچنان برقرارند.
+- کاربر فعال بودن چهار متغیر `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED`، `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED`، `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED` و `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` را گزارش کرده است؛ مقدار Runtime سرور هنوز مستقلاً تأیید نشده. در این بررسی هیچ env، سرویس یا Production تغییر نکرده و هیچ سفارش واقعی ارسال نشده است.
+- موتور تحلیل به `ANALYZER_VERSION=12.2.7` رسیده تا cache نسخه‌های قبلی استفاده نشود. امتیاز پایه در `trade_quality_score_base` نگهداری می‌شود و `confidence` و `trade_quality_score` پس از هم‌راستاسازی یک مقدار مشترک دارند.
+- هم‌راستایی Swing پس از دریافت نتایج تایم‌فریم‌ها محاسبه می‌شود؛ فقط تایم‌فریم‌های واقعاً بالاتر وارد مقایسه می‌شوند، هر سیگنال بالاتر با تایم‌فریم خودش جفت می‌شود و snapshot سیگنال‌های پایه مانع وابستگی نتیجه به ترتیب نتایج می‌شود. چک‌لیست تایم‌فریم اصلی نیز پس از محاسبه دوباره ساخته می‌شود.
+- `services/trading_bot_signal_provider.py` همان `trade_quality_score` را با آستانه `get_min_confidence` برای گیت ورود مصرف می‌کند؛ امتیاز جداگانه‌ای برای ربات ساخته نشده است. مقدار این امتیاز احتمال آماری کالیبره‌شده نیست.
+- برای کاهش payload، `api/routers/analyze.py` پس از نتیجه کامل فقط patchهای کوچک MTF را می‌فرستد؛ `useDataLoop` آن‌ها را روی نتیجه کامل cacheشده merge می‌کند، نه اینکه payload کامل تحلیل دوباره ارسال شود.
+- Timeout سیگنال Swing در ۳۰ دقیقه و ۱ ساعت حداکثر ۱۰ کندل است. در پایان Timeout اولیه، ساختار سالم همراه مومنتوم هم‌جهت فقط یک‌بار تا سقف ۱۰ کندل تمدید می‌شود؛ دو بسته‌شدن متوالی بیرون پیوت تأییدشده همراه مومنتوم مخالف، سیگنال را با `structure_invalidated` منقضی می‌کند. این منطق چرخه سیگنال/بک‌تست است، نه بستن پوزیشن باز ربات.
+- `/backtest/history` مقدار `timeout_planned_min` را برمی‌گرداند و شمارش معکوس تاریخچه از همین مقدار ذخیره‌شده استفاده می‌کند. Scalp، ضرایب ATR/SL/TP، محدودیت‌های ریسک، قفل سفارش خودکار اصلی و مسیر برداشت تغییر نکرده‌اند.
+
 - پس از مشاهده Position واقعی، برنامه سه جفت OCO با `liability` واقعی، `liabilityInOrder`، قیمت آخرین معامله نوبیتکس و Tick/amount step دوباره ساخته می‌شود. هر leg با Position ID معتبر ارسال می‌شود؛ پس از سه جفت، شش سفارش و Position دوباره از API خوانده می‌شوند. فقط پس از تطبیق کامل، state به `protection_active` می‌رسد.
 - پاسخ ناقص/نامعتبر OCO در ledger ثبت می‌شود و شناسه‌های جفت‌های قبلی حفظ می‌شوند. چرخه نامشخص، ورود جدید همان کاربر را تا reconcile مسدود می‌کند؛ این گارد سقف تعداد نماد یا معامله نیست.
 - API فقط‌خواندنی `GET /trading-bot/main/orders` برای فهرست صفحه‌بندی‌شده سفارش‌های ربات اضافه شده است. payload خام صرافی و داده حساس برگردانده نمی‌شود. UI عمداً تغییر نکرده است.
