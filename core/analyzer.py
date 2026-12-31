@@ -2179,7 +2179,7 @@ def analyze_symbol(
 
         # Multi-timeframe alignment is applied once, after all selected TF results
         # are available in analyzer_service. A single-TF pass must not guess.
-        multi_tf_ok, multi_tf_info = True, "بدون بررسی"
+        multi_tf_ok, multi_tf_info = True, "بدون تایم‌فریم بالاتر"
 
         if (
             aggregate["direction"] != "neutral"
