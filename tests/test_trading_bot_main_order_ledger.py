@@ -1271,7 +1271,7 @@ def test_oco_cancel_intent_rejects_different_retry_key_and_wrong_user(db_session
 
 def test_oco_cancel_intent_requires_confirmed_pair_and_exact_ids(db_session):
     order = prepare_persisted_oco_plan(db_session)
-    with pytest.raises(MainOrderLedgerError, match="oco_pair_not_confirmed_active"):
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_ready_for_oco_cancellation"):
         request_main_order_oco_pair_cancel(
             db_session, order_id=order.id, user_id=1, target="TP1",
             cancellation_key="cancel-key-tp1-0005",
