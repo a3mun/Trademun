@@ -382,6 +382,8 @@ def test_paper_opportunities_requires_active_session(monkeypatch):
 def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disabled(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
+    from api.routers import trading_bot
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED", False)
     mock_default_margin_universe(monkeypatch)
     paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
 
@@ -1183,6 +1185,8 @@ def test_paper_cost_ledger_api_uses_stable_tenant_scoped_cursor(monkeypatch):
 def test_user_can_enable_and_disable_observation_only_background_scans(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
+    from api.routers import trading_bot
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED", False)
     paper = create_paper_session(
         db, user_id=user.id, initial_equity="1000",
         config={"mode": "paper", "execution_authorized": False},
