@@ -1115,7 +1115,7 @@ def reconcile_main_order_oco_pair_snapshot(
         for item in normalized.values()
     ]
 
-    if outcome == "active":
+    if outcome in {"active", "canceled_position_verified"}:
         all_pairs_active = all(
             isinstance(item, dict) and item.get("state") in {"active", "canceled_position_verified"}
             for item in pairs
@@ -1130,10 +1130,12 @@ def reconcile_main_order_oco_pair_snapshot(
                     "cancelled_unverified",
                     "still_open_after_cancel_request",
                     "exchange_confirmed_canceled_unverified",
-                    "canceled_position_verified",
                     "execution_requires_position_check",
                 }
-                or isinstance(item.get("cancel_request"), dict)
+                or (
+                    isinstance(item.get("cancel_request"), dict)
+                    and item["cancel_request"].get("state") != "canceled_position_verified"
+                )
             )
             for item in pairs
         )
