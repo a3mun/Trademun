@@ -9,7 +9,6 @@ OHLCV فارکس/کالا/شاخص از Biquote — نسخه ۲.۰
 """
 
 import logging
-import threading
 from typing import Optional
 
 import pandas as pd
@@ -25,22 +24,6 @@ except ImportError:
     Biquote = None
 
 logger = logging.getLogger(__name__)
-
-_biquote_local = threading.local()
-
-
-def _get_biquote_client():
-    cached = getattr(_biquote_local, "entry", None)
-    if cached is None or cached[0] is not Biquote:
-        client = Biquote()
-        _biquote_local.entry = (Biquote, client)
-        return client
-    return cached[1]
-
-
-def _reset_biquote_client() -> None:
-    if hasattr(_biquote_local, "entry"):
-        delattr(_biquote_local, "entry")
 
 # 🔴 نقشه‌ی TF (نام فارسی → interval Biquote)
 _TF_TO_BIQUOTE = {
@@ -90,9 +73,8 @@ def fetch_forex_candles(
         return None
 
     try:
-        bars = _get_biquote_client().ohlc(symbol, interval=interval, limit=limit)
+        bars = Biquote().ohlc(symbol, interval=interval, limit=limit)
     except Exception:
-        _reset_biquote_client()
         record_data_diagnostic("forex", "provider_request_failed", ticker=ticker, timeframe=tf_name)
         logger.exception("[Forex] provider_request_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
         return None
@@ -142,10 +124,7 @@ def fetch_forex_candles(
             return None
 
         for col in ("open", "high", "low", "close"):
-            if pd.api.types.is_numeric_dtype(df[col]):
-                df[col] = pd.to_numeric(df[col], errors="coerce")
-            else:
-                df[col] = df[col].apply(lambda value: parse_number(value) if value is not None else None)
+            df[col] = df[col].apply(lambda value: parse_number(value) if value is not None else None)
         df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0)
 
         ohlc = df[["open", "high", "low", "close"]]
@@ -233,10 +212,9 @@ def fetch_forex_ticker(ticker: str) -> Optional[dict]:
         return None
 
     try:
-        bq = _get_biquote_client()
+        bq = Biquote()
         tick = bq.tick(symbol)
     except Exception as e:
-        _reset_biquote_client()
         logger.debug(f"[Forex] tick {ticker}: {e!r}")
         return None
 
