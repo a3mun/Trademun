@@ -265,6 +265,43 @@ def get_user_main_order(
         )
     ).first()
 
+MAIN_UNRESOLVED_ORDER_STATES = frozenset({
+    "submitting",
+    "submission_unknown",
+    "submitted",
+    "awaiting_fill",
+    "entry_order_remainder_open",
+    "order_status_unresolved",
+    "position_not_found",
+    "position_not_yet_visible",
+    "position_match_ambiguous",
+    "position_open_unprotected",
+    "position_closed_pre_protection",
+    "protection_planned",
+    "protection_installing",
+    "reconciliation_required",
+})
+
+
+def has_unresolved_user_main_orders(
+    session: Session,
+    *,
+    user_id: int,
+) -> bool:
+    """Fail closed when a user's previous live entry/protection lifecycle is unresolved."""
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    row = session.exec(
+        select(TradingBotMainOrder.id)
+        .where(
+            TradingBotMainOrder.user_id == user_id,
+            TradingBotMainOrder.state.in_(MAIN_UNRESOLVED_ORDER_STATES),
+        )
+        .limit(1)
+    ).first()
+    return row is not None
+
+
 def list_user_main_orders(
     session: Session,
     *,
