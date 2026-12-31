@@ -620,6 +620,7 @@ def test_oco_installation_failure_is_persisted_and_preserves_prior_pair_ids(db_s
         target="TP1",
         response=oco_pair_response(9101, 9102),
     )
+    recorded_state = recorded.state
     halted = mark_main_order_oco_failure(
         db_session,
         order_id=order.id,
@@ -631,7 +632,7 @@ def test_oco_installation_failure_is_persisted_and_preserves_prior_pair_ids(db_s
 
     pairs = json.loads(halted.exit_orders_json)
     by_target = {item["target"]: item for item in pairs}
-    assert recorded.state == "protection_installing"
+    assert recorded_state == "protection_installing"
     assert halted.state == "reconciliation_required"
     assert halted.last_error_code == "oco_orderbook_stale"
     assert by_target["TP1"]["state"] == "active"
