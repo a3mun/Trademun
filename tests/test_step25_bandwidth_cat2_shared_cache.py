@@ -73,9 +73,12 @@ def test_step25_shared_snapshot_roundtrip_and_skips_duplicate_rest(tmp_path, mon
         orig_obs = nobitex_ws._nobitex_book_observed_at.pop(ticker, None)
         orig_src = nobitex_ws._nobitex_book_timestamp_sources.pop(ticker, None)
     try:
-        result = nobitex_ws.refresh_nobitex_orderbooks_rest(symbols=["BTCUSDT"])
-        assert result["status"] == "ok"
-        assert result["requested"] == 1
+        with patch.object(nobitex_ws, "_process_publication") as mock_process:
+            result = nobitex_ws.refresh_nobitex_orderbooks_rest(symbols=["BTCUSDT"])
+            assert result["status"] == "ok"
+            assert result["requested"] == 1
+            mock_process.assert_called_once()
+            assert mock_process.call_args.kwargs.get("transport_source") == "rest_snapshot"
     finally:
         with nobitex_ws._nobitex_cache_lock:
             if orig_obs is not None:
@@ -108,7 +111,9 @@ def test_step25_stale_or_corrupt_shared_snapshot_falls_back_to_rest(tmp_path, mo
         orig_obs = nobitex_ws._nobitex_book_observed_at.pop(ticker, None)
         orig_src = nobitex_ws._nobitex_book_timestamp_sources.pop(ticker, None)
     try:
-        with patch.object(nobitex_ws.requests, "get", return_value=fake_resp) as mock_get:
+        with patch.object(nobitex_ws.requests, "get", return_value=fake_resp) as mock_get, patch.object(
+            nobitex_ws, "_process_publication"
+        ):
             result = nobitex_ws.refresh_nobitex_orderbooks_rest(symbols=["BTCUSDT"])
             assert result["status"] == "ok"
             mock_get.assert_called_once()
