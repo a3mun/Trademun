@@ -1955,12 +1955,13 @@ def reconcile_main_order_oco(
         try:
             if not isinstance(position_snapshot, dict):
                 raise MainOcoPlanningError("oco_position_snapshot_unavailable")
-            position_verification = verify_main_oco_position_snapshot(
+            position_verification = verify_main_oco_aggregate_snapshot(
                 position=position_snapshot,
                 expected_position_id=position_id,
                 market_symbol=market_symbol,
                 direction=direction,
                 oco_pairs=pairs,
+                exchange_snapshots=exchange_snapshots,
             )
             position_verified = True
         except MainOcoPlanningError as exc:
