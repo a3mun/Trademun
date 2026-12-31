@@ -55,6 +55,7 @@ from services.trading_bot_main_order_ledger import (
     record_main_order_oco_pair_result,
     record_main_order_reconciliation,
     reconcile_main_order_oco_pair_snapshot,
+    mark_main_order_oco_failure,
 )
 from services.trading_bot_main_oco import (
     MainOcoPlanningError,
@@ -5999,6 +6000,16 @@ def main_manual_entry(
                                 )
                                 if ledger_order.state == "reconciliation_required":
                                     break
+                    if cycle.get("status") == "oco_leg_submit_halted":
+                        failed_index = str(cycle.get("failed_target_index") or "1")
+                        failed_target = {"1": "TP1", "2": "TP2", "3": "TP3"}.get(failed_index, "TP1")
+                        mark_main_order_oco_failure(
+                            session,
+                            order_id=ledger_order.id,
+                            user_id=int(user.id),
+                            target=failed_target,
+                            blocker=str(cycle.get("blocker") or "oco_installation_halted"),
+                        )
         else:
             mark_main_order_rejected(
                 session,
