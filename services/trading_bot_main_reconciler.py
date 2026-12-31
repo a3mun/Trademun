@@ -34,6 +34,10 @@ MAIN_OCO_RECONCILABLE_STATES = frozenset({
     "reconciliation_required",
 })
 MAIN_RECONCILABLE_STATES = MAIN_ENTRY_RECONCILABLE_STATES | MAIN_OCO_RECONCILABLE_STATES
+MAIN_UNRESOLVED_STATES = (
+    MAIN_ENTRY_RECONCILABLE_STATES
+    | frozenset({"protection_installing"})
+)
 
 
 def _safe_error_code(value: Any) -> str:
@@ -121,13 +125,13 @@ def process_next_main_order_reconciliation(
             else {"_trademun_internal_entry_reconcile": True}
         )
         request = SimpleNamespace(state=SimpleNamespace(**request_state))
-        reconcile_fn = reconcile_oco_fn if reconciliation_kind == "oco" else reconcile_entry_fn
+        selected_reconcile_fn = reconcile_oco_fn if reconciliation_kind == "oco" else reconcile_entry_fn
         try:
-            result = reconcile_fn(order_id, request, user, session)
+            result = selected_reconcile_fn(order_id, request, user, session)
             if not isinstance(result, dict) or result.get("ok") is not True:
                 raise RuntimeError("main_order_reconciliation_invalid_result")
             state = str(result.get("state") or "").strip().lower()
-            unresolved = state in MAIN_RECONCILABLE_STATES
+            unresolved = state in MAIN_UNRESOLVED_STATES
             if unresolved:
                 verification = result.get("position_verification")
                 error_code = (
@@ -135,21 +139,23 @@ def process_next_main_order_reconciliation(
                     if isinstance(verification, dict)
                     else None
                 ) or state
-            elif state not in {"protection_active", "protection_completed", "position_closed", "entry_canceled_unfilled", "rejected"}:
+            elif state in {"protection_active", "protection_completed", "position_closed", "entry_canceled_unfilled", "rejected"}:
+                reconciled = 1
+            else:
                 unresolved = True
                 error_code = "main_order_reconciliation_state_unexpected"
-            else:
-                reconciled = 1
+                call_failed = True
         except Exception as exc:
             session.rollback()
             error_code = _safe_error_code(getattr(exc, "detail", None) or exc)
             unresolved = True
+            call_failed = True
 
     stats = {
         "orders_seen": 1,
         "reconciled": reconciled,
         "unresolved": int(unresolved),
-        "errors": int(error_code is not None and reconciliation_kind == "oco" and not unresolved),
+        "errors": int(call_failed),
         "last_error_code": error_code,
         "last_order_id": order_id,
         "reconciliation_kind": reconciliation_kind,
