@@ -412,6 +412,7 @@ def record_main_order_reconciliation(
     state = str(reconciliation.get("state") or "")
     allowed_states = {
         "awaiting_fill",
+        "entry_canceled_unfilled",
         "entry_order_remainder_open",
         "order_status_unresolved",
         "order_timestamp_mismatch",
@@ -482,6 +483,9 @@ def record_main_order_reconciliation(
 
     if state in {"position_open_unprotected", "position_closed_pre_protection"}:
         order.state = state
+        order.last_error_code = None
+    elif state == "entry_canceled_unfilled":
+        order.state = "entry_canceled_unfilled"
         order.last_error_code = None
     elif state == "entry_order_remainder_open":
         order.state = state
