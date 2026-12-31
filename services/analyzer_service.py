@@ -1246,6 +1246,8 @@ def _apply_multi_tf_quality_scores(
                     "sl", "tp", "rr", "tp_levels", "rr_gross", "rr_net",
                     "fee_pct", "round_trip_cost_pct", "fee_ratio",
                     "breakeven_pct", "sl_tp_type", "execution_cost",
+                    "sl_tp_scaled", "scale_factor", "scale_reason",
+                    "original_sl", "original_tp", "rr_decay_pct",
                     "suggested_entry", "suggested_entry_method",
                     "suggested_entry_distance_pct",
                 ):
