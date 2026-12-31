@@ -21,6 +21,7 @@ from services.trading_bot_main_execution import (
 )
 from services.trading_bot_main_oco import (
     MainOcoPlanningError,
+    validate_next_position_oco_leg,
     verify_main_oco_position_snapshot,
 )
 from services.trading_bot_main_preflight import build_main_account_preflight
@@ -151,6 +152,7 @@ def run_manual_entry_cycle(
     fetch_order_fn: Callable[[int], dict[str, Any]] | None = None,
     fetch_positions_fn: Callable[[], list[dict[str, Any]]] | None = None,
     submit_oco_leg_fn: Callable[[dict[str, str]], dict[str, Any]] | None = None,
+    fetch_current_price_fn: Callable[[], Any] | None = None,
     submitted_at: datetime | None = None,
     max_created_at_delta_seconds: int = 2,
 ) -> dict[str, Any]:
@@ -370,9 +372,58 @@ def run_manual_entry_cycle(
         }
 
     submitted_legs: list[dict[str, Any]] = []
+    expected_reserved_liability = Decimal("0")
+    expected_position_id = reconciliation.get("position_id")
     for leg in planned_oco:
         try:
+            if fetch_current_price_fn is None:
+                raise MainOcoPlanningError("oco_live_price_revalidation_unavailable")
+            fresh_positions = fetch_positions_fn()
+            if not isinstance(fresh_positions, list):
+                raise MainOcoPlanningError("oco_position_snapshot_unavailable")
+            matched_positions = [
+                item for item in fresh_positions
+                if isinstance(item, dict)
+                and not isinstance(item.get("id"), bool)
+                and str(item.get("id")) == str(expected_position_id)
+            ]
+            if len(matched_positions) != 1:
+                raise MainOcoPlanningError("oco_position_snapshot_not_unique")
+            fresh_position = matched_positions[0]
+            expected_side = "buy" if direction == "long" else "sell"
+            if str(fresh_position.get("side") or "").strip().lower() != expected_side:
+                raise MainOcoPlanningError("oco_position_side_mismatch")
+            if str(fresh_position.get("status") or "").strip().lower() != "open":
+                raise MainOcoPlanningError("oco_position_not_open")
+            try:
+                observed_reserved_liability = Decimal(str(fresh_position.get("liabilityInOrder", "0")))
+            except (InvalidOperation, TypeError, ValueError):
+                raise MainOcoPlanningError("oco_position_reservation_invalid") from None
+            if (
+                not observed_reserved_liability.is_finite()
+                or observed_reserved_liability != expected_reserved_liability
+            ):
+                raise MainOcoPlanningError("oco_position_reservation_not_refreshed")
+            fresh_price = fetch_current_price_fn()
+            validation = validate_next_position_oco_leg(
+                position=fresh_position,
+                amount=leg.get("amount"),
+                current_price=fresh_price,
+                take_profit_price=leg.get("price"),
+                stop_price=leg.get("stopPrice"),
+                stop_limit_price=leg.get("stopLimitPrice"),
+                price_tick_size=oco_plan_kwargs.get("price_step"),
+                minimum_order_value_usdt=oco_plan_kwargs.get("min_notional"),
+            )
+            if validation.get("position_id") != expected_position_id:
+                raise MainOcoPlanningError("oco_position_id_mismatch")
             leg_response = submit_oco_leg_fn(leg)
+            if (
+                not isinstance(leg_response, dict)
+                or str(leg_response.get("status") or "").strip().lower() not in {"ok", "success"}
+            ):
+                raise MainOcoPlanningError("oco_exchange_response_unconfirmed")
+            expected_reserved_liability += Decimal(str(leg.get("amount")))
         except Exception as exc:
             code = _extract_error_code(exc)
             record(
