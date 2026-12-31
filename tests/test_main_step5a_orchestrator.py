@@ -307,6 +307,7 @@ def test_full_mocked_manual_entry_lifecycle_and_restart_recovery() -> None:
     now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
     entry_calls = 0
     oco_target_order: list[str] = []
+    oco_amounts: list[str] = []
 
     def submit_entry() -> dict:
         nonlocal entry_calls
@@ -320,12 +321,17 @@ def test_full_mocked_manual_entry_lifecycle_and_restart_recovery() -> None:
     reserved_liability = Decimal("0")
 
     def fetch_positions() -> list[dict]:
-        return [_entry_position(now, liabilityInOrder=format(reserved_liability, "f"))]
+        return [_entry_position(
+            now,
+            liability="0.8",
+            liabilityInOrder=format(reserved_liability, "f"),
+        )]
 
     def submit_oco_leg(leg: dict[str, str]) -> dict:
         nonlocal reserved_liability
         index = len(oco_target_order)
         oco_target_order.append(str(leg["target_index"]))
+        oco_amounts.append(str(leg["amount"]))
         reserved_liability += Decimal(str(leg["amount"]))
         return _oco_pair_response(leg, index)
 
@@ -346,6 +352,9 @@ def test_full_mocked_manual_entry_lifecycle_and_restart_recovery() -> None:
     )
     assert entry_calls == 1
     assert oco_target_order == ["1", "2", "3"]
+    assert [Decimal(value) for value in oco_amounts] == [
+        Decimal("0.4"), Decimal("0.24"), Decimal("0.16")
+    ]
     assert result["status"] == "position_protected"
     assert result["order_submitted"] is True
     assert result["place_protective_oco"] is True
