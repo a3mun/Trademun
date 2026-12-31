@@ -132,6 +132,10 @@ def _entry_position(now: datetime, **overrides) -> dict:
         "createdAt": (now + timedelta(milliseconds=200)).isoformat(),
         "openedAt": (now + timedelta(seconds=2)).isoformat(),
         "delegatedAmount": "0.01",
+        "liability": "1",
+        "liabilityInOrder": "0",
+        "assetInOrder": "0",
+        "totalAsset": "150",
         **overrides,
     }
 
@@ -349,6 +353,17 @@ def test_oco_leg_failed_and_position_protected_emit_audit_events() -> None:
     assert fail_ev["blocker"] == "nobitex_order_rejected"
     assert "target_index" in fail_ev["metadata"]
 
+    protected_reserved = Decimal("0")
+
+    def _protected_fetch_positions() -> list[dict]:
+        return [_entry_position(now, liabilityInOrder=format(protected_reserved, "f"))]
+
+    def _protected_submit(leg: dict) -> dict:
+        nonlocal protected_reserved
+        index = int(leg["target_index"]) - 1
+        protected_reserved += Decimal(str(leg["amount"]))
+        return _oco_pair_response(leg, index)
+
     protected = run_manual_entry_cycle(
         policy=_allowed_test_policy(),
         user_id="owner-1",
@@ -359,8 +374,8 @@ def test_oco_leg_failed_and_position_protected_emit_audit_events() -> None:
         oco_plan_kwargs=_valid_oco_plan_kwargs(),
         submit_entry_fn=lambda: {"order_id": 7001},
         fetch_order_fn=lambda oid: _entry_order(now, id=oid),
-        fetch_positions_fn=lambda: [_entry_position(now, liabilityInOrder="0.5")],
-        submit_oco_leg_fn=lambda leg: _oco_pair_response(leg, int(leg["target_index"]) - 1),
+        fetch_positions_fn=_protected_fetch_positions,
+        submit_oco_leg_fn=_protected_submit,
         fetch_current_price_fn=lambda: "100",
         submitted_at=now,
     )
