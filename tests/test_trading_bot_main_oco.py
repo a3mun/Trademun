@@ -557,5 +557,5 @@ def test_aggregate_oco_snapshot_keeps_partial_short_cancellation_fail_closed():
             oco_pairs=pairs,
             exchange_snapshots={"TP1": pair(101, 102, "Canceled", "0.5"),
                                 "TP2": pair(201, 202, "Active", "0.3"),
-                                "TP3": pair(301, 302, "Inactive", "0.2")},
+                                "TP3": pair(301, 302, "Active", "0.2")},
         )
