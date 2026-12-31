@@ -826,6 +826,7 @@ function errorText(detail: unknown): string {
     paper_orderbook_snapshot_stale: "اطلاعات سفارش‌های بازار به‌روز نیست؛ دوباره تلاش کنید.",
     paper_market_data_stale_or_unavailable: "کندل تازه در دسترس نیست؛ ورود متوقف شد.",
     paper_entry_price_drift_exceeded: "قیمت از محدوده سیگنال فاصله گرفته؛ ورود متوقف شد.",
+    main_entry_price_drift_exceeded: "قیمت بازار بیش از حد مجاز (slippage_rate، پیش‌فرض 0.05٪) از قیمت ورود فاصله گرفته است؛ پیش‌نمایش را تازه‌سازی کنید یا حد لغزش را در تنظیمات بررسی کنید.",
     paper_entry_price_outside_signal_range: "قیمت از محدوده ورود سیگنال خارج شده است.",
     paper_signal_reference_geometry_invalid: "قیمت مرجع، حدضرر و حدسود سیگنال با هم سازگار نیستند؛ ورود متوقف شد.",
     insufficient_orderbook_depth: "عمق سفارش برای حجم انتخابی کافی نیست.",
