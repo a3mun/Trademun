@@ -25,8 +25,11 @@ from core.analyzer import (
     build_analysis_paragraph,
     build_checklist_weighted,
     compute_fear_greed,
+    _confidence_tier,
+    _determine_signal,
 )
-from core.contracts import TF_NAMES, get_signal_timeout
+from core.contracts import Signal as SigEnum, TF_NAMES, get_signal_timeout
+from core.strategies import get_min_confidence
 
 from services.cache import (
     analysis_cache,
@@ -660,6 +663,7 @@ def _analyze_impl(
         "direction": result.get("direction", "neutral"),
         "confidence": result.get("confidence", 0),
         "trade_quality_score": result.get("trade_quality_score", result.get("confidence", 0)),
+        "trade_quality_score_base": result.get("trade_quality_score_base", result.get("trade_quality_score", result.get("confidence", 0))),
         "score": result.get("score"),
         "raw_score": result.get("raw_score"),
         "adx": result.get("adx"),
@@ -716,6 +720,8 @@ def _analyze_impl(
         "fundamental_lines": result.get("fundamental_lines") or [],
         "multi_tf_info": result.get("multi_tf_info", ""),
         "multi_tf_ok": result.get("multi_tf_ok", True),
+        "allow_short": result.get("allow_short", True),
+        "is_boring_market": result.get("is_boring_market", False),
         "neutral_explain": result.get("neutral_explain", {}),
         "deep_analysis": "",
         "checklist": {},
@@ -939,10 +945,16 @@ def analyze_multi_tf(
             "strategy": str(strategy).strip().lower(),
             "main_tf": main_tf,
         }
+        def _compute_aligned():
+            raw_results = _compute_multi_tf(**compute_kwargs)
+            return _apply_multi_tf_quality_scores(
+                raw_results, strategy=strategy, main_tf=main_tf
+            )
+
         try:
             from api.database import engine, is_sqlite
             if is_sqlite:
-                result = _compute_multi_tf(**compute_kwargs)
+                result = _compute_aligned()
             else:
                 from sqlmodel import Session
                 from services.shared_analysis_cache import get_or_compute_analysis_result
@@ -951,7 +963,7 @@ def analyze_multi_tf(
                     result, shared_hit = get_or_compute_analysis_result(
                         db,
                         cache_key=_key,
-                        compute=lambda: _compute_multi_tf(**compute_kwargs),
+                        compute=_compute_aligned,
                         ttl_seconds=_MULTI_CACHE_TTL,
                     )
                 if shared_hit:
@@ -962,7 +974,7 @@ def analyze_multi_tf(
                 "[AnalyzeMulti] shared cache fallback error=%s",
                 type(exc).__name__,
             )
-            result = _compute_multi_tf(**compute_kwargs)
+            result = _compute_aligned()
 
         # ذخیره در cache
         with _multi_cache_lock:
@@ -1109,6 +1121,141 @@ def checklist(tfs, main_tf="۵ دقیقه", strategy="swing"):
             "final": "",
             "final_color": "yellow",
         }
+
+
+
+
+def _apply_multi_tf_quality_scores(
+    results: dict,
+    strategy: str = "swing",
+    main_tf: str | None = None,
+) -> dict:
+    """
+    Apply one shared Swing alignment adjustment after all selected timeframe
+    analyses are available. This is in-memory only; it never fetches candles.
+    """
+    if not isinstance(results, dict) or str(strategy or "").lower() != "swing":
+        return results
+
+    for tf in list(results):
+        item = results.get(tf)
+        if not isinstance(item, dict):
+            continue
+
+        direction = str(item.get("direction") or "neutral").lower()
+        if direction not in {"long", "short"}:
+            item["multi_tf_ok"] = True
+            item["multi_tf_info"] = "بدون جهت قابل‌مقایسه"
+            continue
+
+        try:
+            tf_index = TF_NAMES.index(tf)
+        except ValueError:
+            continue
+
+        higher_results = []
+        for higher_tf in TF_NAMES[tf_index + 1 :]:
+            higher = results.get(higher_tf)
+            if not isinstance(higher, dict):
+                continue
+            if higher.get("is_fallback") or higher.get("analysis_available") is False:
+                continue
+            higher_results.append(higher)
+
+        base_score = item.get(
+            "trade_quality_score_base",
+            item.get("trade_quality_score", item.get("confidence", 0)),
+        )
+        if (
+            isinstance(base_score, bool)
+            or not isinstance(base_score, (int, float))
+            or not math.isfinite(float(base_score))
+        ):
+            continue
+        base_score = max(0, min(100, int(base_score)))
+        item["trade_quality_score_base"] = base_score
+
+        if not higher_results:
+            item["multi_tf_ok"] = True
+            item["multi_tf_info"] = "بدون تایم‌فریم بالاتر"
+            item["trade_quality_score"] = base_score
+            item["confidence"] = base_score
+            item["confidence_tier"] = _confidence_tier(base_score)
+            continue
+
+        confirms = 0
+        for higher in higher_results:
+            higher_signal = higher.get("signal", "")
+            if (
+                direction == "long" and SigEnum.is_long(higher_signal)
+            ) or (
+                direction == "short" and SigEnum.is_short(higher_signal)
+            ):
+                confirms += 1
+
+        total = len(higher_results)
+        multi_tf_ok = confirms == total
+        if multi_tf_ok:
+            multiplier = 1.15
+        elif confirms >= total / 2:
+            multiplier = 1.08 * 0.9
+        elif confirms == 0:
+            multiplier = 0.75 * 0.9
+        else:
+            multiplier = 0.9
+
+        multi_tf_info = f"تأیید {confirms} از {total} تایم‌فریم بالاتر"
+        item["multi_tf_ok"] = multi_tf_ok
+        item["multi_tf_info"] = multi_tf_info
+
+        # Do not promote a neutral/forming signal into an active trade solely
+        # because higher timeframes agree. Positive alignment only strengthens
+        # an already directional signal; penalties can demote it.
+        was_directional = SigEnum.is_directional(item.get("signal", ""))
+        adjusted_score = (
+            max(0, min(100, int(base_score * multiplier)))
+            if was_directional
+            else base_score
+        )
+        item["trade_quality_score"] = adjusted_score
+        item["confidence"] = adjusted_score
+        item["confidence_tier"] = _confidence_tier(adjusted_score)
+
+        if was_directional:
+            risk_profile = str(item.get("risk_profile") or "aggressive")
+            market_type = str(item.get("market_type") or "futures")
+            signal, explanation, action_fa = _determine_signal(
+                direction=direction,
+                confidence=adjusted_score,
+                tier=item["confidence_tier"],
+                min_conf=get_min_confidence(strategy, risk_profile),
+                tf_name=tf,
+                is_boring=bool(item.get("is_boring_market", False)),
+                allow_short=bool(item.get("allow_short", True)),
+                market_type=market_type,
+                strategy=strategy,
+            )
+            item["signal"] = signal
+            item["explanation"] = explanation
+            item["action_fa"] = action_fa
+            item["is_golden"] = adjusted_score >= 85 and SigEnum.is_directional(signal)
+
+            if not SigEnum.is_directional(signal):
+                for field in (
+                    "sl", "tp", "rr", "tp_levels", "rr_gross", "rr_net",
+                    "fee_pct", "round_trip_cost_pct", "fee_ratio",
+                    "breakeven_pct", "sl_tp_type", "execution_cost",
+                    "suggested_entry", "suggested_entry_method",
+                    "suggested_entry_distance_pct",
+                ):
+                    item[field] = None
+                item["is_worthwhile"] = False
+                item["timeframe_viable"] = False
+                item["is_golden"] = False
+
+    if main_tf in results and isinstance(results.get(main_tf), dict):
+        results[main_tf]["checklist"] = checklist(results, main_tf, strategy)
+    return results
 
 
 def fear_greed(ticker, source="nobitex"):
