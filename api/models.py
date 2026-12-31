@@ -217,8 +217,22 @@ class SiteTrafficDaily(SQLModel, table=True):
     __tablename__ = "site_traffic_daily"
     visit_date: date = Field(primary_key=True)
     page_views: int = Field(default=0)
-
-
+class SiteTrafficVisitorDaily(SQLModel, table=True):
+    """Daily unique visitor counter per Tehran day using salted non-reversible hashes."""
+    __tablename__ = "site_traffic_visitor_daily"
+    visit_date: date = Field(primary_key=True)
+    visitor_hash: str = Field(primary_key=True, max_length=64)
+    is_member: bool = Field(default=False, index=True)
+    first_seen_at: datetime = Field(default_factory=datetime.utcnow)
+    
+class SiteTrafficSourceDaily(SQLModel, table=True):
+    """Daily aggregated traffic source/referrer counts per Tehran day."""
+    __tablename__ = "site_traffic_source_daily"
+    visit_date: date = Field(primary_key=True)
+    source_category: str = Field(primary_key=True, max_length=16)
+    source_host: str = Field(primary_key=True, max_length=64)
+    visits: int = Field(default=0)
+    
 class OTPCode(SQLModel, table=True):
     __tablename__ = "otp_codes"
     id: Optional[int] = Field(default=None, primary_key=True)
