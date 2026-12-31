@@ -29,7 +29,7 @@ from core.analyzer import (
     _determine_signal,
 )
 from core.contracts import Signal as SigEnum, TF_NAMES, get_signal_timeout
-from core.strategies import get_min_confidence
+from core.strategies import get_min_confidence, get_strategy_timeout
 
 from services.cache import (
     analysis_cache,
@@ -210,9 +210,14 @@ def _make_versioned_fingerprint(df, tf_name: str) -> str:
     return f"v{ANALYZER_VERSION}:{raw_fp}"
 
 
-def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -> int:
+def _compute_timeout_planned_min(
+    result: dict,
+    tf_name: str,
+    market_type: str,
+    strategy: str = "swing",
+) -> int:
     """
-    محاسبه‌ی timeout برنامه‌ریزی‌شده بر اساس فاصله TP.
+    محاسبه timeout بر اساس فاصله TP؛ سقف Swing سی‌دقیقه/یک‌ساعته ۱۰ کندل است.
     """
     tf_minutes = {
         "۱ دقیقه": 1,
@@ -225,6 +230,8 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
 
     fallback_td = get_signal_timeout(tf_name, market_type)
     fallback_min = int(fallback_td.total_seconds() / 60)
+    if str(strategy or "").strip().lower() == "swing" and tf_name in {"۳۰ دقیقه", "۱ ساعت"}:
+        fallback_min = min(fallback_min, get_strategy_timeout("swing", tf_name))
 
     try:
         price = float(result.get("signal_entry_price") or result.get("price") or 0)
@@ -245,6 +252,8 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
         timeout_candles = candles_needed * 1.5
         timeout_candles = max(3, min(60, timeout_candles))
         timeout_min = int(timeout_candles * tf_minutes)
+        if str(strategy or "").strip().lower() == "swing" and tf_name in {"۳۰ دقیقه", "۱ ساعت"}:
+            timeout_min = min(timeout_min, get_strategy_timeout("swing", tf_name))
 
         logger.debug(
             f"[Timeout] {result.get('ticker', '?')} {tf_name}: "
@@ -382,6 +391,7 @@ def _record_signal_safe(
             result=output,
             tf_name=tf_name,
             market_type=market_type,
+            strategy=strategy,
         )
 
         execution_cost_metadata = output.get("execution_cost")
