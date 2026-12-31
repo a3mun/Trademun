@@ -301,3 +301,46 @@ def test_main_dry_run_modal_conditional_unlock_contract() -> None:
         "/positions/",
     ):
         assert forbidden not in content
+
+@pytest.mark.parametrize(
+    ("permissions", "expected_blocker"),
+    [
+        ({"TRADE"}, "nobitex_api_key_read_permission_required"),
+        ({"READ"}, "nobitex_api_key_trade_permission_required"),
+        ({"READ", "TRADE", "WITHDRAW"}, "nobitex_api_key_withdraw_permission_forbidden"),
+    ],
+)
+def test_main_entry_requires_read_and_trade_without_withdraw(
+    permissions: set[str], expected_blocker: str,
+) -> None:
+    from fastapi import HTTPException
+
+    body = trading_bot_router.MainManualEntryRequest(**_valid_payload(
+        observed_at=datetime.now(timezone.utc).isoformat(),
+        manual_approval_confirmed=True,
+    ))
+    fake_client = SimpleNamespace(_granted_permissions=permissions)
+    with pytest.raises(HTTPException) as exc:
+        trading_bot_router._resolve_main_execution_callbacks(
+            user=SimpleNamespace(id=1),
+            body=body,
+            client_loader=lambda _user_id: fake_client,
+        )
+    assert exc.value.status_code == 403
+    assert exc.value.detail["blocker"] == expected_blocker
+
+
+def test_main_entry_accepts_read_and_trade_permissions_without_withdraw() -> None:
+    body = trading_bot_router.MainManualEntryRequest(**_valid_payload(
+        observed_at=datetime.now(timezone.utc).isoformat(),
+        manual_approval_confirmed=True,
+    ))
+    fake_client = SimpleNamespace(_granted_permissions={"READ", "TRADE"})
+    callbacks = trading_bot_router._resolve_main_execution_callbacks(
+        user=SimpleNamespace(id=1),
+        body=body,
+        client_loader=lambda _user_id: fake_client,
+    )
+    assert set(callbacks) >= {
+        "submit_entry_fn", "fetch_order_fn", "fetch_positions_fn", "submit_oco_leg_fn",
+    }
