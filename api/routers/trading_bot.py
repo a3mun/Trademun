@@ -5542,25 +5542,20 @@ def _resolve_main_execution_callbacks(
                 order_id = resp.get("order_id") or resp.get("id")
         return {**(resp if isinstance(resp, dict) else {"raw": resp}), "order_id": order_id}
 
-    def _submit_oco_leg_fn(
-        *,
-        position_id: Any = None,
-        amount: Any = None,
-        price: Any = None,
-        stop_price: Any = None,
-        stop_limit_price: Any = None,
-        **extra: Any,
-    ) -> dict[str, Any]:
+    def _submit_oco_leg_fn(leg: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(leg, dict):
+            raise NobitexApiKeyError("oco_leg_payload_invalid")
+        position_id = leg.get("position_id")
+        if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
+            raise NobitexApiKeyError("oco_position_id_invalid")
         kwargs: dict[str, Any] = {
-            "amount": str(amount),
-            "price": str(price),
+            "position_id": position_id,
+            "amount": str(leg.get("amount")),
+            "price": str(leg.get("price")),
             "mode": "oco",
-            "stop_price": str(stop_price),
-            "stop_limit_price": str(stop_limit_price),
+            "stop_price": str(leg.get("stopPrice")),
+            "stop_limit_price": str(leg.get("stopLimitPrice")),
         }
-        if position_id is not None:
-            kwargs["position_id"] = position_id
-        kwargs.update(extra)
         return client.close_position(**kwargs)
 
     def _fetch_active_positions() -> list[dict[str, Any]]:
