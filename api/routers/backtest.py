@@ -304,19 +304,19 @@ class RecordRequest(BaseModel):
 
 @router.post("/record", dependencies=[Depends(require_access)])
 async def backtest_record(req: RecordRequest):
-    from services.analyzer_service import analyze_multi_tf
+    from services.analyzer_service import analyze
 
-    results = await run_in_threadpool(
-        analyze_multi_tf,
+    result = await run_in_threadpool(
+        analyze,
         ticker=req.ticker,
         source=req.source,
+        tf_name=req.timeframe,
         market_type=req.market_type,
         risk_profile=req.risk_profile,
         ticker_name=req.ticker_name or req.ticker,
-        strategy="swing",
-        main_tf=req.timeframe,
+        include_extras=False,
+        skip_record=False,
     )
-    result = results.get(req.timeframe) if isinstance(results, dict) else None
     if result is None:
         return {"ok": False, "error": "تحلیل ناموفق بود"}
     return {
@@ -324,7 +324,4 @@ async def backtest_record(req: RecordRequest):
         "ticker": req.ticker,
         "signal": result.get("signal", ""),
         "confidence": result.get("confidence", 0),
-        "trade_quality_score": result.get("trade_quality_score", result.get("confidence", 0)),
-        "multi_tf_ok": result.get("multi_tf_ok"),
-        "multi_tf_info": result.get("multi_tf_info"),
     }
