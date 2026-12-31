@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -10,11 +12,11 @@ from fastapi.testclient import TestClient
 import api.routers.trading_bot as trading_bot_router
 
 
-def _build_app(authenticated: bool = True) -> FastAPI:
+def _build_app(authenticated: bool = True, user_id: int | str = "user-1") -> FastAPI:
     app = FastAPI()
     app.include_router(trading_bot_router.router)
     if authenticated:
-        fake_user = SimpleNamespace(id="user-1", is_admin=True)
+        fake_user = SimpleNamespace(id=user_id, is_admin=True)
         app.dependency_overrides[trading_bot_router.get_current_user_detached] = (
             lambda: fake_user
         )
@@ -55,9 +57,74 @@ def test_open_orders_and_trade_history_require_auth() -> None:
 
     open_orders_resp = client.get("/trading-bot/main/open-orders")
     trade_history_resp = client.get("/trading-bot/main/trade-history")
+    ledger_resp = client.get("/trading-bot/main/orders")
 
     assert open_orders_resp.status_code in (401, 403)
     assert trade_history_resp.status_code in (401, 403)
+    assert ledger_resp.status_code in (401, 403)
+
+
+def test_main_order_ledger_list_is_paginated_and_redacts_raw_payloads(monkeypatch: Any) -> None:
+    now = datetime(2026, 12, 31, 10, 0, tzinfo=timezone.utc)
+    row = SimpleNamespace(
+        id=55,
+        market_symbol="BTCUSDT",
+        timeframe="15m",
+        direction="long",
+        leverage="3",
+        state="protection_active",
+        entry_order_id=7001,
+        position_id=9901,
+        last_error_code=None,
+        exit_orders_json=json.dumps([
+            {
+                "target": "TP1",
+                "amount": "0.002",
+                "take_profit_price": "51000",
+                "stop_price": "49000",
+                "stop_limit_price": "48950",
+                "state": "active",
+                "exchange_order_ids": [8101, 8102],
+            }
+        ]),
+        created_at=now,
+        submitted_at=now,
+        last_reconciled_at=now,
+        updated_at=now,
+        request_json='{"api_key":"must-not-leak"}',
+        response_json='{"token":"must-not-leak"}',
+    )
+    calls: list[dict[str, Any]] = []
+
+    def _list_orders(session, *, user_id: int, limit: int, offset: int):
+        del session
+        calls.append({"user_id": user_id, "limit": limit, "offset": offset})
+        return [row], True
+
+    monkeypatch.setattr(trading_bot_router, "list_user_main_orders", _list_orders)
+    client = TestClient(_build_app(authenticated=True, user_id=1))
+
+    resp = client.get("/trading-bot/main/orders?limit=5&offset=10")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert calls == [{"user_id": 1, "limit": 5, "offset": 10}]
+    assert data["next_offset"] == 11
+    assert data["has_more"] is True
+    assert data["execution_authorized"] is False
+    assert data["live_order_submitted"] is False
+    assert data["orders"][0]["ledger_order_id"] == 55
+    assert data["orders"][0]["exit_protection"][0] == {
+        "target": "TP1",
+        "amount": "0.002",
+        "take_profit_price": "51000",
+        "stop_price": "49000",
+        "stop_limit_price": "48950",
+        "state": "active",
+        "exchange_order_ids": [8101, 8102],
+        "failure_code": None,
+    }
+    assert "must-not-leak" not in resp.text
 
 
 def test_open_orders_graceful_when_not_connected(monkeypatch: Any) -> None:
