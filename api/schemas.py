@@ -62,6 +62,7 @@ class AnalyzeResponse(BaseModel):
     signal: str
     direction: str
     confidence: int
+    trade_quality_score: Optional[int] = None
     confidence_tier: str
     consensus: str
     regime: str
