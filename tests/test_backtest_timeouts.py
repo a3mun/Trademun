@@ -231,8 +231,9 @@ def test_timeout_with_stale_candle_tail_is_unknown_not_flat(monkeypatch):
     assert signal.exit_price is None
 
 def _swing_timeout_candles(entry, closes):
+    entry_naive = entry.replace(tzinfo=None)
     pre_times = [
-        entry - timedelta(minutes=30 * (20 - index))
+        entry_naive - timedelta(minutes=30 * (20 - index))
         for index in range(20)
     ]
     pre_lows = [99.0] * 20
@@ -246,7 +247,7 @@ def _swing_timeout_candles(entry, closes):
         index=pd.DatetimeIndex(pre_times),
     )
     post_times = [
-        entry + timedelta(minutes=30 * index)
+        entry_naive + timedelta(minutes=30 * index)
         for index in range(len(closes))
     ]
     post = pd.DataFrame(
