@@ -225,6 +225,7 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
         bids=((Decimal("49995"), Decimal("1")),),
         asks=((Decimal("50005"), Decimal("1")),),
         observed_at=now,
+        last_trade_price=Decimal("50000"),
     ))
     monkeypatch.setattr(trading_bot_main_snapshot_adapter, "fetch_live_read_only_dry_run_snapshots", lambda *_args, **_kwargs: {
         "margin_wallet_payload": {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]},
