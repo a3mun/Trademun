@@ -613,7 +613,7 @@ def test_oco_sequence_halts_when_fresh_market_price_invalidates_protection_price
 
     assert submitted_targets == []
     assert result["status"] == "oco_leg_submit_halted"
-    assert result["blocker"] == "long_oco_price_condition_invalid"
+    assert result["blocker"] == "main_long_take_profit_order_invalid"
     assert result["requires_manual_reconciliation"] is True
 
 
