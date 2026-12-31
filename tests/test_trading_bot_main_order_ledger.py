@@ -27,6 +27,7 @@ from services.trading_bot_main_order_ledger import (
     record_main_order_reconciliation,
     record_main_order_oco_pair_result,
     reconcile_main_order_oco_pair_snapshot,
+    request_main_order_oco_pair_cancel,
 )
 
 
@@ -1211,3 +1212,83 @@ def test_oco_install_response_with_new_status_requires_reconciliation(db_session
     assert tp1["state"] == "reconciliation_required"
     assert tp1["exchange_order_ids"] == [9301, 9302]
     assert {item["status"] for item in tp1["exchange_orders"]} == {tp_status.lower(), sl_status.lower()}
+
+
+def test_oco_cancel_intent_is_durable_idempotent_and_blocks_protection_claim(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(9401, 9402),
+    )
+    recorded, created = request_main_order_oco_pair_cancel(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        cancellation_key="cancel-key-tp1-0001",
+    )
+    duplicate, created_again = request_main_order_oco_pair_cancel(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        cancellation_key="cancel-key-tp1-0001",
+    )
+    db_session.commit()
+
+    pair = json.loads(recorded.exit_orders_json)[0]
+    assert created is True
+    assert created_again is False
+    assert duplicate.id == order.id
+    assert recorded.state == "reconciliation_required"
+    assert recorded.last_error_code == "oco_cancel_pending_reconciliation"
+    assert pair["state"] == "cancel_requested"
+    assert pair["cancel_request"]["order_ids"] == [9401, 9402]
+    assert pair["cancel_request"]["state"] == "pending_exchange_result"
+    assert db_session.query(TradingBotMainOrderEvent).filter_by(
+        order_id=order.id, event_type="oco_pair_cancel_requested"
+    ).count() == 1
+
+
+def test_oco_cancel_intent_rejects_different_retry_key_and_wrong_user(db_session):
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(9501, 9502),
+    )
+    request_main_order_oco_pair_cancel(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        cancellation_key="cancel-key-tp1-0002",
+    )
+
+    with pytest.raises(MainOrderLedgerError, match="oco_cancellation_already_requested"):
+        request_main_order_oco_pair_cancel(
+            db_session, order_id=order.id, user_id=1, target="TP1",
+            cancellation_key="cancel-key-tp1-0003",
+        )
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_found"):
+        request_main_order_oco_pair_cancel(
+            db_session, order_id=order.id, user_id=2, target="TP1",
+            cancellation_key="cancel-key-tp1-0004",
+        )
+
+
+def test_oco_cancel_intent_requires_confirmed_pair_and_exact_ids(db_session):
+    order = prepare_persisted_oco_plan(db_session)
+    with pytest.raises(MainOrderLedgerError, match="oco_pair_not_confirmed_active"):
+        request_main_order_oco_pair_cancel(
+            db_session, order_id=order.id, user_id=1, target="TP1",
+            cancellation_key="cancel-key-tp1-0005",
+        )
+
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(9601, 9602),
+    )
+    import json
+    pairs = json.loads(order.exit_orders_json)
+    pairs[0]["exchange_order_ids"] = [9601, 9601]
+    order.exit_orders_json = json.dumps(pairs)
+    db_session.commit()
+
+    with pytest.raises(MainOrderLedgerError, match="oco_pair_ids_unavailable"):
+        request_main_order_oco_pair_cancel(
+            db_session, order_id=order.id, user_id=1, target="TP1",
+            cancellation_key="cancel-key-tp1-0006",
+        )
