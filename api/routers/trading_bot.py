@@ -1992,6 +1992,18 @@ def reconcile_main_order_oco(
         )
         raise HTTPException(status_code=502, detail="main_oco_reconciliation_unavailable") from None
 
+    try:
+        refreshed_order = get_user_main_order(
+            session,
+            order_id=order_id,
+            user_id=user.id,
+        )
+    except MainOrderLedgerError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    if refreshed_order is None:
+        raise HTTPException(status_code=404, detail="main_order_not_found")
+    order = refreshed_order
+
     return {
         "ok": True,
         "order_id": order.id,
