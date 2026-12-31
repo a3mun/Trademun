@@ -214,7 +214,7 @@ def _compute_timeout_planned_min(
     result: dict,
     tf_name: str,
     market_type: str,
-    strategy: str | None = None,
+    strategy: Optional[str] = None,
 ) -> int:
     """
     محاسبه timeout بر اساس فاصله TP؛ سقف Swing سی‌دقیقه/یک‌ساعته ۱۰ کندل است.
