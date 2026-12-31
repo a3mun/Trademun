@@ -205,6 +205,7 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
         def __init__(self) -> None:
             self.margin_orders: list[dict] = []
             self.oco_calls: list[dict] = []
+            self.reserved_liability = Decimal("0")
 
         def add_margin_order(self, **kwargs):
             self.margin_orders.append(kwargs)
@@ -242,13 +243,48 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
                         "createdAt": (now + timedelta(milliseconds=600)).isoformat(),
                         "openedAt": (now + timedelta(seconds=2)).isoformat(),
                         "delegatedAmount": "0.004",
+                        "liability": "0.004",
+                        "liabilityInOrder": format(self.reserved_liability, "f"),
+                        "assetInOrder": "0",
+                        "totalAsset": "250",
                     }
                 ],
             }
 
         def close_position(self, **kwargs):
+            index = len(self.oco_calls)
             self.oco_calls.append(kwargs)
-            return {"status": "ok"}
+            amount = str(kwargs["amount"])
+            price = str(kwargs["price"])
+            stop_price = str(kwargs["stop_price"])
+            stop_limit_price = str(kwargs["stop_limit_price"])
+            self.reserved_liability += Decimal(amount)
+            take_profit_id = 8100 + index * 2
+            stop_loss_id = take_profit_id + 1
+            return {
+                "status": "ok",
+                "orders": [
+                    {
+                        "id": take_profit_id,
+                        "pairId": stop_loss_id,
+                        "type": "sell",
+                        "execution": "Limit",
+                        "status": "Active",
+                        "amount": amount,
+                        "price": price,
+                    },
+                    {
+                        "id": stop_loss_id,
+                        "pairId": take_profit_id,
+                        "type": "sell",
+                        "execution": "StopLimit",
+                        "status": "Active",
+                        "amount": amount,
+                        "price": stop_limit_price,
+                        "param1": stop_price,
+                    },
+                ],
+            }
 
     fake_client = _FakeTradeOnlyClient()
     monkeypatch.setattr(
