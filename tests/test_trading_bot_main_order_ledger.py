@@ -1384,3 +1384,55 @@ def test_oco_cancel_intent_fails_closed_on_executed_or_unknown_exchange_status(
     assert result.last_error_code == expected_error
     assert pair["cancel_request"]["key"] == "cancel-key-tp1-edge-0008"
     assert pair["cancel_request"]["state"] == expected_cancel_state
+
+def test_active_pair_reconciliation_cannot_downgrade_unresolved_cancelled_pair(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(9801, 9802),
+    )
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP2",
+        response=oco_pair_response(
+            9811, 9812, amount="0.3", price="104",
+        ),
+    )
+    request_main_order_oco_pair_cancel(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        cancellation_key="cancel-key-parent-gate-01",
+    )
+
+    canceled_tp1 = [
+        {"id": 9801, "pairId": 9802, "type": "sell", "execution": "Limit",
+         "status": "Canceled", "amount": "0.5", "price": "102"},
+        {"id": 9802, "pairId": 9801, "type": "sell", "execution": "StopLimit",
+         "status": "Canceled", "amount": "0.5", "price": "97", "param1": "98"},
+    ]
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=canceled_tp1, position_snapshot_verified=False,
+    )
+    assert outcome == "exchange_confirmed_canceled_unverified"
+    assert result.state == "reconciliation_required"
+
+    active_tp2 = [
+        {"id": 9811, "pairId": 9812, "type": "sell", "execution": "Limit",
+         "status": "Active", "amount": "0.3", "price": "104"},
+        {"id": 9812, "pairId": 9811, "type": "sell", "execution": "StopLimit",
+         "status": "Inactive", "amount": "0.3", "price": "97", "param1": "98"},
+    ]
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP2",
+        exchange_orders=active_tp2, position_snapshot_verified=True,
+    )
+
+    pairs = {item["target"]: item for item in json.loads(result.exit_orders_json)}
+    assert outcome == "active"
+    assert pairs["TP2"]["state"] == "active"
+    assert pairs["TP1"]["state"] == "exchange_confirmed_canceled_unverified"
+    assert pairs["TP1"]["cancel_request"]["state"] == "exchange_confirmed_canceled_unverified"
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_other_pair_requires_reconciliation"
+
