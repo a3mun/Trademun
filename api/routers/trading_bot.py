@@ -5946,6 +5946,7 @@ def main_manual_entry(
                 reconciliation = cycle.get("reconciliation")
                 if isinstance(reconciliation, dict) and reconciliation.get("state") in {
                     "awaiting_fill",
+                    "entry_canceled_unfilled",
                     "entry_order_remainder_open",
                     "order_status_unresolved",
                     "order_timestamp_mismatch",
