@@ -892,7 +892,7 @@ def _make_multi_cache_key(
         else ",".join(sorted({str(tf).strip() for tf in tf_list if str(tf).strip()}))
     )
     return (
-        f"analyzer={ANALYZER_VERSION}|postprocess=signal-preserving-v1|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
+        f"analyzer={ANALYZER_VERSION}|postprocess=mtf-quality-signal-preserving-v2|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
         f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
         f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}|"
         f"main_tf={str(main_tf or '').strip()}"
@@ -962,9 +962,19 @@ def analyze_multi_tf(
         }
         def _compute_aligned():
             raw_results = _compute_multi_tf(**compute_kwargs)
-            return _apply_multi_tf_quality_scores(
+            aligned_results = _apply_multi_tf_quality_scores(
                 raw_results, strategy=strategy, main_tf=main_tf
             )
+            record_multi_tf_signals(
+                aligned_results,
+                ticker=compute_kwargs["ticker"],
+                source=compute_kwargs["source"],
+                market_type=compute_kwargs["market_type"],
+                risk_profile=compute_kwargs["risk_profile"],
+                strategy=compute_kwargs["strategy"],
+                ticker_name=compute_kwargs["ticker_name"],
+            )
+            return aligned_results
 
         try:
             from api.database import engine, is_sqlite
@@ -1042,6 +1052,7 @@ def _compute_multi_tf(
                 strategy=strategy,
                 ticker_name=ticker_name,
                 include_extras=False,
+                skip_record=str(strategy or "").strip().lower() == "swing",
             )
             return {tf: r} if r else {}
         except Exception as exc:
@@ -1064,6 +1075,7 @@ def _compute_multi_tf(
                 strategy=strategy,
                 ticker_name=ticker_name,
                 include_extras=False,
+                skip_record=str(strategy or "").strip().lower() == "swing",
             )
         except Exception as exc:
             logger.warning(
@@ -1239,6 +1251,38 @@ def _apply_multi_tf_quality_scores(
     if main_tf in results and isinstance(results.get(main_tf), dict):
         results[main_tf]["checklist"] = checklist(results, main_tf, strategy)
     return results
+
+
+def record_multi_tf_signals(
+    results: dict,
+    *,
+    ticker: str,
+    source: str,
+    market_type: str,
+    risk_profile: str,
+    strategy: str,
+    ticker_name: str = "",
+) -> None:
+    """Record the finalized shared score, not the pre-MTF per-timeframe score."""
+    if str(strategy or "").strip().lower() != "swing":
+        return
+    for tf_name, output in results.items():
+        if not isinstance(output, dict):
+            continue
+        if output.get("is_fallback") or output.get("analysis_available") is False:
+            continue
+        _record_signal_safe(
+            ticker=ticker,
+            ticker_name=ticker_name or output.get("name") or ticker,
+            tf_name=tf_name,
+            source=source,
+            market_type=market_type,
+            risk_profile=risk_profile,
+            strategy=strategy,
+            output=output,
+            skip_record=False,
+        )
+
 
 def fear_greed(ticker, source="nobitex"):
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
