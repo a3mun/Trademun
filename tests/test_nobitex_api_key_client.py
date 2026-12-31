@@ -448,3 +448,28 @@ def test_internal_send_cannot_bypass_read_allowlist_for_withdraw_or_transfer(key
     with pytest.raises(NobitexApiKeyError, match="live_order_execution_disabled_pending_owner_approval"):
         client._send("POST", "/margin/orders/add", body={"amount": "1"})
     assert session.calls == []
+
+
+def test_cancel_order_requires_exact_order_id_and_canceled_status(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    expected = {"status": "ok", "updatedStatus": "Canceled",
+                "order": {"id": 12, "status": "Canceled"}}
+    client.trade = lambda *args, **kwargs: expected
+
+    assert client.cancel_order(12) == expected
+
+
+@pytest.mark.parametrize("response", [
+    {"status": "ok", "updatedStatus": "Canceled"},
+    {"status": "ok", "order": {"id": 13, "status": "Canceled"}},
+    {"status": "ok", "order": {"id": 12, "status": "Active"}},
+    {"status": "ok", "order": {"id": "012", "status": "Canceled"}},
+    {"status": "ok", "order": None},
+])
+def test_cancel_order_rejects_unverified_exchange_response(key_material, response):
+    client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
+    client.trade = lambda *args, **kwargs: response
+
+    with pytest.raises(NobitexApiKeyError, match="nobitex_cancel_response_unverified"):
+        client.cancel_order(12)
