@@ -1,4 +1,14 @@
 # تحویل جاری پروژه Trademun
+## Step 26
+
+- Base commit: `7af3b1b` (`chore(frontend): run npm audit fix for js-yaml and minimatch` — `0 vulnerabilities`).
+- Step 26 commits:
+  - `f7bc473`: `tests/test_trading_bot_paper_api.py` — isolated `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=False` via `monkeypatch` in both tests so local `.env` cannot fail them.
+  - `a4dea40`: `api/routers/trading_bot.py` — added `opened_at` to `_normalize_nobitex_past_position`.
+  - `fdc0f1c`: `frontend/src/components/trading-bot/RiskProfileSlider.tsx` — exported `clampRiskPerTradePct(...)` and added `maxConcurrentPositions` prop to auto-clamp risk so `risk * concurrent <= max_daily_loss <= 10%` for every `step ∈ [1..10]` and `concurrent ∈ [1..8]`.
+  - `584a5c4`: `frontend/src/components/trading-bot/TradingBotPanel.tsx` — Jalali (`fa-IR-u-ca-persian`, `Asia/Tehran`) `تاریخ بازشدن`, `مدت`, `تاریخ بسته‌شدن` columns; wired `clampRiskPerTradePct` in both Main & Demo sliders; upgraded `> 5x` high-leverage warning checkbox to rose dark card (`border-rose-500/40 bg-rose-500/10`); added compact Top Save Bar (`main-settings-top-save`) in Main Settings header.
+  - `7409c5b`: `tests/test_main_step26_leverage_shamsi_ux.py` — Step 26 regression tests.
+
 ## Step 25
 
 - Step 25 (Category 2 bandwidth optimizations — NO Redis, NO second DB, NO Forex edits, NO Rust):
