@@ -1074,8 +1074,11 @@ def mark_main_order_oco_failure(
         raise MainOrderLedgerError("invalid_user")
     if not isinstance(target, str) or target not in {"TP1", "TP2", "TP3"}:
         raise MainOrderLedgerError("invalid_oco_target")
-    if not isinstance(blocker, str) or not re.fullmatch(r"[a-z0-9_]{1,96}", blocker):
+    if not isinstance(blocker, str):
         raise MainOrderLedgerError("invalid_oco_failure_code")
+    blocker = blocker.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_]{1,96}", blocker):
+        blocker = "oco_installation_halted"
 
     order = session.exec(
         select(TradingBotMainOrder)
