@@ -1154,6 +1154,14 @@ def _apply_multi_tf_quality_scores(
     if not isinstance(results, dict) or strategy != "swing":
         return results
 
+    # Use immutable pre-adjustment signals so results do not depend on dict
+    # insertion order or on which timeframe the user requested as primary.
+    base_signals = {
+        tf: item.get("signal", "")
+        for tf, item in results.items()
+        if isinstance(item, dict)
+    }
+
     for tf in list(results):
         item = results.get(tf)
         if not isinstance(item, dict):
@@ -1205,7 +1213,7 @@ def _apply_multi_tf_quality_scores(
 
         confirms = 0
         for higher in higher_results:
-            higher_signal = higher.get("signal", "")
+            higher_signal = base_signals.get(higher_tf, higher.get("signal", ""))
             if (
                 direction == "long" and SigEnum.is_long(higher_signal)
             ) or (
