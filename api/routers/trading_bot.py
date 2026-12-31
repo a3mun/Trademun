@@ -51,6 +51,7 @@ from services.trading_bot_main_order_ledger import (
     confirm_main_order_review as record_main_order_confirmation,
     create_review_draft_main_order,
     get_user_main_order,
+    list_user_main_orders,
     persist_main_order_oco_plan,
     record_main_order_oco_pair_result,
     record_main_order_reconciliation,
@@ -1510,6 +1511,79 @@ def prepare_main_order_review(
         "execution_authorized": False,
         "live_order_submitted": False,
         "confirmation_available": False,
+    }
+
+
+@router.get("/main/orders")
+def list_main_order_history(
+    request: Request,
+    limit: int = 20,
+    offset: int = 0,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+):
+    """List only the authenticated user's bot-owned main orders; omit raw exchange payloads."""
+    rate_limit_for(request, "trading_bot_main_order_list_ip", limit=60, window_sec=3600)
+    rate_limit_user(request, "trading_bot_main_order_list_user", user.id, limit=30, window_sec=60)
+    try:
+        orders, has_more = list_user_main_orders(
+            session,
+            user_id=int(user.id),
+            limit=limit,
+            offset=offset,
+        )
+    except MainOrderLedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    serialized: list[dict[str, Any]] = []
+    for order in orders:
+        try:
+            raw_pairs = json.loads(order.exit_orders_json or "[]")
+            if not isinstance(raw_pairs, list):
+                raw_pairs = []
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raw_pairs = []
+        exit_protection = []
+        for pair in raw_pairs:
+            if not isinstance(pair, dict):
+                continue
+            order_ids = pair.get("exchange_order_ids")
+            exit_protection.append({
+                "target": pair.get("target"),
+                "amount": pair.get("amount"),
+                "take_profit_price": pair.get("price"),
+                "stop_price": pair.get("stop_price"),
+                "stop_limit_price": pair.get("stop_limit_price"),
+                "state": pair.get("state"),
+                "exchange_order_ids": order_ids if isinstance(order_ids, list) else [],
+                "failure_code": pair.get("failure_code"),
+            })
+        serialized.append({
+            "ledger_order_id": order.id,
+            "market_symbol": order.market_symbol,
+            "timeframe": order.timeframe,
+            "direction": order.direction,
+            "leverage": order.leverage,
+            "state": order.state,
+            "entry_order_id": order.entry_order_id,
+            "position_id": order.position_id,
+            "last_error_code": order.last_error_code,
+            "exit_protection": exit_protection,
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+            "submitted_at": order.submitted_at.isoformat() if order.submitted_at else None,
+            "last_reconciled_at": order.last_reconciled_at.isoformat() if order.last_reconciled_at else None,
+            "updated_at": order.updated_at.isoformat() if order.updated_at else None,
+        })
+    next_offset = offset + len(serialized) if has_more else None
+    return {
+        "ok": True,
+        "orders": serialized,
+        "limit": limit,
+        "offset": offset,
+        "next_offset": next_offset,
+        "has_more": has_more,
+        "execution_authorized": False,
+        "live_order_submitted": False,
     }
 
 
