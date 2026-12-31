@@ -312,9 +312,16 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     monkeypatch.setattr(trading_bot_main_order_ledger, "create_pending_main_order", lambda *_args, **_kwargs: (ledger_order, True))
     monkeypatch.setattr(trading_bot_main_order_ledger, "claim_main_order_submission", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitting") or ledger_order))
     monkeypatch.setattr(trading_bot_main_order_ledger, "mark_main_order_submitted", lambda *_args, **_kwargs: (setattr(ledger_order, "state", "submitted") or ledger_order))
+    recorded_oco_targets: list[str] = []
+
     monkeypatch.setattr(trading_bot_router, "record_main_order_reconciliation", lambda *_args, **_kwargs: ledger_order)
     monkeypatch.setattr(trading_bot_router, "persist_main_order_oco_plan", lambda *_args, **_kwargs: (ledger_order, True))
-    monkeypatch.setattr(trading_bot_router, "record_main_order_oco_pair_result", lambda *_args, **_kwargs: (ledger_order, True))
+
+    def _record_oco_pair(*_args, **kwargs):
+        recorded_oco_targets.append(kwargs["target"])
+        return ledger_order, True
+
+    monkeypatch.setattr(trading_bot_router, "record_main_order_oco_pair_result", _record_oco_pair)
 
     client = TestClient(_build_app())
     payload = _valid_payload(manual_approval_confirmed=True)
@@ -328,6 +335,8 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     assert data["manual_approval_required"] is True
     assert data["withdrawals_enabled"] is False
     assert len(fake_client.margin_orders) == 1
+    assert len(fake_client.oco_calls) == 3
+    assert recorded_oco_targets == ["TP1", "TP2", "TP3"]
 
     audit_blob = json.dumps(data["audit_events"])
     assert secret_token not in audit_blob
