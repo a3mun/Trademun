@@ -49,6 +49,13 @@ def isolate_quote_cache():
 
 
 
+def test_scheduler_dynamic_feed_omits_static_market_channels():
+    from core import nobitex_ws
+
+    assert nobitex_ws._static_nobitex_ws_channels(include_static_channels=False) == []
+    assert len(nobitex_ws._static_nobitex_ws_channels()) == 39
+
+
 def test_scheduler_can_start_and_stop_process_local_websocket_without_running_event_loop(monkeypatch):
     import threading
     import asyncio
