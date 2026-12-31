@@ -39,6 +39,7 @@ class PaperOrderBookSnapshot:
     bids: tuple[tuple[Decimal, Decimal], ...]
     asks: tuple[tuple[Decimal, Decimal], ...]
     spread_pct: Decimal
+    last_trade_price: Decimal | None = None
 
     @property
     def mid(self) -> Decimal:
@@ -113,6 +114,11 @@ def build_paper_orderbook_snapshot(
     observed = observed.astimezone(timezone.utc)
     mid = (best_bid + best_ask) / Decimal("2")
     spread_pct = (best_ask - best_bid) / mid * Decimal("100")
+    raw_last_trade = payload.get("last_trade_price")
+    last_trade_price = (
+        _decimal(raw_last_trade, "last_trade_price", positive=True)
+        if raw_last_trade is not None else None
+    )
     return PaperOrderBookSnapshot(
         ticker=symbol,
         source="nobitex",
@@ -122,6 +128,7 @@ def build_paper_orderbook_snapshot(
         bids=bids,
         asks=asks,
         spread_pct=spread_pct,
+        last_trade_price=last_trade_price,
     )
 
 
