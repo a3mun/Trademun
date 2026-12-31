@@ -4,8 +4,8 @@
 
 - شاخه: `fix/paper-quote-exit-local-worker`
 - PR: [#18](https://github.com/a3mun/Trademun/pull/18) — باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`؛ 227 فایل تغییرکرده؛ GitHub وضعیت mergeable را `false` گزارش می‌کند. تا رفع اختلاف base و بازبینی کامل، Merge نکنید.
-- آخرین HEAD کد در این مرحله: `796d5e8b1892039dfd3ff6f27d2c312991f27899`؛ commit تست تکمیلی، اثبات می‌کند Scheduler پیش از کشف موقعیت باز هیچ feed جداگانه‌ای را شروع نمی‌کند.
-- CI روی SHA قبلی `73a758e0`: Trading bot foundation validation با نتیجه Success؛ هفت job شامل Backend روی Ubuntu/Windows/Python 3.14، PostgreSQL integration، Signal Analytics، Frontend lint/build/Lighthouse و Deployment Audit همگی Success هستند. commit تست تکمیلی `796d5e8b` اجرای CI جدید را آغاز کرده؛ قبل از اعلام تأیید نهایی باید همان اجرای جدید سبز شود. Graphify در اجراهای اخیر با تأخیر صف مواجه بوده است.
+- آخرین HEAD کد/تست در این مرحله: `88549f9cf6f2a3abf75ef0e04a6ba01591ce3f49`؛ علاوه بر جلوگیری از شروع زودهنگام feed، دو تست رگرسیون برای restart فید Scheduler پس از قطع‌شدن thread و retry پس از شکست شروع اتصال اضافه شده‌اند.
+- CI روی SHA قبلی `bf4fd268` سبز بود؛ Trading bot foundation validation هر ۷ job و Graphify موفق شدند. برای SHA جدید `88549f9c` اجرای CI جدید در حال انجام است؛ پیش از اعلام تأیید نهایی باید همان اجرا سبز شود.
 - تغییر 2026-12-31: Scheduler feed نوبیتکس دیگر در startup اتصال ثابت ایجاد نمی‌کند. ابتدا چرخه quote worker نمادهای تمام موقعیت‌های باز را از DB استخراج و در cache محلی process ثبت می‌کند؛ سپس feed محدود به OrderBook/Trades همان نمادها را بالا می‌آورد. با صفرشدن موقعیت‌های باز، feed Scheduler متوقف می‌شود. feed اصلی API و کانال‌های عمومی آن بدون تغییر باقی مانده‌اند.
 - دامنه بهینه‌سازی: اتصال ثابت 39 کاناله تکراری API/Scheduler حذف شده، نه تمام ترافیک نوبیتکس. API هنوز feed عمومی را مستقل نگه می‌دارد. صرفه‌جویی واقعی ماهانه باید با اندازه‌گیری RX/TX پس از استقرار مجاز اثبات شود؛ CI اثبات پهنای باند نیست.
 - REST orderbook fallback و سقف refresh پنج‌ثانیه‌ای حفظ شده‌اند. Quote worker همچنان هر 2 ثانیه و candle/position manager هر 60 ثانیه زمان‌بندی می‌شوند. هیچ حالت کم‌مصرفی نباید مدیریت موقعیت باز، SL/TP یا کنترل ریسک را متوقف کند.
