@@ -5637,11 +5637,6 @@ def main_manual_entry(
             status_code=423,
             detail="main_new_entries_paused_by_admin",
         )
-    if has_unresolved_user_main_orders(session, user_id=int(user.id)):
-        raise HTTPException(
-            status_code=409,
-            detail={"blocker": "main_order_reconciliation_required"},
-        )
     from datetime import datetime, timedelta, timezone
     from decimal import Decimal
     from core.contracts import TIMEFRAME_SPECS
@@ -5682,6 +5677,11 @@ def main_manual_entry(
                 "execution_authorized": policy.execution_authorized,
                 "live_orders_enabled": policy.live_orders_enabled,
             },
+        )
+    if has_unresolved_user_main_orders(session, user_id=int(user.id)):
+        raise HTTPException(
+            status_code=409,
+            detail={"blocker": "main_order_reconciliation_required"},
         )
 
     client = _load_user_nobitex_client_for_main(user.id)
