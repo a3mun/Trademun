@@ -301,6 +301,7 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
     assert "trading_bot_paper_position_manager" in captured["jobs"]
     assert "trading_bot_paper_quote_exit_manager" in captured["jobs"]
     assert "trading_bot_paper_auto_entry" in captured["jobs"]
+    assert "trading_bot_main_order_reconciler" in captured["jobs"]
     assert captured["ws_stopped"] is True
     assert captured["timeout"] == 5.0
     assert engine.disposed is True
