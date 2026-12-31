@@ -136,8 +136,8 @@ def test_main_reconciler_persists_sanitized_error_and_rotates_failed_order():
 
     result = process_next_main_order_reconciliation(
         session,
-        reconcile_entry_fn=fail,
-        reconcile_oco_fn=lambda *_args: None,
+        reconcile_entry_fn=lambda *_args: None,
+        reconcile_oco_fn=fail,
         now=_now(),
     )
 
