@@ -470,6 +470,28 @@ def test_incomplete_snapshot_cannot_regress_associated_position(db_session):
 
 
 
+def test_canceled_unfilled_entry_is_persisted_as_terminal_state(db_session):
+    order = submit_for_reconciliation(db_session)
+    result = record_main_order_reconciliation(
+        db_session,
+        order_id=order.id,
+        user_id=1,
+        reconciliation={
+            "state": "entry_canceled_unfilled",
+            "order_status": "canceled",
+            "matched_amount": "0",
+            "remaining_amount": "0.001",
+        },
+    )
+    db_session.commit()
+
+    assert result.state == "entry_canceled_unfilled"
+    assert result.entry_order_id is not None
+    assert result.last_error_code is None
+    events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
+    assert events[-1].event_type == "position_reconciliation"
+
+
 def test_oco_plan_is_persisted_as_non_executable_three_pair_snapshot(db_session):
     order = submit_for_reconciliation(db_session)
     record_main_order_reconciliation(
