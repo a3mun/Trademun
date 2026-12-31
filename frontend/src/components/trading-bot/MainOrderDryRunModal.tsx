@@ -258,15 +258,27 @@ export default function MainOrderDryRunModal({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 id="main-dry-run-modal-title" className="text-sm font-black text-white sm:text-base">
-                پیش‌نمایش تأیید دستی معامله اصلی (Dry-Run)
+                  {executionAuthorized && liveOrdersEnabled
+  ? "تأیید دستی و ارسال معامله اصلی (نیمه‌خودکار)"
+  : "پیش‌نمایش تأیید دستی معامله اصلی (Dry-Run)"}
               </h3>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+<span
+  className={
+    executionAuthorized && liveOrdersEnabled
+      ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200"
+      : "inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-200"
+  }
+>
                 <Lock className="h-3 w-3" />
-                بدون ارسال سفارش واقعی
+{executionAuthorized && liveOrdersEnabled
+  ? "ارسال با تأیید دستی فعال"
+  : "بدون ارسال سفارش واقعی"}
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-5 text-slate-400">
-              این صفحه فقط یک شبیه‌سازی read-only برای بررسی پارامترها و پیش‌بررسی ایمنی است.
+{executionAuthorized && liveOrdersEnabled
+  ? "سفارش واقعی فقط پس از بررسی نهایی و کلیک شما روی تأیید دستی ارسال می‌شود."
+  : "این صفحه فقط یک شبیه‌سازی read-only برای بررسی پارامترها و پیش‌بررسی ایمنی است."}
             </p>
           </div>
           <button
