@@ -366,6 +366,27 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     assert "authorization" not in audit_blob.lower()
 
 
+def test_manual_entry_blocks_when_previous_main_order_is_unresolved(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(
+        trading_bot_router,
+        "has_unresolved_user_main_orders",
+        lambda *_args, **_kwargs: True,
+    )
+    monkeypatch.setattr(
+        trading_bot_router,
+        "_load_user_nobitex_client_for_main",
+        lambda *_args, **_kwargs: pytest.fail("must block before loading exchange client"),
+    )
+    client = TestClient(_build_app(authenticated=True))
+    payload = _valid_payload(manual_approval_confirmed=True)
+
+    resp = client.post("/trading-bot/main/manual-entry", json=payload)
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["blocker"] == "main_order_reconciliation_required"
+
+
 def test_dry_run_preview_with_live_read_only_snapshot_returns_dry_run_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
