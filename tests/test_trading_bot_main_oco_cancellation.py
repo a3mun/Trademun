@@ -57,6 +57,34 @@ def test_cancel_main_oco_pair_cancels_once_and_verifies_both_exact_ids():
     assert result["cancel_response_verified"] is True
 
 
+def test_cancel_main_oco_pair_accepts_documented_updated_status_acknowledgement():
+    reads = []
+    writes = []
+
+    def read_order(order_id):
+        reads.append(order_id)
+        status = "Active" if len(reads) <= 2 else "Canceled"
+        return {
+            "id": order_id,
+            "pairId": 22 if order_id == 11 else 11,
+            "status": status,
+        }
+
+    def cancel_order(order_id):
+        writes.append(order_id)
+        return {"status": "ok", "updatedStatus": "Canceled"}
+
+    result = cancel_main_oco_pair_safely(
+        order_ids=[11, 22],
+        read_order=read_order,
+        cancel_order=cancel_order,
+    )
+
+    assert writes == [11]
+    assert result["outcome"] == "canceled"
+    assert result["cancel_response_verified"] is True
+
+
 def test_cancel_main_oco_pair_never_writes_when_a_leg_is_done():
     writes = []
     result = cancel_main_oco_pair_safely(
