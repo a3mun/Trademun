@@ -126,6 +126,10 @@ def _entry_position(now: datetime, **overrides) -> dict:
         "createdAt": (now + timedelta(milliseconds=200)).isoformat(),
         "openedAt": (now + timedelta(seconds=2)).isoformat(),
         "delegatedAmount": "0.01",
+        "liability": "1.00000000",
+        "liabilityInOrder": "0",
+        "assetInOrder": "0",
+        "totalAsset": "150",
         **overrides,
     }
 
@@ -284,11 +288,15 @@ def test_full_mocked_manual_entry_lifecycle_and_restart_recovery() -> None:
         assert order_id == 7001
         return _entry_order(now)
 
+    reserved_liability = Decimal("0")
+
     def fetch_positions() -> list[dict]:
-        return [_entry_position(now)]
+        return [_entry_position(now, liabilityInOrder=format(reserved_liability, "f"))]
 
     def submit_oco_leg(leg: dict[str, str]) -> dict:
+        nonlocal reserved_liability
         oco_target_order.append(str(leg["target_index"]))
+        reserved_liability += Decimal(str(leg["amount"]))
         return {"status": "ok", "target_index": leg["target_index"]}
 
     result = run_manual_entry_cycle(
@@ -303,6 +311,7 @@ def test_full_mocked_manual_entry_lifecycle_and_restart_recovery() -> None:
         fetch_order_fn=fetch_order,
         fetch_positions_fn=fetch_positions,
         submit_oco_leg_fn=submit_oco_leg,
+        fetch_current_price_fn=lambda: "100",
         submitted_at=now,
     )
     assert entry_calls == 1
@@ -480,13 +489,81 @@ def test_liability_in_order_nonzero_blocks_oco_plan_before_entry() -> None:
 def test_oco_leg_two_error_halts_mid_sequence_without_calling_leg_three() -> None:
     now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
     called_targets: list[str] = []
+    reserved_liability = Decimal("0")
+
+    def fetch_positions() -> list[dict]:
+        return [_entry_position(now, liabilityInOrder=format(reserved_liability, "f"))]
 
     def submit_oco_leg(leg: dict[str, str]) -> dict:
+        nonlocal reserved_liability
         idx = str(leg["target_index"])
         called_targets.append(idx)
         if idx == "2":
             raise NobitexApiKeyError("nobitex_server_error")
+        reserved_liability += Decimal(str(leg["amount"]))
         return {"status": "ok", "target_index": idx}
+
+    result = run_manual_entry_cycle(
+        policy=_allowed_test_policy(),
+        user_id="owner-1",
+        manual_approval_confirmed=True,
+        dry_run=False,
+        order_margin_usdt="100",
+        preflight_kwargs=_valid_preflight_kwargs(now),
+        oco_plan_kwargs=_valid_oco_plan_kwargs(),
+        submit_entry_fn=lambda: {"order_id": 7001},
+        fetch_order_fn=lambda _: _entry_order(now),
+        fetch_positions_fn=fetch_positions,
+        submit_oco_leg_fn=submit_oco_leg,
+        fetch_current_price_fn=lambda: "100",
+        submitted_at=now,
+    )
+    assert called_targets == ["1", "2"]
+    assert result["status"] == "oco_leg_submit_halted"
+    assert result["blocker"] == "nobitex_server_error"
+    assert result["failed_target_index"] == "2"
+    assert result["requires_manual_reconciliation"] is True
+    assert len(result["submitted_oco_legs"]) == 1
+
+
+def test_oco_sequence_halts_when_exchange_does_not_reflect_prior_reservation() -> None:
+    now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    submitted_targets: list[str] = []
+
+    def submit_oco_leg(leg: dict[str, str]) -> dict:
+        submitted_targets.append(str(leg["target_index"]))
+        return {"status": "ok", "target_index": leg["target_index"]}
+
+    result = run_manual_entry_cycle(
+        policy=_allowed_test_policy(),
+        user_id="owner-1",
+        manual_approval_confirmed=True,
+        dry_run=False,
+        order_margin_usdt="100",
+        preflight_kwargs=_valid_preflight_kwargs(now),
+        oco_plan_kwargs=_valid_oco_plan_kwargs(),
+        submit_entry_fn=lambda: {"order_id": 7001},
+        fetch_order_fn=lambda _: _entry_order(now),
+        fetch_positions_fn=lambda: [_entry_position(now, liabilityInOrder="0")],
+        submit_oco_leg_fn=submit_oco_leg,
+        fetch_current_price_fn=lambda: "100",
+        submitted_at=now,
+    )
+
+    assert submitted_targets == ["1"]
+    assert result["status"] == "oco_leg_submit_halted"
+    assert result["blocker"] == "oco_position_reservation_not_refreshed"
+    assert result["requires_manual_reconciliation"] is True
+    assert len(result["submitted_oco_legs"]) == 1
+
+
+def test_oco_sequence_halts_when_fresh_market_price_invalidates_protection_prices() -> None:
+    now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    submitted_targets: list[str] = []
+
+    def submit_oco_leg(leg: dict[str, str]) -> dict:
+        submitted_targets.append(str(leg["target_index"]))
+        return {"status": "ok", "target_index": leg["target_index"]}
 
     result = run_manual_entry_cycle(
         policy=_allowed_test_policy(),
@@ -500,14 +577,14 @@ def test_oco_leg_two_error_halts_mid_sequence_without_calling_leg_three() -> Non
         fetch_order_fn=lambda _: _entry_order(now),
         fetch_positions_fn=lambda: [_entry_position(now)],
         submit_oco_leg_fn=submit_oco_leg,
+        fetch_current_price_fn=lambda: "106",
         submitted_at=now,
     )
-    assert called_targets == ["1", "2"]
+
+    assert submitted_targets == []
     assert result["status"] == "oco_leg_submit_halted"
-    assert result["blocker"] == "nobitex_server_error"
-    assert result["failed_target_index"] == "2"
+    assert result["blocker"] == "long_oco_price_condition_invalid"
     assert result["requires_manual_reconciliation"] is True
-    assert len(result["submitted_oco_legs"]) == 1
 
 
 def test_restart_recovery_halts_on_wrong_side_or_missing_tp3() -> None:
