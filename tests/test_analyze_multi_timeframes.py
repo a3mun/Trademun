@@ -113,9 +113,10 @@ def test_swing_alignment_accepts_one_confirming_higher_timeframe():
 
     main = results["۳۰ دقیقه"]
     assert main["trade_quality_score_base"] == 60
-    assert main["trade_quality_score"] == 60
-    assert main["confidence"] == 60
+    assert main["trade_quality_score"] == 69
+    assert main["confidence"] == 69
     assert main["multi_tf_ok"] is True
+    assert main["signal"] == "LONG"
     assert main["multi_tf_info"] == "تأیید 1 از 1 تایم‌فریم بالاتر"
 
 
@@ -131,8 +132,8 @@ def test_swing_alignment_counts_all_higher_timeframes_once():
     analyzer_service._apply_multi_tf_quality_scores(results, "swing")
 
     main = results["۳۰ دقیقه"]
-    assert main["trade_quality_score"] == 60
-    assert main["confidence"] == 60
+    assert main["trade_quality_score"] == 58
+    assert main["confidence"] == 58
     assert main["multi_tf_ok"] is False
     assert main["multi_tf_info"] == "تأیید 1 از 2 تایم‌فریم بالاتر"
 
@@ -154,7 +155,7 @@ def test_daily_swing_analysis_does_not_treat_hourly_as_higher():
     assert daily["multi_tf_info"] == "بدون تایم‌فریم بالاتر"
 
 
-def test_conflicting_higher_timeframes_only_mark_alignment_and_preserve_signal_plan():
+def test_conflicting_higher_timeframes_adjust_shared_score_but_preserve_signal_plan():
     results = {
         "۳۰ دقیقه": _quality_result("۳۰ دقیقه", score=50),
         "۱ ساعت": _quality_result(
@@ -168,12 +169,15 @@ def test_conflicting_higher_timeframes_only_mark_alignment_and_preserve_signal_p
     analyzer_service._apply_multi_tf_quality_scores(results, "swing")
 
     main = results["۳۰ دقیقه"]
-    assert main["trade_quality_score"] == 50
+    assert main["trade_quality_score"] == 33
     assert main["signal"] == "LONG"
     assert main["sl"] == 90.0
     assert main["tp"] == 120.0
     assert main["tp_levels"] == {"tp1": 110.0}
     assert main["is_worthwhile"] is True
+    assert main["explanation"] == "original explanation"
+    assert main["action_fa"] == "original action"
+    assert main["multi_tf_ok"] is False
 
 
 def test_higher_timeframe_agreement_does_not_promote_neutral_signal():
@@ -224,7 +228,7 @@ def test_swing_alignment_score_is_independent_of_result_order():
     analyzer_service._apply_multi_tf_quality_scores(first_order, "swing")
     analyzer_service._apply_multi_tf_quality_scores(reverse_order, "swing")
 
-    assert first_order["۳۰ دقیقه"]["trade_quality_score"] == 70
+    assert first_order["۳۰ دقیقه"]["trade_quality_score"] == 68
     assert (
         first_order["۳۰ دقیقه"]["trade_quality_score"]
         == reverse_order["۳۰ دقیقه"]["trade_quality_score"]
