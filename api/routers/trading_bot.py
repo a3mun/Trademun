@@ -6536,6 +6536,7 @@ def _normalize_nobitex_past_position(row: Any) -> dict[str, Any]:
         "realized_pnl": realized_pnl,
         "is_estimated_pnl": is_estimated_pnl,
         "status": str(row.get("status") or "").strip().lower(),
+        "opened_at": row.get("openedAt") or row.get("opened_at") or row.get("createdAt") or row.get("created_at"),
         "closed_at": row.get("closedAt") or row.get("closed_at") or row.get("createdAt"),
     }
 
