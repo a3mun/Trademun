@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
+import { AdminAnalyticsPanel } from "@/components/admin/AdminAnalyticsPanel";
 import { 
   User as UserIcon, Wallet as WalletIcon, ShieldCheck, Lock as LockIcon, 
   Clock as ClockIcon, History as HistoryIcon, Receipt as ReceiptIcon, Activity, Server,
@@ -52,6 +53,7 @@ import {
   Save,
   RotateCcw,
   CheckCircle,
+  BarChart3,
 } from "lucide-react";
 import {
   Dialog,
@@ -198,6 +200,7 @@ type TabKey =
   | "payments"
   | "transactions"
   | "tools"
+  | "analytics"
   | "zibal"
   | "refunds"
   | "verification"
@@ -1853,6 +1856,14 @@ const handleDeleteSub = async (subId: number) => {
               <span className="hidden sm:inline">ابزارها</span>
             </Button>
             <Button
+              variant={activeTab === "analytics" ? "default" : "ghost"}
+              onClick={() => setActiveTab("analytics")}
+              className={"shrink-0 gap-2 " + (activeTab === "analytics" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white")}
+            >
+              <BarChart3 className="h-4 w-4" />
+              <span className="hidden sm:inline">آمار</span>
+            </Button>
+            <Button
               variant={activeTab === "broadcasts" ? "default" : "ghost"}
               onClick={() => setActiveTab("broadcasts")}
               className={"shrink-0 gap-2 " + (activeTab === "broadcasts" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white")}
@@ -2493,64 +2504,7 @@ const handleDeleteSub = async (subId: number) => {
         {/* ═══ تب tools ═══ */}
         {activeTab === "tools" && (
           <div className="space-y-4">
-            <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-[#d6ad60]">بازدید و وضعیت کاربران</h3>
-                  <p className="mt-1 text-[10px] text-gray-500">آمار تجمیعی روزانه بر اساس ساعت تهران</p>
-                </div>
-                <Button size="sm" variant="outline" onClick={fetchTrafficStats} className="h-8 gap-1 border-white/10 text-gray-300">
-                  <RotateCcw className="h-3 w-3" /> بروزرسانی
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">بازدید صفحات ۷ روز اخیر</p>
-                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.page_views_last_7_days || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
-                </div>
-                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">بازدید صفحات امروز</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_today || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">{trafficStats?.date || "—"}</p>
-                </div>
-                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">بازدید صفحات دیروز</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
-                </div>
-              </div>
-              <div className="mt-3 rounded-lg border border-white/5 bg-black/20 p-3">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-200">روند بازدید ۷ روز اخیر</p>
-                    <p className="mt-1 text-[9px] text-gray-500">مجموع: {trafficViews7d.toLocaleString("fa-IR-u-nu-latn")} · میانگین روزانه: {trafficAverage7d.toLocaleString("fa-IR-u-nu-latn")}</p>
-                  </div>
-                  <span className="text-[9px] text-gray-500">بر اساس روز تهران</span>
-                </div>
-                {trafficDaily.length ? (
-                  <div className="flex h-32 items-end justify-between gap-2">
-                    {trafficDaily.map((day) => {
-                      const views = Number(day.page_views) || 0;
-                      const barHeight = Math.max(4, Math.round((views / maxTrafficViews) * 100));
-                      const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("fa-IR-u-nu-latn", { day: "2-digit", month: "2-digit" });
-                      return (
-                        <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                          <span className="num text-[9px] text-gray-400">{views.toLocaleString("fa-IR-u-nu-latn")}</span>
-                          <div className="flex h-20 w-full items-end rounded-t bg-white/[0.03]">
-                            <div className="w-full rounded-t bg-[#d6ad60]/75 transition-all" style={{ height: `${barHeight}%` }} />
-                          </div>
-                          <span className="text-[9px] text-gray-500">{label}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="py-5 text-center text-[10px] text-gray-500">هنوز داده‌ای برای نمایش روند هفتگی ثبت نشده است.</p>
-                )}
-              </div>
-              <p className="mt-3 text-[9px] leading-5 text-gray-500">برای حفظ حریم خصوصی، فقط تعداد کل بازدید صفحات ذخیره می‌شود؛ IP، شماره کاربر، شناسه بازدیدکننده و User-Agent ثبت نمی‌شوند. بازدیدهای پنل مدیریت در این آمار محاسبه نمی‌شوند.</p>
-            </section>
+            
 
             <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm">
               <div className="mb-3">
@@ -2883,6 +2837,8 @@ const handleDeleteSub = async (subId: number) => {
         {activeTab === "broadcasts" && <NotificationBroadcastPanel />}
 
         {/* ═══ تب verification ═══ */}
+        {activeTab === "analytics" && <AdminAnalyticsPanel token={token} />}
+
         {activeTab === "verification" && (
           <div className="space-y-4">
             
