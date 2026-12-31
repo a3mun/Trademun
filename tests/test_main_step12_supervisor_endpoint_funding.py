@@ -172,7 +172,8 @@ def test_supervise_breakeven_execute_missing_key_returns_409(
         json=_base_payload(execute=True, manual_approval_confirmed=True),
     )
     assert resp.status_code == 409
-    assert resp.json()["detail"]["blocker"] == "nobitex_api_key_not_configured"
+    assert resp.json()["detail"]["blocker"] == "main_breakeven_exchange_reconciliation_required"
+    assert resp.json()["detail"]["live_order_submitted"] is False
 
 
 def test_supervise_breakeven_execute_with_mocked_trade_only_callback(
@@ -213,18 +214,8 @@ def test_supervise_breakeven_execute_with_mocked_trade_only_callback(
         "/trading-bot/main/supervise-breakeven",
         json=_base_payload(execute=True, manual_approval_confirmed=True),
     )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["ok"] is True
-    assert data["status"] == "breakeven_stop_moved"
-    assert data["stop_moved"] is True
-    assert data["new_stop_price"] == "50130"
-    assert data["mode"] == "semi_auto"
-    assert data["manual_approval_required"] is True
-    assert data["withdrawals_enabled"] is False
-    assert len(calls) == 1
-    assert calls[0]["position_id"] == 101
-    assert calls[0]["stop_price"] == "50130"
-    assert isinstance(data.get("audit_events"), list)
-    assert len(data["audit_events"]) >= 1
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["blocker"] == "main_breakeven_exchange_reconciliation_required"
+    assert resp.json()["detail"]["live_order_submitted"] is False
+    assert calls == []
   
