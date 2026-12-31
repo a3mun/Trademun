@@ -45,27 +45,12 @@ SUBSCRIBE_SYMBOLS = [
 ]
 
 
-_REVERSE_MAP_TTL_SECONDS = 60.0
-_REVERSE_MAP: dict[str, str] = {}
-_REVERSE_MAP_AT = 0.0
-
-
-def _get_reverse_symbol_map() -> dict[str, str]:
-    global _REVERSE_MAP, _REVERSE_MAP_AT
-    now = time.monotonic()
-    if not _REVERSE_MAP or (now - _REVERSE_MAP_AT) >= _REVERSE_MAP_TTL_SECONDS:
-        _REVERSE_MAP = {
-            value.upper(): ticker for ticker, value in get_global_symbol_map().items()
-        }
-        _REVERSE_MAP_AT = now
-    return _REVERSE_MAP
-
 def _biquote_to_standard(symbol: str) -> Optional[str]:
     """نمادهای Biquote مانند BTCUSDT را به ticker استاندارد تبدیل می‌کند."""
     if not symbol:
         return None
     upper = symbol.upper()
-    reverse = _get_reverse_symbol_map()
+    reverse = {value.upper(): ticker for ticker, value in get_global_symbol_map().items()}
     if upper in reverse:
         return reverse[upper]
     if upper.endswith("USDT") and upper[:-4].isalnum():
