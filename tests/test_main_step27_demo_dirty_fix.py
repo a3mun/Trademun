@@ -59,7 +59,7 @@ def test_step27_demo_save_syncs_full_normalized_baseline_and_numeric_dirty_check
     )
     assert "risk_per_trade_pct: normalizedSettings.risk_per_trade_pct," in panel_tsx
     assert (
-        "move_stop_to_breakeven_after_tp1: normalizedSettings.move_stop_to_breakeven_after_tp1,"
+        "move_stop_to_breakeven_after_tp1: normalizedSettings.move_stop_to_breakeven_after_tp1"
         in panel_tsx
     )
     assert (
