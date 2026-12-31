@@ -4,7 +4,7 @@
 
 ## وضعیت مرجع — 2027-01-01
 
-- مخزن `a3mun/Trademun`؛ شاخه `fix/paper-quote-exit-local-worker`؛ HEAD معتبر پس از به‌روزرسانی handoff: `952a6d7550ff6d596335576d4ac481857998208f`.
+- مخزن `a3mun/Trademun`؛ شاخه `fix/paper-quote-exit-local-worker`؛ HEAD زنده و وضعیت CI را پیش از هر اقدام از GitHub و `docs/AI_HANDOFF_CURRENT_FA.md` بخوانید.
 - CI پیش از commit مستندات: `53051308512`؛ همه ۷ Job موفق، شامل Ubuntu، Windows، Python 3.14، Signal Analytics، PostgreSQL integration، Deployment Audit و Frontend/Lighthouse.
 - PR #18 باز و Draft روی base `feature/trading-bot-nobitex-v1` است؛ ۲۴۰ فایل و ۱۲۱۳ commit تغییرکرده و GitHub آن را `dirty / mergeable=false` گزارش می‌کند. تعارض عمداً دست‌نخورده است؛ merge یا deploy انجام نشده.
 - هیچ env، سرویس یا Production در این مرحله تغییر نکرده و هیچ سفارش واقعی ارسال نشده است.
