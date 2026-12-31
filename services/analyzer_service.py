@@ -1134,7 +1134,8 @@ def _apply_multi_tf_quality_scores(
     Apply one shared Swing alignment adjustment after all selected timeframe
     analyses are available. This is in-memory only; it never fetches candles.
     """
-    if not isinstance(results, dict) or str(strategy or "").lower() != "swing":
+    strategy = str(strategy or "swing").strip().lower()
+    if not isinstance(results, dict) or strategy != "swing":
         return results
 
     for tf in list(results):
