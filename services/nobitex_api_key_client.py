@@ -312,9 +312,15 @@ class NobitexApiKeyClient:
             "/market/orders/update-status",
             body={"order": order_id, "status": "canceled"},
         )
-        # Nobitex's documented success response includes the updated order.
-        # An "ok" envelope alone is not proof that this exact order is canceled.
-        order = payload.get("order") if isinstance(payload, dict) else None
+        # Nobitex's documented response may acknowledge the requested ID
+        # with updatedStatus only; some compatible responses also include order.
+        # The caller must still re-read both exact OCO IDs before treating the
+        # pair as canceled.
+        if not isinstance(payload, dict) or str(payload.get("status") or "").strip().lower() != "ok":
+            raise NobitexApiKeyError("nobitex_cancel_response_unverified")
+        order = payload.get("order")
+        if order is None and str(payload.get("updatedStatus") or "").strip().lower() == "canceled":
+            return payload
         raw_order_id = order.get("id") if isinstance(order, dict) else None
         raw_status = order.get("status") if isinstance(order, dict) else None
         if (
