@@ -9,6 +9,7 @@ end-to-end before any owner-approved activation.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -135,8 +136,10 @@ def evaluate_manual_gate(
 
 
 def _extract_error_code(exc: BaseException) -> str:
-    text = str(exc).strip()
-    return text or exc.__class__.__name__
+    text = str(exc).strip().lower()
+    if re.fullmatch(r"[a-z0-9_]{1,96}", text):
+        return text
+    return exc.__class__.__name__.lower()[:96]
 
 
 def _validate_oco_pair_response(
