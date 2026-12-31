@@ -441,6 +441,7 @@ def record_main_order_reconciliation(
     position_id = reconciliation.get("position_id")
     stale_snapshot_states = {
         "awaiting_fill",
+        "entry_canceled_unfilled",
         "entry_order_remainder_open",
         "order_status_unresolved",
         "position_not_found",
