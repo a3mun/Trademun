@@ -5995,7 +5995,12 @@ def main_manual_entry(
                                     session,
                                     order_id=ledger_order.id,
                                     user_id=int(user.id),
-                                    target=str(planned_leg.get("target") or ""),
+                                    target=str(
+                                        planned_leg.get("target")
+                                        or {"1": "TP1", "2": "TP2", "3": "TP3"}.get(
+                                            str(planned_leg.get("target_index") or ""), ""
+                                        )
+                                    ),
                                     response=response,
                                 )
                                 if ledger_order.state == "reconciliation_required":
