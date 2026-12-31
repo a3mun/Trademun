@@ -368,6 +368,7 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
 
 def test_manual_entry_blocks_when_previous_main_order_is_unresolved(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(trading_bot_router, "is_main_new_entries_paused", lambda: False)
     monkeypatch.setattr(
         trading_bot_router,
         "has_unresolved_user_main_orders",
