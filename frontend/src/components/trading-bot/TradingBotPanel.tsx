@@ -1788,7 +1788,6 @@ export function TradingBotPanel() {
       }
       setSavedMainAutoLeverage(mainAutoLeverage);
       setNotice("تنظیمات اهرم خودکار معاملات اصلی ذخیره شد."); return true;
-      return;
     }
     const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5.5] : [6, 10];
     const integerLimitsValid = Number.isFinite(Number(mainSettingsDraft.max_leverage)) && Math.abs(Number(mainSettingsDraft.max_leverage) * 2 - Math.round(Number(mainSettingsDraft.max_leverage) * 2)) < 1e-8 && Number(mainSettingsDraft.max_leverage) >= leverageRange[0] && Number(mainSettingsDraft.max_leverage) <= leverageRange[1]
