@@ -512,3 +512,50 @@ def test_oco_cancel_detects_fill_race_when_pair_becomes_done_during_cancel():
 
     assert result["outcome"] == "executed_unverified"
     assert result["after"] == {"8001": "done", "8002": "canceled"}
+
+
+def test_aggregate_oco_snapshot_accepts_verified_long_partial_cancellation():
+    from services.trading_bot_main_oco import verify_main_oco_aggregate_snapshot
+    pairs = [
+        {"target": "TP1", "amount": "0.5", "exchange_order_ids": [101, 102]},
+        {"target": "TP2", "amount": "0.3", "exchange_order_ids": [201, 202]},
+        {"target": "TP3", "amount": "0.2", "exchange_order_ids": [301, 302]},
+    ]
+    def pair(a, b, status, amount):
+        return [
+            {"id": a, "pairId": b, "status": status, "amount": amount},
+            {"id": b, "pairId": a, "status": status, "amount": amount},
+        ]
+    result = verify_main_oco_aggregate_snapshot(
+        position={"id": 77, "status": "Open", "side": "Buy", "srcCurrency": "btc",
+                  "dstCurrency": "usdt", "liability": "1", "liabilityInOrder": "0.5",
+                  "assetInOrder": "0", "totalAsset": "1"},
+        expected_position_id=77, market_symbol="BTCUSDT", direction="long",
+        oco_pairs=pairs,
+        exchange_snapshots={"TP1": pair(101, 102, "Canceled", "0.5"),
+                            "TP2": pair(201, 202, "Active", "0.3"),
+                            "TP3": pair(301, 302, "Inactive", "0.2")},
+    )
+    assert result["liability"] == "1"
+    assert result["liability_in_order"] == "0.5"
+    assert result["active_oco_amount"] == "0.5"
+
+
+def test_aggregate_oco_snapshot_keeps_partial_short_cancellation_fail_closed():
+    from services.trading_bot_main_oco import verify_main_oco_aggregate_snapshot, MainOcoPlanningError
+    pairs = [
+        {"target": "TP1", "amount": "0.5", "exchange_order_ids": [101, 102]},
+        {"target": "TP2", "amount": "0.3", "exchange_order_ids": [201, 202]},
+        {"target": "TP3", "amount": "0.2", "exchange_order_ids": [301, 302]},
+    ]
+    def pair(a, b, status, amount):
+        return [{"id": a, "pairId": b, "status": status, "amount": amount},
+                {"id": b, "pairId": a, "status": status, "amount": amount}]
+    with pytest.raises(MainOcoPlanningError, match="oco_partial_short_reservation_unverified"):
+        verify_main_oco_aggregate_snapshot(
+            position={}, expected_position_id=77, market_symbol="BTCUSDT", direction="short",
+            oco_pairs=pairs,
+            exchange_snapshots={"TP1": pair(101, 102, "Canceled", "0.5"),
+                                "TP2": pair(201, 202, "Active", "0.3"),
+                                "TP3": pair(301, 302, "Inactive", "0.2")},
+        )
