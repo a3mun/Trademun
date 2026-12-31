@@ -116,6 +116,7 @@ def test_manual_entry_requires_auth() -> None:
 
 def test_manual_entry_locked_by_default_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", raising=False)
+    monkeypatch.setattr(trading_bot_router, "has_unresolved_user_main_orders", lambda *_args, **_kwargs: False)
     client = TestClient(_build_app(authenticated=True))
     payload = _valid_payload(observed_at=datetime.now(timezone.utc).isoformat())
     resp = client.post("/trading-bot/main/manual-entry", json=payload)
@@ -128,6 +129,7 @@ def test_manual_entry_locked_by_default_env(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_manual_entry_requires_manual_approval_confirmed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(trading_bot_router, "has_unresolved_user_main_orders", lambda *_args, **_kwargs: False)
     client = TestClient(_build_app(authenticated=True))
     payload = _valid_payload(
         observed_at=datetime.now(timezone.utc).isoformat(),
@@ -140,6 +142,7 @@ def test_manual_entry_requires_manual_approval_confirmed(monkeypatch: pytest.Mon
 
 def test_manual_entry_returns_409_when_api_key_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(trading_bot_router, "has_unresolved_user_main_orders", lambda *_args, **_kwargs: False)
     monkeypatch.setattr(
         trading_bot_router,
         "_load_user_nobitex_client_for_main",
@@ -166,6 +169,7 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
     now = datetime.now(timezone.utc)
     submitted_legs: list[dict[str, str]] = []
+    monkeypatch.setattr(trading_bot_router, "has_unresolved_user_main_orders", lambda *_args, **_kwargs: False)
 
     reserved_liability = Decimal("0")
 
