@@ -380,7 +380,8 @@ def verify_main_oco_aggregate_snapshot(
                 raise MainOcoPlanningError("invalid_oco_order_snapshot") from None
             if row_id not in normalized_ids or row_id in indexed or not row_amount.is_finite() or row_amount != amount:
                 raise MainOcoPlanningError("invalid_oco_order_snapshot")
-            if pair_id != normalized_ids[1] if row_id == normalized_ids[0] else pair_id != normalized_ids[0]:
+            expected_pair_id = normalized_ids[1] if row_id == normalized_ids[0] else normalized_ids[0]
+            if pair_id != expected_pair_id:
                 raise MainOcoPlanningError("invalid_oco_order_snapshot")
             indexed[row_id] = row
         if set(indexed) != set(normalized_ids):
@@ -404,11 +405,6 @@ def verify_main_oco_aggregate_snapshot(
         return result
     if str(direction or "").strip().lower() != "long":
         raise MainOcoPlanningError("oco_partial_short_reservation_unverified")
-    base = verify_main_oco_position_snapshot(
-        position=position, expected_position_id=expected_position_id,
-        market_symbol=market_symbol, direction=direction,
-        oco_pairs=[{"target": f"TP{i+1}", "amount": format(planned_amount / 3, "f")} for i in range(3)],
-    ) if False else None
     if not isinstance(position, dict) or position.get("id") != expected_position_id:
         raise MainOcoPlanningError("oco_position_id_mismatch")
     if str(position.get("status") or "").strip().lower() != "open" or str(position.get("side") or "").strip().lower() != "buy":
