@@ -350,7 +350,7 @@ def verify_main_oco_aggregate_snapshot(
     for target, pair in zip(("TP1", "TP2", "TP3"), sorted(oco_pairs, key=lambda item: str(item.get("target")) if isinstance(item, dict) else "")):
         if not isinstance(pair, dict) or pair.get("target") != target:
             raise MainOcoPlanningError("invalid_persisted_oco_plan")
-        amount = _decimal(pair.get("amount"), "invalid_persisted_oco_plan")
+        amount = _decimal(pair.get("amount"), "invalid_persisted_oco_plan", positive=True)
         planned_amount += amount
         ids = pair.get("exchange_order_ids")
         rows = exchange_snapshots.get(target)
@@ -405,16 +405,28 @@ def verify_main_oco_aggregate_snapshot(
         return result
     if str(direction or "").strip().lower() != "long":
         raise MainOcoPlanningError("oco_partial_short_reservation_unverified")
-    if not isinstance(position, dict) or position.get("id") != expected_position_id:
+    if (
+        not isinstance(position, dict)
+        or isinstance(position.get("id"), bool)
+        or not isinstance(position.get("id"), int)
+        or position.get("id") != expected_position_id
+    ):
         raise MainOcoPlanningError("oco_position_id_mismatch")
-    if str(position.get("status") or "").strip().lower() != "open" or str(position.get("side") or "").strip().lower() != "buy":
+    if (
+        str(position.get("status") or "").strip().lower() != "open"
+        or str(position.get("side") or "").strip().lower() != "buy"
+    ):
         raise MainOcoPlanningError("oco_position_not_open")
-    if str(position.get("srcCurrency") or "").strip().lower() != market_symbol[:-4].lower() or str(position.get("dstCurrency") or "").strip().lower() != "usdt":
+    if (
+        str(position.get("srcCurrency") or "").strip().lower() != market_symbol[:-4].lower()
+        or str(position.get("dstCurrency") or "").strip().lower() != "usdt"
+    ):
         raise MainOcoPlanningError("oco_position_market_mismatch")
-    liability = _decimal(position.get("liability"), "oco_position_liability_unavailable")
+    liability = _decimal(position.get("liability"), "oco_position_liability_unavailable", positive=True)
     reserved = _decimal(position.get("liabilityInOrder"), "oco_position_liability_reservation_unavailable", allow_zero=True)
     asset_reserved = _decimal(position.get("assetInOrder", "0"), "oco_position_asset_reservation_unavailable", allow_zero=True)
-    if liability != planned_amount or reserved != active_amount or asset_reserved != 0:
+    total_asset = _decimal(position.get("totalAsset"), "oco_position_total_asset_unavailable", positive=True)
+    if liability != planned_amount or reserved != active_amount or asset_reserved != 0 or asset_reserved > total_asset:
         raise MainOcoPlanningError("oco_position_liability_reservation_mismatch")
     return {"position_id": str(expected_position_id), "liability": format(liability, "f"),
             "liability_in_order": format(reserved, "f"), "remaining_liability": format(liability-reserved, "f"),
