@@ -204,7 +204,7 @@ export function SignalHistory({ source = "", profile = "" }: Props) {
       return <Badge className="bg-red-600 text-[9px]">❌ باخت (SL)</Badge>;
     }
     if (exitReason === "structure_invalidated") {
-      return <Badge className="bg-red-500/20 text-red-400 border-red-500/30 text-[9px]">ساختار بازار نقض شد</Badge>;
+      return <Badge className="bg-red-500/20 text-red-400 border-red-500/30 text-[9px]">نقض ساختار</Badge>;
     }
     if (exitReason === "timeout") {
       if (r.expired_bias === "win") {
