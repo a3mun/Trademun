@@ -1753,8 +1753,9 @@ def reconcile_main_order_position(
     session: Session = Depends(get_session),
 ):
     """Read Nobitex order/position state and persist a fail-closed association only."""
-    rate_limit_for(request, "trading_bot_main_order_reconcile_ip", limit=6, window_sec=3600)
-    rate_limit_user(request, "trading_bot_main_order_reconcile_user", user.id, limit=1, window_sec=60)
+    if not getattr(request.state, "_trademun_internal_entry_reconcile", False):
+        rate_limit_for(request, "trading_bot_main_order_reconcile_ip", limit=6, window_sec=3600)
+        rate_limit_user(request, "trading_bot_main_order_reconcile_user", user.id, limit=1, window_sec=60)
     try:
         order = get_user_main_order(session, order_id=order_id, user_id=user.id)
     except MainOrderLedgerError as exc:
