@@ -492,6 +492,28 @@ def test_canceled_unfilled_entry_is_persisted_as_terminal_state(db_session):
     assert events[-1].event_type == "position_reconciliation"
 
 
+def test_canceled_unfilled_snapshot_cannot_erase_an_associated_position(db_session):
+    order = submit_for_reconciliation(db_session)
+    associated = record_main_order_reconciliation(
+        db_session,
+        order_id=order.id,
+        user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    contradictory = record_main_order_reconciliation(
+        db_session,
+        order_id=order.id,
+        user_id=1,
+        reconciliation={"state": "entry_canceled_unfilled", "order_status": "canceled"},
+    )
+    db_session.commit()
+
+    assert associated.position_id == 9901
+    assert contradictory.state == "reconciliation_required"
+    assert contradictory.position_id == 9901
+    assert contradictory.last_error_code == "position_snapshot_disagrees"
+
+
 def test_oco_plan_is_persisted_as_non_executable_three_pair_snapshot(db_session):
     order = submit_for_reconciliation(db_session)
     record_main_order_reconciliation(
