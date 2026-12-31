@@ -42,6 +42,7 @@ export function clampRiskPerTradePct(
   riskPerTradePct: number,
   maxDailyLossPct: number,
   maxConcurrentPositions: number,
+  maxRiskPerTradePct: number = 2.5,
 ): number {
   const safeConcurrent = Math.max(
     1,
@@ -51,8 +52,9 @@ export function clampRiskPerTradePct(
     0.5,
     Math.min(10.0, Number.isFinite(maxDailyLossPct) ? maxDailyLossPct : 5.5),
   );
+  const safeMaxRisk = Number.isFinite(maxRiskPerTradePct) && maxRiskPerTradePct >= 0.1 ? maxRiskPerTradePct : 2.5;
   const maxAllowedRisk = Math.floor((safeDailyLoss / safeConcurrent) * 100) / 100;
-  const clamped = Math.min(riskPerTradePct, maxAllowedRisk);
+  const clamped = Math.min(riskPerTradePct, maxAllowedRisk, safeMaxRisk);
   return Math.max(0.1, Math.round(clamped * 100) / 100);
 }
 
@@ -69,6 +71,7 @@ export interface RiskProfileSliderProps {
   onSaveAdvanced?: () => void;
   advancedSaving?: boolean;
   advancedSaveLabel?: string;
+  maxRiskPerTradePct?: number;
 }
 
 export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
@@ -84,6 +87,7 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
   onSaveAdvanced,
   advancedSaving = false,
   advancedSaveLabel = "تأیید و ذخیره تنظیمات پیشرفته",
+  maxRiskPerTradePct = 2.5,
 }) => {
   const [advancedOpen, setAdvancedOpen] = useState(advancedOpenDefault);
 
@@ -103,6 +107,7 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
           activePreset.riskPerTradePct,
           activePreset.maxDailyLossPct,
           maxConcurrentPositions,
+        maxRiskPerTradePct,
         )
       : activePreset.riskPerTradePct;
   const isCappedBySymbol =
@@ -115,7 +120,7 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
     const preset = getRiskStepPreset(nextStep);
     const safeRisk =
       typeof maxConcurrentPositions === "number" && Number.isFinite(maxConcurrentPositions)
-        ? clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, maxConcurrentPositions)
+        ? clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, maxConcurrentPositions, maxRiskPerTradePct)
         : preset.riskPerTradePct;
     onChange(preset.id, { ...preset, riskPerTradePct: safeRisk });
   };
