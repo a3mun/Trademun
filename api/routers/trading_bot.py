@@ -6092,6 +6092,13 @@ def main_manual_entry(
                     if cycle.get("status") == "oco_leg_submit_halted":
                         failed_index = str(cycle.get("failed_target_index") or "1")
                         failed_target = {"1": "TP1", "2": "TP2", "3": "TP3"}.get(failed_index, "TP1")
+                        logger.error(
+                            "[TradingBot] Main OCO installation halted (user_id=%s order_id=%s target=%s blocker=%s)",
+                            user.id,
+                            ledger_order.id,
+                            failed_target,
+                            cycle.get("blocker"),
+                        )
                         mark_main_order_oco_failure(
                             session,
                             order_id=ledger_order.id,
