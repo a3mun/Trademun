@@ -892,7 +892,7 @@ def _make_multi_cache_key(
         else ",".join(sorted({str(tf).strip() for tf in tf_list if str(tf).strip()}))
     )
     return (
-        f"analyzer={ANALYZER_VERSION}|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
+        f"analyzer={ANALYZER_VERSION}|postprocess=signal-preserving-v1|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
         f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
         f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}|"
         f"main_tf={str(main_tf or '').strip()}"
