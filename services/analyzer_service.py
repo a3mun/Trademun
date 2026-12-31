@@ -1145,8 +1145,6 @@ def _apply_multi_tf_quality_scores(
 
         direction = str(item.get("direction") or "neutral").lower()
         if direction not in {"long", "short"}:
-            item["multi_tf_ok"] = True
-            item["multi_tf_info"] = "بدون جهت قابل‌مقایسه"
             continue
 
         try:
