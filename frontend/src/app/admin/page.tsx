@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
-import { AdminAnalyticsPanel } from "@/components/admin/AdminAnalyticsPanel";
+import AdminAnalyticsPanel from "@/components/admin/AdminAnalyticsPanel";
 import { 
   User as UserIcon, Wallet as WalletIcon, ShieldCheck, Lock as LockIcon, 
   Clock as ClockIcon, History as HistoryIcon, Receipt as ReceiptIcon, Activity, Server,
