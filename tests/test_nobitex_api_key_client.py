@@ -390,6 +390,18 @@ def test_get_order_by_id_rejects_invalid_ids_without_network_call(key_material):
     assert session.calls == []
 
 
+@pytest.mark.parametrize("malformed_id", [True, 73.5, "073", 0, -73])
+def test_get_order_by_id_ignores_noncanonical_exchange_identifiers(key_material, malformed_id):
+    session = FakeSession(Response({
+        "status": "ok",
+        "orders": [{"id": malformed_id, "tradeType": "Margin"}],
+    }))
+    client = make_client(key_material, session)
+    with pytest.raises(NobitexApiKeyError, match="nobitex_order_not_found"):
+        client.get_order_by_id(73, src_currency="btc", dst_currency="usdt")
+    assert len(session.calls) == 1
+
+
 def test_get_order_by_id_fails_closed_when_exchange_list_omits_target(key_material):
     session = FakeSession(Response({"status": "ok", "orders": [{"id": 74, "tradeType": "Margin"}]}))
     client = make_client(key_material, session)
