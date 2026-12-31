@@ -2647,7 +2647,10 @@ def build_checklist_weighted(
     multi_tf_ok, multi_tf_info = r_main.get("multi_tf_ok", True), r_main.get(
         "multi_tf_info", ""
     )
-    if multi_tf_info:
+    if multi_tf_info and multi_tf_info not in {
+        "بدون تایم‌فریم بالاتر",
+        "بدون جهت قابل‌مقایسه",
+    }:
         items.append(
             {
                 "group": "multi_tf",
