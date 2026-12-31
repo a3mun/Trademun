@@ -550,6 +550,7 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
 
     allowed_keys = (
         "sessions_seen", "positions_seen", "processed", "skipped",
+        "orders_seen", "reconciled", "unresolved",
         "enabled", "created", "blocked", "deferred",
         "skip_no_new_closed_candles", "skip_stale_closed_candles", "duplicates", "expired_positions",
         "positions_closed", "take_profit_fills", "blocked_cost_profile",
@@ -667,6 +668,51 @@ def scheduler_heartbeat():
         write_scheduler_status(scheduler_instance)
     except Exception as exc:
         logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
+
+
+def run_main_order_reconciliation_cycle():
+    """Read-only reconciliation of at most one Main OCO ledger order per minute."""
+    from sqlmodel import Session
+    from api.database import engine
+    from api.routers.trading_bot import reconcile_main_order_oco
+    from services.trading_bot_main_reconciler import process_next_main_oco_reconciliation
+
+    try:
+        with Session(engine) as db:
+            stats = process_next_main_oco_reconciliation(
+                db,
+                reconcile_fn=reconcile_main_order_oco,
+            )
+        cycle_status = (
+            "error"
+            if int(stats.get("errors") or 0) > 0 or int(stats.get("unresolved") or 0) > 0
+            else "success"
+        )
+        write_worker_cycle_stats(
+            "trading_bot_main_order_reconciler",
+            stats,
+            status=cycle_status,
+            last_error=(
+                str(stats.get("last_error_code") or "main_order_reconciliation_required")
+                if cycle_status == "error"
+                else None
+            ),
+        )
+        if cycle_status == "error":
+            logger.warning(
+                "[MainOrderReconciler] unresolved=%s errors=%s code=%s",
+                int(stats.get("unresolved") or 0),
+                int(stats.get("errors") or 0),
+                str(stats.get("last_error_code") or "main_order_reconciliation_required")[:80],
+            )
+    except Exception:
+        write_worker_cycle_stats(
+            "trading_bot_main_order_reconciler",
+            {"orders_seen": 0, "reconciled": 0, "unresolved": 1, "errors": 1},
+            status="error",
+            last_error="main_order_reconciler_cycle_failed",
+        )
+        logger.exception("[MainOrderReconciler] cycle failed")
 
 
 def run_paper_position_management():
@@ -1041,6 +1087,16 @@ def main():
         )
     else:
         logger.info("[PaperWorker] disabled (TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false)")
+
+    # Read-only Main OCO reconciliation: one ledger order per minute, no exchange writes.
+    scheduler.add_job(
+        run_main_order_reconciliation_cycle,
+        IntervalTrigger(minutes=1),
+        id="trading_bot_main_order_reconciler",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=30,
+    )
 
     # پایش سبک Scheduler؛ بدون تغییر در زمان‌بندی اسکن‌ها
     scheduler.add_job(
