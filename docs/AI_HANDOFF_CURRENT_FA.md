@@ -3,8 +3,8 @@
 > این بخش بر یادداشت‌های تاریخی پایین فایل اولویت دارد. HEAD زنده GitHub و CI همان SHA معیار وضعیت کد هستند.
 
 - شاخه مجاز: `fix/paper-quote-exit-local-worker`
-- HEAD کد/تست تأییدشده: `698124ea35f55c19776da67f1ff78f99a2e4e975`.
-- CI run `53051308512`: هر ۷ Job موفق؛ Backend در Ubuntu، Windows و Python 3.14، تست‌های اختصاصی Signal Analytics، PostgreSQL integration، Deployment Audit و Frontend Build/Lint/Lighthouse همگی موفق.
+- HEAD کد/تست تأییدشده: `698124ea35f55c19776da67f1ff78f99a2e4e975`؛ HEAD زنده پس از commitهای مستندات: `c9a0a66ddd9ae596767c90032e250ea9f95a8fdd`.
+- CI run `53051308512` روی SHA کد `698124ea`: هر ۷ Job موفق؛ Backend در Ubuntu، Windows و Python 3.14، تست‌های اختصاصی Signal Analytics، PostgreSQL integration، Deployment Audit و Frontend Build/Lint/Lighthouse همگی موفق. پس از آن فقط دو commit مستنداتی ثبت شده و کد اجرایی تغییر نکرده است.
 - Graphify run `53051308452`: موفق.
 - Lighthouse: صفحه اصلی Performance 96، `/about` برابر 99، `/subscription` برابر 99، `/trading-bot` برابر 75 و `/extension/guide` برابر 99؛ Accessibility همه 89 تا 96. تنها نقطه قابل بررسی بعدی Performance صفحه ربات است؛ در این مرحله redesign انجام نشده.
 - PR #18 باز و Draft، base برابر `feature/trading-bot-nobitex-v1`، ۲۴۰ فایل تغییرکرده و ۱۲۱۳ commit؛ GitHub وضعیت `mergeable=false / dirty` گزارش می‌کند. Merge، تغییر base و Deploy انجام نشود تا اختلاف‌ها جداگانه بررسی و تأیید شوند.
