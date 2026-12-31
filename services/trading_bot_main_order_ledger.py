@@ -1042,11 +1042,14 @@ def reconcile_main_order_oco_pair_snapshot(
         tp = sl = None
 
     statuses = {tp["status"], sl["status"]} if valid else set()
-    open_statuses = {"active", "inactive", "new"}
+    # Nobitex `New` is a transitional state, not proof that the OCO
+    # protection is live. Only a fully observed Active/Inactive pair with
+    # at least one Active leg can be reported as installed.
+    open_statuses = {"active", "inactive"}
     if not valid:
         outcome = "reconciliation_required"
         error_code = "oco_snapshot_disagrees"
-    elif statuses.issubset(open_statuses) and ({"active", "new"} & statuses):
+    elif statuses.issubset(open_statuses) and "active" in statuses:
         outcome = "active"
         error_code = None
     elif (
