@@ -474,3 +474,41 @@ def test_oco_cancel_rejects_snapshot_with_different_exact_order_id():
             read_order=lambda order_id: {"id": 9999, "status": "Active"},
             cancel_order=lambda order_id: None,
         )
+
+
+def test_oco_cancel_does_not_cancel_a_new_unactivated_pair():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    cancel_calls = []
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7901, 7902],
+        read_order=lambda order_id: {
+            "id": order_id, "pairId": 7902 if order_id == 7901 else 7901, "status": "New",
+        },
+        cancel_order=lambda order_id: cancel_calls.append(order_id),
+    )
+
+    assert result["outcome"] == "reconciliation_required"
+    assert cancel_calls == []
+
+
+def test_oco_cancel_detects_fill_race_when_pair_becomes_done_during_cancel():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    states = {8001: "Active", 8002: "Inactive"}
+
+    def cancel_order(order_id):
+        states[8001] = "Done"
+        states[8002] = "Canceled"
+        return {"status": "ok", "order": {"id": order_id, "status": "Canceled"}}
+
+    result = cancel_main_oco_pair_safely(
+        order_ids=[8001, 8002],
+        read_order=lambda order_id: {
+            "id": order_id, "pairId": 8002 if order_id == 8001 else 8001, "status": states[order_id],
+        },
+        cancel_order=cancel_order,
+    )
+
+    assert result["outcome"] == "executed_unverified"
+    assert result["after"] == {"8001": "done", "8002": "canceled"}
