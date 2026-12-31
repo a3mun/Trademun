@@ -56,7 +56,10 @@ def test_scheduler_can_start_and_stop_process_local_websocket_without_running_ev
 
     started = threading.Event()
 
-    async def fake_listener():
+    listener_options = []
+
+    async def fake_listener(*, include_static_channels=True):
+        listener_options.append(include_static_channels)
         started.set()
         await asyncio.Event().wait()
 
@@ -67,11 +70,12 @@ def test_scheduler_can_start_and_stop_process_local_websocket_without_running_ev
     nobitex_ws._background_ws_ready.clear()
     nobitex_ws._background_ws_stop_requested.clear()
 
-    thread = nobitex_ws.start_nobitex_ws_background_thread()
+    thread = nobitex_ws.start_nobitex_ws_background_thread(include_static_channels=False)
     assert thread is not None
     assert started.wait(timeout=2)
     assert thread.is_alive()
-    assert nobitex_ws.start_nobitex_ws_background_thread() is thread
+    assert listener_options == [False]
+    assert nobitex_ws.start_nobitex_ws_background_thread(include_static_channels=False) is thread
 
     assert nobitex_ws.stop_nobitex_ws_background_thread(timeout=2) is True
     thread.join(timeout=0.1)
