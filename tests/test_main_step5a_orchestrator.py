@@ -562,7 +562,7 @@ def test_oco_sequence_halts_when_exchange_does_not_reflect_prior_reservation() -
 
     def submit_oco_leg(leg: dict[str, str]) -> dict:
         submitted_targets.append(str(leg["target_index"]))
-        return {"status": "ok", "target_index": leg["target_index"]}
+        return _oco_pair_response(leg, 0)
 
     result = run_manual_entry_cycle(
         policy=_allowed_test_policy(),
