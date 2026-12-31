@@ -20,6 +20,7 @@ from services.trading_bot_main_order_ledger import (
     get_user_main_order,
     mark_main_order_submission_unknown,
     mark_main_order_submitted,
+    mark_main_order_oco_failure,
     persist_main_order_oco_plan,
     record_main_order_reconciliation,
     record_main_order_oco_pair_result,
@@ -606,6 +607,41 @@ def oco_pair_response(first_id, second_id, *, amount="0.5", price="102", stop_pr
             },
         ],
     }
+
+
+def test_oco_installation_failure_is_persisted_and_preserves_prior_pair_ids(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    recorded, _ = record_main_order_oco_pair_result(
+        db_session,
+        order_id=order.id,
+        user_id=1,
+        target="TP1",
+        response=oco_pair_response(9101, 9102),
+    )
+    halted = mark_main_order_oco_failure(
+        db_session,
+        order_id=order.id,
+        user_id=1,
+        target="TP2",
+        blocker="oco_orderbook_stale",
+    )
+    db_session.commit()
+
+    pairs = json.loads(halted.exit_orders_json)
+    by_target = {item["target"]: item for item in pairs}
+    assert recorded.state == "protection_installing"
+    assert halted.state == "reconciliation_required"
+    assert halted.last_error_code == "oco_orderbook_stale"
+    assert by_target["TP1"]["state"] == "active"
+    assert by_target["TP1"]["exchange_order_ids"] == [9101, 9102]
+    assert by_target["TP2"]["state"] == "reconciliation_required"
+    assert by_target["TP2"]["failure_code"] == "oco_orderbook_stale"
+    assert by_target["TP3"]["state"] == "planned"
+    event = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).order_by(TradingBotMainOrderEvent.id.desc()).first()
+    assert event.event_type == "oco_installation_halted"
+    assert '"target":"TP2"' in event.payload_json
 
 
 def test_oco_pair_result_validates_reciprocal_ids_and_activates_three_targets(db_session):
