@@ -327,3 +327,20 @@ def test_candidate_exposes_the_same_canonical_quality_score():
     candidate = report["candidates"][0]
     assert candidate["trade_quality_score"] == 82
     assert candidate["confidence"] == 82
+
+
+def test_swing_candidate_is_rejected_when_higher_timeframes_are_not_aligned():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱۵ دقیقه": good_result(
+                multi_tf_ok=False,
+                multi_tf_info="تأیید 0 از 2 تایم‌فریم بالاتر",
+            )
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 0
+    assert report["rejected"][0]["reason"] == "multi_timeframe_not_aligned"
+    assert report["rejected"][0]["engine"]["multi_tf_ok"] is False
