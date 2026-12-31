@@ -110,6 +110,7 @@ def process_next_main_order_reconciliation(
     error_code: str | None = None
     unresolved = False
     reconciled = 0
+    call_failed = False
     reconciliation_kind = "oco" if (
         order.state in MAIN_OCO_RECONCILABLE_STATES
         and (order.state != "reconciliation_required" or _has_complete_oco_order_ids(order))
