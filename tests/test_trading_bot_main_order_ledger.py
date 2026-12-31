@@ -1292,3 +1292,46 @@ def test_oco_cancel_intent_requires_confirmed_pair_and_exact_ids(db_session):
             db_session, order_id=order.id, user_id=1, target="TP1",
             cancellation_key="cancel-key-tp1-0006",
         )
+
+
+def test_oco_reconciliation_preserves_cancel_intent_until_exchange_and_position_verified(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(9701, 9702),
+    )
+    request_main_order_oco_pair_cancel(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        cancellation_key="cancel-key-tp1-0007",
+    )
+    active_snapshots = [
+        {"id": 9701, "pairId": 9702, "type": "sell", "execution": "Limit",
+         "status": "Active", "amount": "0.5", "price": "102"},
+        {"id": 9702, "pairId": 9701, "type": "sell", "execution": "StopLimit",
+         "status": "Inactive", "amount": "0.5", "price": "97", "param1": "98"},
+    ]
+
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=active_snapshots, position_snapshot_verified=True,
+    )
+    pair = json.loads(result.exit_orders_json)[0]
+    assert outcome == "still_open_after_cancel_request"
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_cancel_not_confirmed"
+    assert pair["cancel_request"]["key"] == "cancel-key-tp1-0007"
+    assert pair["cancel_request"]["state"] == "still_open_after_cancel_request"
+
+    canceled_snapshots = [dict(row, status="Canceled") for row in active_snapshots]
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=canceled_snapshots, position_snapshot_verified=False,
+    )
+    pair = json.loads(result.exit_orders_json)[0]
+    assert outcome == "exchange_confirmed_canceled_unverified"
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_pair_cancelled_requires_position_check"
+    assert pair["cancel_request"]["state"] == "exchange_confirmed_canceled_unverified"
+    assert pair["cancel_request"]["key"] == "cancel-key-tp1-0007"
