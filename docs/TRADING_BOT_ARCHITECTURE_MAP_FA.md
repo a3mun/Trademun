@@ -16,6 +16,7 @@
 ## تغییرات معماری ثبت‌شده در 2026-12-27
 
 - `core/nobitex_ws.py` اکنون برای thread مستقل WebSocket مسیر start/stop کنترل‌شده دارد؛ task حلقه asyncio قابل cancel است و thread در shutdown join می‌شود.
+- از 2026-12-31، feed مستقل Scheduler فقط هنگام وجود موقعیت Paper باز فعال می‌شود و فقط کانال‌های OrderBook/Trades نمادهای فعال را می‌گیرد؛ کانال‌های ثابت بازار (39 کانال عمومی) فقط در feed اصلی API باقی می‌مانند. وقتی موقعیت بازی وجود ندارد، اتصال Scheduler بسته می‌شود. Quote Exit ابتدا REST snapshot زمان‌دار را با محدودیت پنج‌ثانیه‌ای پردازه‌ای بررسی می‌کند و مدیریت موقعیت باز هنگام آفلاین بودن کاربر متوقف نمی‌شود.
 - `api/scheduler_worker.py` و `api/paper_worker.py` هنگام خروج jobهای Scheduler را drain می‌کنند، thread اختصاصی Nobitex WS را متوقف و Engine را dispose می‌کنند؛ SIGTERM نیز به مسیر cleanup می‌رود.
 - `services/trading_bot_paper_persistence.py` و `services/trading_bot_paper_close.py` ردیف‌های قفل‌شده را با `populate_existing=True` refresh می‌کنند تا identity map قدیمی، stale-write check را دور نزند.
 - تست PostgreSQL در `tests/test_trading_bot_paper_worker_postgres.py` interleaving بین Candle close و Quote قدیمی را با دو Session مستقل و replay از Session تازه پوشش می‌دهد؛ دو process مستقل نیز با connectionهای مجزا رقابت هم‌زمان را برای event تکراری (فقط یک ثبت) و eventهای متفاوت با snapshot قدیمی (رد stale-write) می‌آزمایند. Crash/restart ناگهانی process هنوز تست نشده است.
@@ -124,7 +125,7 @@
 قواعد:
 - در این پروژه تست محلی یا اجرای دستی Worker مجاز نیست؛ تمام تست‌ها و اعتبارسنجی‌ها فقط از GitHub Actions انجام می‌شوند. مقدارهای runtime را از env واقعی همان محیط و با مجوز مستقل بررسی کنید.
 - در Production، API و Scheduler باید از image hash یکسان اجرا شوند.
-- مدیریت موقعیت Paper فقط در Scheduler مشترک اجرا می‌شود: job پردازش کندلی هر ۱ دقیقه و quote/depth exit manager هر ۲ ثانیه اجرا می‌شوند. هر دو به `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true` وابسته‌اند. در صورت خاموش‌بودن این پرچم، UI ممکن است snapshot قیمت/PnL را نمایش دهد اما مدیریت خودکار SL/TP اجرا نمی‌شود.
+- مدیریت موقعیت Paper فقط در Scheduler مشترک اجرا می‌شود: job پردازش کندلی هر ۱ دقیقه و quote/depth exit manager هر ۲ ثانیه اجرا می‌شوند. هر دو به `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true` وابسته‌اند. feed نوبیتکس Scheduler پس از کشف موقعیت باز، به‌صورت dynamic-only بالا می‌آید و فقط OrderBook/Trades نمادهای فعال را می‌گیرد؛ با بسته‌شدن همه موقعیت‌ها feed متوقف می‌شود. feed اصلی API برای قیمت‌های عمومی سایت مستقل باقی می‌ماند. در صورت خاموش‌بودن پرچم Worker، UI ممکن است snapshot قیمت/PnL را نمایش دهد اما مدیریت خودکار SL/TP اجرا نمی‌شود.
 - آخرین آمار چرخه هر دو Worker در `data/scheduler_status.json` با قفل فایل، نوشتن اتمیک و فهرست مجاز شمارنده‌های غیرحساس ذخیره می‌شود. گزارش مدیر برای Quote Exit تعداد موقعیت‌ها، Fill/خروج، partial stop/TP، داده کهنه، عمق ناکافی، stop latch و پوشش subscription نمادها را جدا نشان می‌دهد. این آمار فقط پس از اجرای چرخه واقعی موجود است؛ CI یا ثبت job در Scheduler به‌تنهایی اثبات اجرای runtime نیست.
 - در Production، paper position manager را فقط از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
 - اجرای محلی یا راه‌اندازی ابزار تست مجاز نیست. اعتبارسنجی فقط از GitHub Actions انجام می‌شود؛ وجود runner یا راهنمای قدیمی در تاریخچه، مجوز اجرای آن نیست.
