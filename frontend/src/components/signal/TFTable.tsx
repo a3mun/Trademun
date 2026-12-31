@@ -10,7 +10,7 @@ import { SOURCE_BY_KEY } from "@/lib/sources";
 import { MiniSparkline } from "@/components/ui/sparkline";
 import type { AnalyzeResponse, Timeframe } from "@/lib/types";
 import {
-  getConfidenceLevel, isSignalActive, CONF_BAR_COLOR, STRATEGY_TIMEFRAMES, type ConfidenceLevel,
+  getConfidenceLevel, getSignalStatus, getSignalStatusLabel, CONF_BAR_COLOR, STRATEGY_TIMEFRAMES, type ConfidenceLevel,
 } from "@/lib/thresholds";
 import { Lock } from "lucide-react";
 
@@ -130,7 +130,7 @@ export function TFTable() {
               <TableRow className="hover:bg-transparent border-b border-white/10">
               <TableHead className="w-[20%] px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
               <TableHead className="w-[32%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
-              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
+              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">امتیاز</TableHead>
               <TableHead className="w-[30%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
             </TableRow>
           </TableHeader>
@@ -186,7 +186,8 @@ export function TFTable() {
 
               const conf = row.confidence || 0;
               const dirFromBackend: Direction = row.direction === "long" ? "long" : row.direction === "short" ? "short" : "neutral";
-              const isActiveSignal = isSignalActive(conf, row.direction || "neutral", row.signal || "", strategy, riskProfile);
+              const signalStatus = getSignalStatus(row.signal, row.direction);
+              const isActiveSignal = signalStatus === "active";
               const isDirectional = dirFromBackend === "long" || dirFromBackend === "short";
               const confLevel = getConfidenceLevel(conf, isDirectional);
 
@@ -200,23 +201,9 @@ export function TFTable() {
                 effectiveDirection = "short";
               }
 
-              // 🔴 تعیین نوع نمایش سیگنال
-              let displaySignal = "خنثی";
-              let statusText = "";
-
-              if (isActiveSignal) {
-                displaySignal = translateSignal(rawSignal);
-                statusText = "فعال";
-              } else if (rawSignal.includes("در حال تشکیل") || conf >= 25) {
-                displaySignal = "در حال تشکیل";
-                statusText = "در حال تشکیل";
-              } else if (rawSignal.includes("دور") || conf >= 10) {
-                displaySignal = "دور";
-                statusText = "دور";
-              } else {
-                displaySignal = "خنثی";
-                statusText = "خنثی";
-              }
+              // The backend signal label is the single source for status.
+              const statusText = getSignalStatusLabel(signalStatus);
+              const displaySignal = isActiveSignal ? translateSignal(rawSignal) : statusText;
 
               // 🔴 تعیین استایل سیگنال
               const sigClass = getSignalStyle(effectiveDirection, confLevel, isActiveSignal, statusText);
@@ -246,7 +233,7 @@ export function TFTable() {
                   <TableCell className="text-center py-0">
                     <div className="leading-none flex flex-col items-center justify-center gap-1.5">
                       <div className="num text-[11px] sm:text-[12px] font-bold" style={{ color: isActiveSignal ? confStyle.text : "#475569" }}>
-                        {`${conf}%`}
+                        {`${conf}/100`}
                       </div>
                       <div className="h-1 w-10 sm:w-12 overflow-hidden rounded-full bg-white/5">
                         <div className="h-full rounded-full transition-all duration-500" style={{ width: `${conf}%`, background: isActiveSignal ? confStyle.bar : "#334155", boxShadow: isActiveSignal ? `0 0 8px ${confStyle.bar}` : "none" }} />
