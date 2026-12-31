@@ -5896,7 +5896,11 @@ def main_manual_entry(
             or best_ask < best_bid
         ):
             raise MainOcoPlanningError("oco_orderbook_invalid")
-        last_trade_price = Decimal(str(getattr(latest_book, "last_trade_price", None)))
+        raw_last_trade_price = getattr(latest_book, "last_trade_price", None)
+        try:
+            last_trade_price = Decimal(str(raw_last_trade_price))
+        except (InvalidOperation, TypeError, ValueError):
+            raise MainOcoPlanningError("oco_last_trade_price_unavailable") from None
         if not last_trade_price.is_finite() or last_trade_price <= 0:
             raise MainOcoPlanningError("oco_last_trade_price_unavailable")
         return last_trade_price
