@@ -307,11 +307,23 @@ class NobitexApiKeyClient:
     def cancel_order(self, order_id: int) -> dict[str, Any]:
         if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
             raise NobitexApiKeyError("invalid_order_id")
-        return self.trade(
+        payload = self.trade(
             "POST",
             "/market/orders/update-status",
             body={"order": order_id, "status": "canceled"},
         )
+        # Nobitex's documented success response includes the updated order.
+        # An "ok" envelope alone is not proof that this exact order is canceled.
+        order = payload.get("order") if isinstance(payload, dict) else None
+        raw_order_id = order.get("id") if isinstance(order, dict) else None
+        raw_status = order.get("status") if isinstance(order, dict) else None
+        if (
+            isinstance(raw_order_id, bool)
+            or str(raw_order_id) != str(order_id)
+            or str(raw_status or "").strip().lower() != "canceled"
+        ):
+            raise NobitexApiKeyError("nobitex_cancel_response_unverified")
+        return payload
 
     def get_position_status(self, position_id: int) -> dict[str, Any]:
         if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
