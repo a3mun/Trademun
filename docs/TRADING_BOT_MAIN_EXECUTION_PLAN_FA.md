@@ -1,5 +1,41 @@
 # اجرای نیمه‌خودکار حساب اصلی نوبیتکس — قرارداد فعال‌سازی و وضعیت پیاده‌سازی
 
+## وضعیت اجرایی جاری — 2026-12-31
+
+> این بخش مرجع وضعیت فعلی است و توضیحات تاریخی پایین سند را در موارد متناقض supersede می‌کند.
+
+### مسیر ورود دستی و قفل اجرا
+- `POST /trading-bot/main/manual-entry` در کد به مسیر ارسال سفارش واقعی متصل است؛ عبور از آن فقط با `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true` و `manual_approval_confirmed=true` ممکن است. مقدار env در این مرحله تغییر نکرده و هیچ سفارش واقعی ارسال نشده است.
+- ورود خودکار Main همچنان خاموش/غیرفعال است؛ فقط ورود دستی با تأیید همان سفارش در محدوده فعلی قرار دارد.
+- قبل از ارسال، preflight سمت سرور و ledger/idempotency اجرا می‌شوند؛ snapshot مرورگر مجوز سفارش نیست.
+
+### حفاظت OCO
+- بعد از Fill/تطبیق ورود، Position تازه از API صرافی خوانده می‌شود و برنامه سه جفت OCO با `liability` و `liabilityInOrder` واقعی بازسازی می‌شود.
+- شرط قیمت OCO با `lastTradePrice` صرافی بررسی می‌شود؛ midpoint دفتر سفارش جایگزین آخرین قیمت بازار نیست.
+- هر leg با Position ID معتبر و پارامترهای مجاز `position_id`، `amount`، `price`، `stop_price` و `stop_limit_price` ارسال می‌شود.
+- بعد از ثبت سه جفت، شش سفارش و Position دوباره از API خوانده و تطبیق داده می‌شوند. فقط با تأیید شناسه، pairId، سمت، مقدار، قیمت‌ها و رزرو کامل تعهد، state به `protection_active` تغییر می‌کند.
+- شکست/پاسخ مبهم در ledger ثبت می‌شود و شناسه‌های جفت‌های قبلی حفظ می‌شوند؛ retry کورکورانه وجود ندارد.
+
+### دفتر سفارش و جلوگیری از exposure نامشخص
+- `GET /trading-bot/main/orders` فهرست صفحه‌بندی‌شده سفارش‌های ربات را فقط برای کاربر احراز‌شده برمی‌گرداند؛ raw request/response صرافی در خروجی نیست.
+- اگر کاربر سفارش قبلی unresolved داشته باشد (از جمله `submitted`، `entry_order_remainder_open`، `position_open_unprotected`، `protection_installing` یا `reconciliation_required`)، ورود دستی جدید با `409 main_order_reconciliation_required` متوقف می‌شود. وضعیت‌های `protection_active` و terminal مانع ورود جدید نیستند.
+- این گارد محدودیت تعداد نماد/معامله نیست؛ از ایجاد exposure جدید تا روشن‌شدن نتیجه سفارش قبلی جلوگیری می‌کند.
+
+### موانع باز پیش از پذیرش کامل Main
+- reconciler/worker پایدار و کم‌فشار برای delayed/partial fill، recovery پس از restart و به‌روزرسانی وضعیت سفارش‌ها هنوز تکمیل نشده است.
+- لغو remainder باز و بازیابی امن پس از partial fill باید با شناسه دقیق و idempotency انجام شود.
+- مسیر بستن دستی موقعیت حفاظت‌شده باید OCOهای متعلق به همان ledger را با تأیید و تطبیق کامل لغو کند؛ این مسیر هنوز آماده نیست.
+- اجرای TP1→Breakeven فعلاً fail-closed است تا خواندن Fill/Position واقعی و لغو/جایگزینی امن OCOها کامل شود.
+- تطبیق کارمزد واقعی، extensionFee و Funding/renewal fee با مرجع مستقل صرافی تکمیل نشده است.
+- تست CI/Mock جایگزین Runtime مجاز نیست؛ هیچ سفارش آزمایشی واقعی برای اثبات این موارد ارسال نشود.
+
+### وضعیت اعتبارسنجی
+- HEAD کد/تست: `7adea89b409d0075cdc71c911f069e66f06a7814`
+- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52981827400): ۷/۷ Job موفق؛ Backend Ubuntu/Windows/Python 3.14 هرکدام ۱۷۸۷ passed، ۶ skipped، ۲۱ warnings؛ PostgreSQL integration، Signal Analytics، Deployment Audit و Frontend Build موفق.
+- [Graphify](https://github.com/a3mun/Trademun/actions/runs/52981827396): موفق.
+- قفل live-write و ورود خودکار Main بسته/خاموش باقی می‌مانند؛ هیچ تغییر Production یا Deploy انجام نشده است.
+
+
 آخرین بازبینی وضعیت جاری: 2026-12-30
 
 ## مسیر موردنظر محصول و وضعیت واقعی شاخه

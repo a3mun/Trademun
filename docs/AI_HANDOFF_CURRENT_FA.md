@@ -1,20 +1,32 @@
 # وضعیت معتبر جاری — 2026-12-31
 
-> این بخش بر یادداشت‌های تاریخی پایین فایل اولویت دارد. هرجا SHA یا وضعیت متفاوت است، HEAD فعلی GitHub و CI همان SHA ملاک است.
+> این بخش بر یادداشت‌های تاریخی پایین فایل اولویت دارد. HEAD زنده GitHub و CI همان SHA معیار وضعیت کد هستند.
 
-- شاخه: `fix/paper-quote-exit-local-worker`
-- PR: [#18](https://github.com/a3mun/Trademun/pull/18) — باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`؛ 227 فایل تغییرکرده؛ GitHub وضعیت mergeable را `false` گزارش می‌کند. تا رفع اختلاف base و بازبینی کامل، Merge نکنید.
-- آخرین HEAD کد/تست در این مرحله: `88549f9cf6f2a3abf75ef0e04a6ba01591ce3f49`؛ علاوه بر جلوگیری از شروع زودهنگام feed، دو تست رگرسیون برای restart فید Scheduler پس از قطع‌شدن thread و retry پس از شکست شروع اتصال اضافه شده‌اند.
-- CI روی SHA قبلی `bf4fd268` سبز بود؛ Trading bot foundation validation هر ۷ job و Graphify موفق شدند. برای SHA جدید `88549f9c` اجرای CI جدید در حال انجام است؛ پیش از اعلام تأیید نهایی باید همان اجرا سبز شود.
-- تغییر 2026-12-31: Scheduler feed نوبیتکس دیگر در startup اتصال ثابت ایجاد نمی‌کند. ابتدا چرخه quote worker نمادهای تمام موقعیت‌های باز را از DB استخراج و در cache محلی process ثبت می‌کند؛ سپس feed محدود به OrderBook/Trades همان نمادها را بالا می‌آورد. با صفرشدن موقعیت‌های باز، feed Scheduler متوقف می‌شود. feed اصلی API و کانال‌های عمومی آن بدون تغییر باقی مانده‌اند.
-- دامنه بهینه‌سازی: اتصال ثابت 39 کاناله تکراری API/Scheduler حذف شده، نه تمام ترافیک نوبیتکس. API هنوز feed عمومی را مستقل نگه می‌دارد. صرفه‌جویی واقعی ماهانه باید با اندازه‌گیری RX/TX پس از استقرار مجاز اثبات شود؛ CI اثبات پهنای باند نیست.
-- REST orderbook fallback و سقف refresh پنج‌ثانیه‌ای حفظ شده‌اند. Quote worker همچنان هر 2 ثانیه و candle/position manager هر 60 ثانیه زمان‌بندی می‌شوند. هیچ حالت کم‌مصرفی نباید مدیریت موقعیت باز، SL/TP یا کنترل ریسک را متوقف کند.
-- `api/paper_worker.py` یک worker مستقل و خارج از سرویس‌های `docker-compose.yml` است؛ آن را کنار Scheduler فعال نکنید، چون می‌تواند worker و feed جداگانه ایجاد کند. سرویس عملیاتی Compose همان `api.scheduler_worker` است.
-- تست‌های GitHub Actions فقط منطق کد را اعتبارسنجی می‌کنند؛ اثبات Runtime روی Production، بازیابی پس از crash/restart و اجرای واقعی Stop Loss هنوز با Issue #17 باز است.
-- مسیر سفارش حساب اصلی همچنان نباید فعال شود: هیچ سفارش واقعی ثبت نشده و قفل live-write باید بسته بماند. مسیر فعلی preflight/review با تأیید نهایی/ارسال واقعی یکپارچه نیست؛ فعال‌کردن `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` در این وضعیت ممنوع است.
-- JWT پیش‌فرض هنوز 7 روزه است و refresh-token flow وجود ندارد؛ مشکل خروج ناخواسته کاربر حل‌شده محسوب نمی‌شود.
-- تغییرات Forex در diff انباشته PR #18 وجود دارند و جزو اصلاح این مرحله نیستند. پیش از Merge باید جداگانه با baseline مورد تأیید مالک مقایسه شوند؛ این مرحله آن فایل‌ها را تغییر نداده است.
-- Production همچنان روی commit ثبت‌شده قبلی `b35c72a4` بوده و این شاخه Deploy نشده است. هیچ تغییر سرور، env، DB یا سفارش واقعی در این مرحله انجام نشده است.
+- شاخه مجاز: `fix/paper-quote-exit-local-worker`
+- HEAD تأییدشده کد/تست: `7adea89b409d0075cdc71c911f069e66f06a7814`
+- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52981827400): هر ۷ Job موفق؛ Backend در Ubuntu، Windows و Python 3.14 هرکدام ۱۷۸۷ passed، ۶ skipped و ۲۱ warnings؛ PostgreSQL integration، Signal Analytics، Deployment Audit و Frontend Build نیز موفق.
+- [Graphify](https://github.com/a3mun/Trademun/actions/runs/52981827396): موفق.
+- PR #18 باز و Draft، base برابر `feature/trading-bot-nobitex-v1`، ۲۲۵ فایل تغییرکرده و ۱۰۹۲ commit؛ GitHub هنوز `mergeable=false` گزارش می‌کند. Merge یا تغییر base بدون بازبینی اختلاف ممنوع است.
+- مسیر ورود دستی حساب اصلی در کد موجود است و فقط در صورت فعال بودن `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true` و تأیید صریح همان سفارش می‌تواند سفارش واقعی ارسال کند. این flag در این مرحله فعال نشده و هیچ env/Production تغییر نکرده است.
+- پس از مشاهده Position واقعی، برنامه سه جفت OCO با `liability` واقعی، `liabilityInOrder`، قیمت آخرین معامله نوبیتکس و Tick/amount step دوباره ساخته می‌شود. هر leg با Position ID معتبر ارسال می‌شود؛ پس از سه جفت، شش سفارش و Position دوباره از API خوانده می‌شوند. فقط پس از تطبیق کامل، state به `protection_active` می‌رسد.
+- پاسخ ناقص/نامعتبر OCO در ledger ثبت می‌شود و شناسه‌های جفت‌های قبلی حفظ می‌شوند. چرخه نامشخص، ورود جدید همان کاربر را تا reconcile مسدود می‌کند؛ این گارد سقف تعداد نماد یا معامله نیست.
+- API فقط‌خواندنی `GET /trading-bot/main/orders` برای فهرست صفحه‌بندی‌شده سفارش‌های ربات اضافه شده است. payload خام صرافی و داده حساس برگردانده نمی‌شود. UI عمداً تغییر نکرده است.
+- مسیر TP1→Breakeven همچنان fail-closed است؛ تا زمانی که Fill واقعی، Position، لغو سفارش قبلی و جایگزینی امن OCOها سمت سرور کامل و قابل اثبات نشوند، اجرا مجاز نیست.
+- موانع باقیمانده Main: reconciler/worker پایدار برای delayed/partial fill و وضعیت سفارش‌ها؛ سیاست امن لغو remainder؛ لغو OCOهای متعلق به ربات و بستن موقعیت حفاظت‌شده با idempotency؛ انتقال Stop پس از TP1؛ تطبیق کارمزد و Funding/renewal fee با گزارش مستقل صرافی.
+- فایل‌های Forex/XAUS نسبت به baseline مورد تأیید `94a65eda` تطبیق داده شدند: `core/forex_fetcher.py`، `core/forex_symbols.py` و `core/forex_ws.py` به همان baseline برگشتند؛ تست performance اضافه‌شده پس از baseline حذف شد؛ اعتبارسنجی Forex در `services/data_service.py` نیز به مبنای قبلی بازگشت. هیچ فایل Forex/XAUS نسبت به `94a65eda` تغییر ندارد.
+- Issue #17 برای اثبات Runtime دمو باز می‌ماند؛ CI اثبات اجرای واقعی Worker یا Stop Loss نیست.
+- هیچ سفارش واقعی، لغو سفارش واقعی، برداشت/انتقال وجه، اجرای Worker روی سرور، تغییر DB/env، Merge یا Deploy در این مرحله انجام نشده است. Production دست‌نخورده است.
+
+## مرحله 28 — آماده‌سازی Main بدون تغییر UI
+
+- قرارداد callback ارسال OCO با Orchestrator یکسان شد: هر leg به‌صورت یک payload واحد و همراه Position ID اعتبارسنجی‌شده ارسال می‌شود؛ metadata داخلی به endpoint صرافی نشت نمی‌کند.
+- مقدار OCO از Position تازه و قیمت `lastTradePrice` ساخته می‌شود، نه از مقدار تخمینی قبل از ورود یا midpoint دفتر سفارش.
+- پس از نصب سه جفت، تطبیق read-back هر شش سفارش و Position الزامی است.
+- ledger برای نتیجه نامشخص/شکست OCO و فهرست سفارش‌های کاربر API دارد؛ ورود جدید تا رفع وضعیت unresolved متوقف می‌شود.
+- گارد live-write همچنان بسته است؛ این مرحله آماده‌سازی کد و CI است، نه مجوز فعال‌سازی حساب اصلی.
+- موانع اجرایی باقیمانده در Issue #19 ثبت شده‌اند.
+
+---
 
 ## مرحله 27 — اصلاح feed تکراری Scheduler با کمترین دامنه تغییر
 
