@@ -442,8 +442,8 @@ async def _disconnect_nobitex_client(client) -> None:
             logger.debug("[NobitexWS] client cleanup failed: %s", type(exc).__name__)
 
 
-async def _listen_nobitex():
-    """Follow the SDK reconnect state; recreate only terminally disconnected clients."""
+async def _listen_nobitex(*, include_static_channels: bool = True):
+    """Follow the SDK reconnect state; optionally subscribe only active paper symbols."""
     reconnect_delay = 5
     while True:
         client = None
@@ -461,6 +461,7 @@ async def _listen_nobitex():
                 SUBSCRIBE_ORDERBOOK_CHANNELS
                 + SUBSCRIBE_TRADES_CHANNELS
                 + SUBSCRIBE_STATS_CHANNELS
+                if include_static_channels else []
             )
             static_channels = set(all_channels)
             subscribed_channels = set(static_channels)
@@ -826,12 +827,11 @@ def start_nobitex_ws():
     return task
 
 
-def start_nobitex_ws_background_thread():
+def start_nobitex_ws_background_thread(*, include_static_channels: bool = True):
     """Start a dedicated event loop for standalone workers without an asyncio loop.
 
-    FastAPI should keep using start_nobitex_ws() from its lifespan. The
-    standalone APScheduler process calls this function so its own process-local
-    quote cache is populated as well.
+    FastAPI keeps the full public market feed. The Scheduler can opt into a
+    dynamic-only feed so it subscribes only to symbols with open paper positions.
     """
     global _background_ws_thread
     with _background_ws_lock:
@@ -844,7 +844,10 @@ def start_nobitex_ws_background_thread():
             global _background_ws_loop, _background_ws_task, _background_ws_thread
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
-            task = loop.create_task(_listen_nobitex(), name="nobitex-ws-listener")
+            task = loop.create_task(
+                _listen_nobitex(include_static_channels=include_static_channels),
+                name="nobitex-ws-listener",
+            )
             with _background_ws_lock:
                 _background_ws_loop = loop
                 _background_ws_task = task
