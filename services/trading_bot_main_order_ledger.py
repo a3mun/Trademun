@@ -265,6 +265,31 @@ def get_user_main_order(
         )
     ).first()
 
+def list_user_main_orders(
+    session: Session,
+    *,
+    user_id: int,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[TradingBotMainOrder], bool]:
+    """Return a bounded, newest-first page of ledger rows owned by one user."""
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise MainOrderLedgerError("invalid_page_limit")
+    if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 10000:
+        raise MainOrderLedgerError("invalid_page_offset")
+    rows = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.user_id == user_id)
+        .order_by(TradingBotMainOrder.created_at.desc(), TradingBotMainOrder.id.desc())
+        .offset(offset)
+        .limit(limit + 1)
+    ).all()
+    has_more = len(rows) > limit
+    return list(rows[:limit]), has_more
+
+
 def confirm_main_order_review(
     session: Session,
     *,
