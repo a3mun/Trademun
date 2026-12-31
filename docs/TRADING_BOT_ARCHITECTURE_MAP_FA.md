@@ -2,16 +2,24 @@
 
 > این سند نقشه فنی لایه‌ها، APIها، سرویس‌ها، Workerها و تست‌هاست. برای وضعیت جاری، محدودیت‌های مالک، شاخه مجاز، تاریخچه چت‌ها و چک‌لیست‌های باز، ابتدا `docs/AI_HANDOFF_MASTER_FA.md` و سپس `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید. هر snapshot قدیمی در این سند صرفاً تاریخی است و بر handoff جاری مقدم نیست.
 
-## وضعیت مرجع — 2026-12-30
+## وضعیت مرجع — 2027-01-01
 
-- مخزن: `a3mun/Trademun`؛ شاخه کاری `fix/paper-quote-exit-local-worker`؛ آخرین SHA کد/تست دارای CI سبز: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`. پس از آن فقط همگام‌سازی مستندات روی همین شاخه انجام شده است؛ HEAD زنده را پیش از هر اقدام از GitHub بخوانید.
-- PR #18 باز و Draft روی base `feature/trading-bot-nobitex-v1` است؛ GitHub آن را `dirty` و غیرقابل‌ادغام گزارش می‌کند. تعارض عمداً دست‌نخورده است.
-- CI همین SHA: Trading bot foundation validation، هر ۷ Job موفق؛ Graphify نیز موفق. لینک‌ها در `docs/AI_HANDOFF_MASTER_FA.md` ثبت شده‌اند.
-- Issue #17 باز است. تست‌های PostgreSQL و CI مسیرهای stale-write، replay و بخش‌هایی از Quote Exit را پوشش می‌دهند؛ اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و recovery واقعی هنوز اثبات نشده‌اند.
-- مسیرهای نیمه‌خودکار حساب اصلی در `api/routers/trading_bot.py` شامل `POST /main/manual-entry` و `POST /main/close-position` هستند. هر دو به policy محیطی fail-closed و تأیید دستی وابسته‌اند؛ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` در نبود مقدار صریح فعال، خاموش است. وجود route به معنی فعال‌بودن اجرای واقعی نیست.
-- `mode="semi_auto"`، `manual_approval_required=true` و `withdrawals_enabled=false` باید حفظ شوند. هیچ برداشت یا انتقال وجهی مجاز نیست.
-- `uvicorn api.main` فقط HTTP API را اجرا می‌کند؛ Scheduler و Worker پردازش‌های جداگانه‌اند. طبق `AGENTS.md` هیچ‌کدام را در محیط محلی یا Production اجرا/متوقف/restart نکنید.
-- برای وضعیت جاری، اولویت‌ها و محدودیت‌های مالک، Master Handoff و Current Handoff مرجع‌اند؛ تاریخچه این سند را وضعیت زنده تلقی نکنید.
+- مخزن `a3mun/Trademun`؛ شاخه `fix/paper-quote-exit-local-worker`؛ HEAD معتبر پس از به‌روزرسانی handoff: `952a6d7550ff6d596335576d4ac481857998208f`.
+- CI پیش از commit مستندات: `53051308512`؛ همه ۷ Job موفق، شامل Ubuntu، Windows، Python 3.14، Signal Analytics، PostgreSQL integration، Deployment Audit و Frontend/Lighthouse.
+- PR #18 باز و Draft روی base `feature/trading-bot-nobitex-v1` است؛ ۲۴۰ فایل و ۱۲۱۳ commit تغییرکرده و GitHub آن را `dirty / mergeable=false` گزارش می‌کند. تعارض عمداً دست‌نخورده است؛ merge یا deploy انجام نشده.
+- هیچ env، سرویس یا Production در این مرحله تغییر نکرده و هیچ سفارش واقعی ارسال نشده است.
+
+## تحلیل کیفیت سیگنال و Timeout پویا — 2027-01-01
+
+- `core/analyzer.py`: نسخه `12.2.7`؛ cacheهای نسخه قبلی با تغییر نسخه از مسیر استفاده خارج می‌شوند.
+- `services/analyzer_service.py`: امتیاز پایه در `trade_quality_score_base` حفظ می‌شود؛ پس از دریافت نتایج تایم‌فریم‌ها، هم‌راستایی Swing فقط با تایم‌فریم‌های بالاتر واقعی محاسبه می‌شود. هر نتیجه بالاتر با شناسه تایم‌فریم خودش جفت می‌شود و snapshot سیگنال‌های پایه باعث می‌شود امتیاز به ترتیب درج نتایج یا تایم‌فریم اصلی انتخاب‌شده وابسته نباشد.
+- پس از تعدیل، `confidence` و `trade_quality_score` یک مقدار مشترک‌اند؛ چک‌لیست تایم‌فریم اصلی دوباره محاسبه می‌شود. `services/trading_bot_signal_provider.py` همین فیلد را با `get_min_confidence` برای گیت ورود می‌خواند؛ امتیاز اختصاصی جداگانه‌ای برای ربات وجود ندارد. این score احتمال کالیبره‌شده نیست.
+- مسیر stream در `api/routers/analyze.py` ابتدا نتیجه کامل هر تایم‌فریم را می‌فرستد و پس از تکمیل همه نتایج، فقط patchهای کوچک MTF را ارسال می‌کند. `frontend/src/lib/hooks/useDataLoop.ts` patch را روی نتیجه کامل cacheشده merge می‌کند تا payload کامل دوباره ارسال نشود.
+- `services/analyzer_service.py` برای Swing در ۳۰ دقیقه و ۱ ساعت سقف ۱۰ کندل می‌گذارد. `services/backtest_service.py` در Timeout اولیه فقط وقتی ساختار با پیوت تأییدشده سالم و مومنتوم هم‌جهت است، یک‌بار تا سقف ۱۰ کندل تمدید می‌کند؛ دو بسته‌شدن متوالی آن‌سوی پیوت همراه مومنتوم مخالف با `exit_reason=structure_invalidated` سیگنال را منقضی می‌کند. این چرخه برای SignalLog/Backtest است و پوزیشن باز Paper/Main را نمی‌بندد.
+- `api/routers/backtest.py` مقدار `timeout_planned_min` را در تاریخچه برمی‌گرداند؛ `frontend/src/components/backtest/SignalHistory.tsx` شمارش معکوس را از مقدار ذخیره‌شده می‌خواند و علت `نقض ساختار` را نشان می‌دهد.
+- Scalp و ضرایب ATR/SL/TP تغییر نکرده‌اند؛ این تغییرات درخواست OHLCV اضافه ندارند و فقط از کندل‌های موجود استفاده می‌کنند.
+
+
 
 ## تغییرات معماری ثبت‌شده در 2026-12-27
 
