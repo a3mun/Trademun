@@ -10,6 +10,34 @@ def setup_function():
     scheduler_worker._quote_worker_last_error_at = None
 
 
+def test_scheduler_quote_feed_is_active_only_while_positions_exist(monkeypatch):
+    from core import nobitex_ws
+
+    class FakeThread:
+        def is_alive(self):
+            return True
+
+    monkeypatch.setattr(scheduler_worker, "_ws_thread", FakeThread())
+    starts = []
+    stops = []
+    monkeypatch.setattr(
+        scheduler_worker, "_ensure_nobitex_ws_thread",
+        lambda: starts.append(True) or True,
+    )
+    monkeypatch.setattr(
+        nobitex_ws, "stop_nobitex_ws_background_thread",
+        lambda timeout: stops.append(timeout) or True,
+    )
+
+    assert scheduler_worker._sync_nobitex_ws_feed(2) is True
+    assert starts == [True]
+    assert stops == []
+
+    assert scheduler_worker._sync_nobitex_ws_feed(0) is True
+    assert stops == [2.0]
+    assert scheduler_worker._ws_thread is None
+
+
 def test_quote_worker_summary_is_rate_limited_to_once_per_five_minutes():
     quiet = {"fills": 0, "closed_positions": 0, "errors": 0}
 
