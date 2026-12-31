@@ -276,10 +276,11 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
         def is_alive(self):
             return True
 
+    ws_start_calls = []
     monkeypatch.setattr(
         nobitex_ws,
         "start_nobitex_ws_background_thread",
-        lambda: FakeWsThread(),
+        lambda **kwargs: ws_start_calls.append(kwargs) or FakeWsThread(),
     )
     monkeypatch.setattr(
         nobitex_ws,
@@ -295,6 +296,7 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
 
     assert exc.value.code == 128 + signal.SIGTERM
     assert __import__("signal").getsignal(__import__("signal").SIGTERM) is previous_sigterm_handler
+    assert ws_start_calls == []  # Scheduler must not open a feed before discovering open positions.
     assert captured["scheduler_shutdown"] is True
     assert "trading_bot_paper_position_manager" in captured["jobs"]
     assert "trading_bot_paper_quote_exit_manager" in captured["jobs"]
