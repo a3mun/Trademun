@@ -156,11 +156,20 @@ def _validate_oco_pair_response(
     for raw in raw_orders:
         if not isinstance(raw, dict):
             raise MainOcoPlanningError("oco_exchange_pair_invalid")
-        order_id = raw.get("id")
-        pair_id = raw.get("pairId")
+        raw_order_id = raw.get("id")
+        raw_pair_id = raw.get("pairId")
+        if isinstance(raw_order_id, bool) or isinstance(raw_pair_id, bool):
+            raise MainOcoPlanningError("oco_exchange_pair_ids_invalid")
+        try:
+            order_id = int(str(raw_order_id))
+            pair_id = int(str(raw_pair_id))
+        except (TypeError, ValueError):
+            raise MainOcoPlanningError("oco_exchange_pair_ids_invalid") from None
         if (
-            isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0
-            or isinstance(pair_id, bool) or not isinstance(pair_id, int) or pair_id <= 0
+            order_id <= 0
+            or pair_id <= 0
+            or str(order_id) != str(raw_order_id)
+            or str(pair_id) != str(raw_pair_id)
         ):
             raise MainOcoPlanningError("oco_exchange_pair_ids_invalid")
         try:
