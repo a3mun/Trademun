@@ -24,10 +24,48 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
 import MainOrderDryRunModal from "./MainOrderDryRunModal";
-import RiskProfileSlider, { type RiskProfileId } from "./RiskProfileSlider";
+import RiskProfileSlider, { clampRiskPerTradePct, type RiskProfileId } from "./RiskProfileSlider";
 import ExternalPositionCloseDialog, { type ExternalNobitexPosition, type ExternalPositionCloseQuote } from "./ExternalPositionCloseDialog";
 import type { MainDryRunPreflightSummary } from "./MainOrderDryRunModal";
 import { api } from "@/lib/api";
+
+function formatJalaliTehran(raw?: string | null): string {
+  if (!raw) return "—";
+  try {
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return String(raw);
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      timeZone: "Asia/Tehran",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(dt);
+  } catch {
+    return String(raw);
+  }
+}
+
+function formatTradeDuration(openedRaw?: string | null, closedRaw?: string | null): string {
+  if (!openedRaw || !closedRaw) return "—";
+  try {
+    const start = new Date(openedRaw).getTime();
+    const end = new Date(closedRaw).getTime();
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "—";
+    const totalMinutes = Math.floor((end - start) / 60_000);
+    if (totalMinutes < 60) return `${totalMinutes}د`;
+    const totalHours = Math.floor(totalMinutes / 60);
+    const remMin = totalMinutes % 60;
+    if (totalHours < 24) return remMin > 0 ? `${totalHours}س ${remMin}د` : `${totalHours}س`;
+    const days = Math.floor(totalHours / 24);
+    const remHours = totalHours % 24;
+    return remHours > 0 ? `${days}روز ${remHours}س` : `${days}روز`;
+  } catch {
+    return "—";
+  }
+}
 const NOBITEX_SYMBOL_MAP: Record<string, string> = {
   BITCOINTETHER: "BTC/USDT",
   ETHEREUMTETHER: "ETH/USDT",
@@ -221,7 +259,45 @@ type PaperPositionRow = {
   paper_fee_rate?: string | null;
   paper_exit_slippage_rate?: string | null;
   opened_at?: string | null;
-  closed_at?: string | null;
+  import { api } from "@/lib/api";
+
+function formatJalaliTehran(raw?: string | null): string {
+  if (!raw) return "—";
+  try {
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return String(raw);
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      timeZone: "Asia/Tehran",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(dt);
+  } catch {
+    return String(raw);
+  }
+}
+
+function formatTradeDuration(openedRaw?: string | null, closedRaw?: string | null): string {
+  if (!openedRaw || !closedRaw) return "—";
+  try {
+    const start = new Date(openedRaw).getTime();
+    const end = new Date(closedRaw).getTime();
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "—";
+    const totalMinutes = Math.floor((end - start) / 60_000);
+    if (totalMinutes < 60) return `${totalMinutes}د`;
+    const totalHours = Math.floor(totalMinutes / 60);
+    const remMin = totalMinutes % 60;
+    if (totalHours < 24) return remMin > 0 ? `${totalHours}س ${remMin}د` : `${totalHours}س`;
+    const days = Math.floor(totalHours / 24);
+    const remHours = totalHours % 24;
+    return remHours > 0 ? `${days}روز ${remHours}س` : `${days}روز`;
+  } catch {
+    return "—";
+  }
+}
   duration_seconds?: number | null;
   duration_hours?: string | null;
   renewal_periods_elapsed?: number | null;
@@ -1257,7 +1333,7 @@ export function TradingBotPanel() {
   const [mainEntrySubmitting, setMainEntrySubmitting] = useState(false);
   const mainEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [mainOpenOrders, setMainOpenOrders] = useState<Array<{ order_id?: string | number | null; symbol?: string; side?: string; type?: string; price?: string; amount?: string; matched_amount?: string; status?: string; created_at?: string | null; }>>([]);
-  const [mainTradeHistory, setMainTradeHistory] = useState<Array<{ position_id?: string | number | null; symbol?: string; side?: string; leverage?: string; entry_price?: string; exit_price?: string; amount?: string; collateral?: string; realized_pnl?: string; is_estimated_pnl?: boolean; status?: string; closed_at?: string | null; }>>([]); const [tradeFilterNowMs, setTradeFilterNowMs] = useState<number>(0); const filteredMainTradeHistory = useMemo(() => { if (tradeHistoryFilter === "all" || tradeFilterNowMs === 0) return mainTradeHistory; const todayStart = new Date(tradeFilterNowMs); todayStart.setHours(0, 0, 0, 0); const cutoff = tradeHistoryFilter === "today" ? todayStart.getTime() : tradeHistoryFilter === "month" ? tradeFilterNowMs - 30 * 24 * 60 * 60 * 1000 : tradeFilterNowMs - 7 * 24 * 60 * 60 * 1000; return mainTradeHistory.filter((trade) => { if (!trade.closed_at) return false; const ts = new Date(trade.closed_at).getTime(); return Number.isFinite(ts) && ts >= cutoff; }); }, [mainTradeHistory, tradeHistoryFilter, tradeFilterNowMs]); const tradeHistoryFilteredPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade) => { const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory]); const tradeHistorySelectedPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade, idx) => { const rowId = String(trade.position_id ?? idx); if (!selectedTradeIds.includes(rowId)) return sum; const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory, selectedTradeIds]); const allFilteredTradesSelected = filteredMainTradeHistory.length > 0 && filteredMainTradeHistory.every((trade, idx) => selectedTradeIds.includes(String(trade.position_id ?? idx)));
+  const [mainTradeHistory, setMainTradeHistory] = useState<Array<{ position_id?: string | number | null; symbol?: string; side?: string; leverage?: string; entry_price?: string; exit_price?: string; amount?: string; collateral?: string; realized_pnl?: string; is_estimated_pnl?: boolean; status?: string; opened_at?: string | null; closed_at?: string | null; }>>([]); const [tradeFilterNowMs, setTradeFilterNowMs] = useState<number>(0); const filteredMainTradeHistory = useMemo(() => { if (tradeHistoryFilter === "all" || tradeFilterNowMs === 0) return mainTradeHistory; const todayStart = new Date(tradeFilterNowMs); todayStart.setHours(0, 0, 0, 0); const cutoff = tradeHistoryFilter === "today" ? todayStart.getTime() : tradeHistoryFilter === "month" ? tradeFilterNowMs - 30 * 24 * 60 * 60 * 1000 : tradeFilterNowMs - 7 * 24 * 60 * 60 * 1000; return mainTradeHistory.filter((trade) => { if (!trade.closed_at) return false; const ts = new Date(trade.closed_at).getTime(); return Number.isFinite(ts) && ts >= cutoff; }); }, [mainTradeHistory, tradeHistoryFilter, tradeFilterNowMs]); const tradeHistoryFilteredPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade) => { const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory]); const tradeHistorySelectedPnl = useMemo(() => filteredMainTradeHistory.reduce((sum, trade, idx) => { const rowId = String(trade.position_id ?? idx); if (!selectedTradeIds.includes(rowId)) return sum; const v = Number(trade.realized_pnl); return Number.isFinite(v) ? sum + v : sum; }, 0), [filteredMainTradeHistory, selectedTradeIds]); const allFilteredTradesSelected = filteredMainTradeHistory.length > 0 && filteredMainTradeHistory.every((trade, idx) => selectedTradeIds.includes(String(trade.position_id ?? idx)));
   const [mainReportsScope, setMainReportsScope] = useState<"bot" | "nobitex">("bot");
   const [selectedMainCandidate, setSelectedMainCandidate] = useState<MainOpportunityCandidate | null>(null);
 
@@ -3700,7 +3776,7 @@ export function TradingBotPanel() {
                         <th className="py-2 px-2 font-medium">خروج</th>
                         <th className="py-2 px-2 font-medium">حجم</th>
                         <th className="py-2 px-2 font-medium">سود/زیان</th>
-                        <th className="py-2 px-2 font-medium whitespace-nowrap">تاریخ بسته‌شدن</th><th className="py-2 pr-2 font-medium">وضعیت</th>
+                        <th className="py-2 px-2 font-medium whitespace-nowrap">تاریخ بازشدن</th><th className="py-2 px-2 font-medium whitespace-nowrap">مدت</th><th className="py-2 px-2 font-medium whitespace-nowrap">تاریخ بسته‌شدن</th><th className="py-2 pr-2 font-medium">وضعیت</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.05]">
@@ -3726,7 +3802,7 @@ export function TradingBotPanel() {
                             <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{formatOrderPrice(trade.exit_price)}</td>
                             <td className="py-2 px-2 font-mono tabular-nums text-slate-200" dir="ltr">{trade.amount && String(trade.amount).trim() !== "" ? trade.amount : "—"}</td>
                             <td className={`py-2 px-2 font-mono tabular-nums ${pnlCls}`} dir="ltr">{hasPnl ? (<>{trade.is_estimated_pnl === true ? <span className="text-slate-400">≈ </span> : null}{rawPnl}</>) : "—"}</td>
-                            <td className="py-2 px-2 whitespace-nowrap font-mono text-[10px] tabular-nums text-slate-400" dir="ltr">{trade.closed_at ? String(trade.closed_at).replace("T", " ").slice(0, 16) : "—"}</td><td className="py-2 pr-2 whitespace-nowrap"><span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span></td>
+                            <td className="py-2 px-2 whitespace-nowrap text-[11px] tabular-nums text-slate-300" dir="ltr">{formatJalaliTehran(trade.opened_at)}</td><td className="py-2 px-2 whitespace-nowrap text-[11px] tabular-nums text-slate-300">{formatTradeDuration(trade.opened_at, trade.closed_at)}</td><td className="py-2 px-2 whitespace-nowrap text-[11px] tabular-nums text-slate-300" dir="ltr">{formatJalaliTehran(trade.closed_at)}</td><td className="py-2 pr-2 whitespace-nowrap"><span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span></td>
                           </tr>
                         );
                       })}
@@ -3879,6 +3955,7 @@ export function TradingBotPanel() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span>
               <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
+              <Button size="sm" data-bot-action="main-settings-top-save" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainDirty}>{mainSettingsSaving ? "در حال ذخیره..." : "ذخیره تنظیمات"}</Button>
             </div>
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
@@ -3923,6 +4000,7 @@ export function TradingBotPanel() {
               advancedSaving={mainSettingsSaving}
               onAutoLeverageChange={setMainAutoLeverage}
               leverageStep={Number(mainSettingsDraft.max_leverage) || 5}
+              maxConcurrentPositions={Number(mainSettingsDraft.max_concurrent_positions) || 4}
               onChange={(profile, preset) =>
                 setMainSettingsDraft((v) =>
                   v
@@ -3930,7 +4008,7 @@ export function TradingBotPanel() {
                         ...v,
                         risk_profile: fromRiskProfileId(profile),
                         max_leverage: preset.maxLeverage,
-                        risk_per_trade_pct: String(preset.riskPerTradePct),
+                        risk_per_trade_pct: String(clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, Number(v.max_concurrent_positions) || 4)),
                         max_daily_loss_pct: String(preset.maxDailyLossPct),
                         risk_acknowledged: profile === "aggressive" ? false : v.risk_acknowledged,
                       }
@@ -3971,7 +4049,7 @@ export function TradingBotPanel() {
               <select value={mainSettingsDraft.max_daily_trades} onChange={(e)=>setMainSettingsDraft(v=>v?({...v,max_daily_trades:Number(e.target.value)}):v)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-sm text-white" dir="ltr">{Array.from({length:15},(_,i)=>i+1).map(value=><option key={value} value={value}>{value}</option>)}</select>
             </label></div>
             </RiskProfileSlider>
-            {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100 sm:col-span-2"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
+            {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs leading-6 text-rose-100 sm:col-span-2"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p></div>
               <div className="mt-2 grid grid-cols-1 items-start gap-2 lg:grid-cols-3">
@@ -4640,12 +4718,13 @@ export function TradingBotPanel() {
                   advancedSaving={paperLoading}
                   onAutoLeverageChange={setPaperAutoLeverage}
                   leverageStep={Number(paperRiskDraft.max_leverage) || 5}
+              maxConcurrentPositions={Number(paperRiskDraft.max_concurrent_positions) || 4}
                   onChange={(profile, preset) =>
                     setPaperRiskDraft((v) => ({
                       ...v,
                       risk_profile: fromRiskProfileId(profile),
                       max_leverage: preset.maxLeverage,
-                      risk_per_trade_pct: String(preset.riskPerTradePct),
+                      risk_per_trade_pct: String(clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, Number(v.max_concurrent_positions) || 4)),
                       max_daily_loss_pct: String(preset.maxDailyLossPct),
                       risk_acknowledged: profile === "aggressive" ? false : v.risk_acknowledged,
                     }))
@@ -4705,7 +4784,7 @@ export function TradingBotPanel() {
                 </div>
                 </RiskProfileSlider>
                 {paperRiskDraft.risk_profile === "high_leverage" && (
-                  <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100">
+                  <label className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs leading-6 text-rose-100">
                     <input type="checkbox" checked={paperRiskDraft.risk_acknowledged} onChange={(event) => setPaperRiskDraft((current) => ({ ...current, risk_acknowledged: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
                     <span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. ربات بازار را پایش و فرصت‌ها را رتبه‌بندی می‌کند؛ تغییر ناگهانی شرایط بازار، لغزش قیمت، کمبود نقدشوندگی یا خروج بازار از الگوی تحلیلی می‌تواند زیان سنگین یا از دست رفتن کل وجه تضمین ایجاد کند. سود تضمین نمی‌شود.</span>
                   </label>
