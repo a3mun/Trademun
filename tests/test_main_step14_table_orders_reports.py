@@ -114,7 +114,7 @@ def test_main_order_ledger_list_is_paginated_and_redacts_raw_payloads(monkeypatc
     assert data["next_offset"] == 11
     assert data["has_more"] is True
     assert data["execution_authorized"] is False
-    assert data["live_order_submitted"] is False
+    assert data["read_only"] is True
     assert data["orders"][0]["ledger_order_id"] == 55
     assert data["orders"][0]["exit_protection"][0] == {
         "target": "TP1",
