@@ -325,3 +325,152 @@ def test_short_oco_position_snapshot_requires_reserved_quote_asset():
             oco_pairs=persisted_oco_pairs(),
         )
 
+
+
+
+def test_oco_cancel_requests_only_one_member_and_verifies_both_members_afterward():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    states = {7101: "Active", 7102: "Inactive"}
+    cancel_calls = []
+    read_calls = []
+
+    def read_order(order_id):
+        read_calls.append(order_id)
+        return {"id": order_id, "status": states[order_id]}
+
+    def cancel_order(order_id):
+        cancel_calls.append(order_id)
+        states[7101] = "Canceled"
+        states[7102] = "Canceled"
+        return {"status": "ok", "order": {"id": order_id, "status": "Canceled"}}
+
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7101, 7102], read_order=read_order, cancel_order=cancel_order,
+    )
+
+    assert result["outcome"] == "canceled"
+    assert result["cancel_requested_order_id"] == 7101
+    assert result["cancel_response_verified"] is True
+    assert result["after"] == {"7101": "canceled", "7102": "canceled"}
+    assert cancel_calls == [7101]
+    assert read_calls == [7101, 7102, 7101, 7102]
+
+
+def test_oco_cancel_does_not_send_write_when_pair_is_already_canceled():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    cancel_calls = []
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7201, 7202],
+        read_order=lambda order_id: {"id": order_id, "status": "Canceled"},
+        cancel_order=lambda order_id: cancel_calls.append(order_id),
+    )
+
+    assert result["outcome"] == "canceled"
+    assert result["cancel_requested_order_id"] is None
+    assert cancel_calls == []
+
+
+def test_oco_cancel_does_not_cancel_or_replace_a_pair_with_an_executed_leg():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    cancel_calls = []
+    statuses = {7301: "Done", 7302: "Canceled"}
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7301, 7302],
+        read_order=lambda order_id: {"id": order_id, "status": statuses[order_id]},
+        cancel_order=lambda order_id: cancel_calls.append(order_id),
+    )
+
+    assert result["outcome"] == "executed_unverified"
+    assert result["cancel_requested_order_id"] is None
+    assert cancel_calls == []
+
+
+def test_oco_cancel_fails_closed_on_mixed_terminal_and_open_pair():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    cancel_calls = []
+    statuses = {7401: "Canceled", 7402: "Active"}
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7401, 7402],
+        read_order=lambda order_id: {"id": order_id, "status": statuses[order_id]},
+        cancel_order=lambda order_id: cancel_calls.append(order_id),
+    )
+
+    assert result["outcome"] == "reconciliation_required"
+    assert result["cancel_requested_order_id"] is None
+    assert cancel_calls == []
+
+
+def test_oco_cancel_recovers_after_write_timeout_by_reading_both_exact_ids():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    states = {7501: "Active", 7502: "Inactive"}
+    calls = []
+
+    def cancel_order(order_id):
+        calls.append(order_id)
+        states[7501] = "Canceled"
+        states[7502] = "Canceled"
+        raise TimeoutError("simulated transport timeout")
+
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7501, 7502],
+        read_order=lambda order_id: {"id": order_id, "status": states[order_id]},
+        cancel_order=cancel_order,
+    )
+
+    assert result["outcome"] == "canceled"
+    assert result["cancel_response_verified"] is False
+    assert calls == [7501]
+
+
+def test_oco_cancel_remains_unresolved_if_exchange_keeps_either_leg_open():
+    from services.trading_bot_main_oco_cancellation import cancel_main_oco_pair_safely
+
+    states = {7601: "Active", 7602: "Inactive"}
+    result = cancel_main_oco_pair_safely(
+        order_ids=[7601, 7602],
+        read_order=lambda order_id: {"id": order_id, "status": states[order_id]},
+        cancel_order=lambda order_id: {
+            "status": "ok", "order": {"id": order_id, "status": "Canceled"},
+        },
+    )
+
+    assert result["outcome"] == "reconciliation_required"
+    assert result["after"] == {"7601": "active", "7602": "inactive"}
+
+
+@pytest.mark.parametrize("order_ids", [
+    [True, 7702], [7701, "07702"], [7701, 7701], [0, 7702], [7701],
+])
+def test_oco_cancel_rejects_noncanonical_or_duplicate_pair_ids_without_callbacks(order_ids):
+    from services.trading_bot_main_oco_cancellation import (
+        MainOcoCancellationError,
+        cancel_main_oco_pair_safely,
+    )
+
+    callbacks = []
+    with pytest.raises(MainOcoCancellationError):
+        cancel_main_oco_pair_safely(
+            order_ids=order_ids,
+            read_order=lambda order_id: callbacks.append(("read", order_id)),
+            cancel_order=lambda order_id: callbacks.append(("cancel", order_id)),
+        )
+    assert callbacks == []
+
+
+def test_oco_cancel_rejects_snapshot_with_different_exact_order_id():
+    from services.trading_bot_main_oco_cancellation import (
+        MainOcoCancellationError,
+        cancel_main_oco_pair_safely,
+    )
+
+    with pytest.raises(MainOcoCancellationError, match="oco_cancel_snapshot_id_mismatch"):
+        cancel_main_oco_pair_safely(
+            order_ids=[7801, 7802],
+            read_order=lambda order_id: {"id": 9999, "status": "Active"},
+            cancel_order=lambda order_id: None,
+        )
