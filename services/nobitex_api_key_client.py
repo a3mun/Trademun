@@ -379,9 +379,16 @@ class NobitexApiKeyClient:
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise NobitexApiKeyError("invalid_order_list")
         for row in rows:
+            raw_row_id = row.get("id")
+            if isinstance(raw_row_id, bool) or raw_row_id is None:
+                continue
             try:
-                row_id = int(row.get("id"))
-            except (TypeError, ValueError):
+                row_id = int(raw_row_id)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            # Exchange identifiers must be canonical positive integers. Avoid
+            # accepting floats or padded strings through int() coercion.
+            if str(raw_row_id).strip() != str(row_id) or row_id <= 0:
                 continue
             if row_id == order_id:
                 if str(row.get("tradeType") or "").strip().lower() != "margin":
