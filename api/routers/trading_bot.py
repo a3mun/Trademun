@@ -1785,10 +1785,13 @@ def reconcile_main_order_oco(
     request: Request,
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
+    *,
+    enforce_rate_limits: bool = True,
 ):
     """Read all six persisted OCO orders and verify their reservation against the exact Position snapshot."""
-    rate_limit_for(request, "trading_bot_main_oco_reconcile_ip", limit=3, window_sec=3600)
-    rate_limit_user(request, "trading_bot_main_oco_reconcile_user", user.id, limit=1, window_sec=60)
+    if enforce_rate_limits:
+        rate_limit_for(request, "trading_bot_main_oco_reconcile_ip", limit=3, window_sec=3600)
+        rate_limit_user(request, "trading_bot_main_oco_reconcile_user", user.id, limit=1, window_sec=60)
     try:
         order = get_user_main_order(session, order_id=order_id, user_id=user.id)
     except MainOrderLedgerError as exc:
@@ -6038,6 +6041,7 @@ def main_manual_entry(
                 request,
                 user,
                 session,
+                enforce_rate_limits=False,
             )
             refreshed_order = get_user_main_order(
                 session,
