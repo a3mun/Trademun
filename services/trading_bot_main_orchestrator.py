@@ -450,6 +450,72 @@ def run_manual_entry_cycle(
             "audit_events": audit_events,
         }
 
+    try:
+        if fetch_current_price_fn is None:
+            raise MainOcoPlanningError("oco_live_price_revalidation_unavailable")
+        current_positions = fetch_positions_fn()
+        if not isinstance(current_positions, list):
+            raise MainOcoPlanningError("oco_position_snapshot_unavailable")
+        matched_position_rows = [
+            item for item in current_positions
+            if isinstance(item, dict)
+            and not isinstance(item.get("id"), bool)
+            and str(item.get("id")) == str(reconciliation.get("position_id"))
+        ]
+        if len(matched_position_rows) != 1:
+            raise MainOcoPlanningError("oco_position_snapshot_not_unique")
+        actual_position = matched_position_rows[0]
+        expected_side = "buy" if direction == "long" else "sell"
+        if (
+            str(actual_position.get("side") or "").strip().lower() != expected_side
+            or str(actual_position.get("status") or "").strip().lower() != "open"
+        ):
+            raise MainOcoPlanningError("oco_position_identity_mismatch")
+        actual_liability = Decimal(str(actual_position.get("liability")))
+        actual_reserved = Decimal(str(actual_position.get("liabilityInOrder", "0")))
+        if (
+            not actual_liability.is_finite()
+            or actual_liability <= 0
+            or not actual_reserved.is_finite()
+            or actual_reserved < 0
+        ):
+            raise MainOcoPlanningError("oco_position_liability_invalid")
+        refreshed_oco_kwargs = dict(oco_plan_kwargs)
+        refreshed_oco_kwargs["position_liability"] = format(actual_liability, "f")
+        refreshed_oco_kwargs["liability_in_order"] = format(actual_reserved, "f")
+        refreshed_oco_kwargs["current_price"] = fetch_current_price_fn()
+        planned_oco = build_main_tp_oco_plan(**refreshed_oco_kwargs)
+        record(
+            "oco_plan_revalidated",
+            status="planned",
+            metadata={
+                "position_id": reconciliation.get("position_id"),
+                "position_liability": format(actual_liability, "f"),
+                "leg_count": len(planned_oco),
+            },
+        )
+    except Exception as exc:
+        code = _extract_error_code(exc)
+        record(
+            "oco_plan_revalidation_halted",
+            status="oco_leg_submit_halted",
+            blocker=code,
+            metadata={"target_index": "1"},
+        )
+        return {
+            "status": "oco_leg_submit_halted",
+            "blocker": code,
+            "failed_target_index": "1",
+            "requires_manual_reconciliation": True,
+            "order_submitted": True,
+            "exchange_order_id": exchange_order_id,
+            "place_protective_oco": True,
+            "reconciliation": reconciliation,
+            "oco_plan": planned_oco,
+            "submitted_oco_legs": [],
+            "audit_events": audit_events,
+        }
+
     if submit_oco_leg_fn is None:
         return {
             "status": "oco_plan_ready",
