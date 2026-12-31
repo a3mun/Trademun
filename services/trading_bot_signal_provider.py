@@ -183,6 +183,10 @@ def analyze_bot_symbol(
             continue
 
         direction = str(result.get("direction") or "neutral").lower()
+        if direction not in SUPPORTED_DIRECTIONS:
+            rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
+            continue
+
         raw_confidence = result.get("trade_quality_score", result.get("confidence", 0))
         if (
             isinstance(raw_confidence, bool)
@@ -233,9 +237,6 @@ def analyze_bot_symbol(
         take_profit = result.get("tp")
         rr_net = result.get("rr_net")
         rr_gross = result.get("rr_gross", result.get("rr"))
-        if direction not in SUPPORTED_DIRECTIONS:
-            rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
-            continue
         if not all(_is_finite_positive_number(v) for v in (price, stop_loss, take_profit)):
             rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels", "engine": _engine_diagnostic(result)})
             continue
