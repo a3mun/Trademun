@@ -128,12 +128,8 @@ def test_unresolved_main_order_gate_blocks_only_nonterminal_lifecycles(db_sessio
     )
     db_session.commit()
 
-    mark_main_order_submitted(
-        db_session,
-        order_id=pending.id,
-        user_id=1,
-        exchange_order_id=88001,
-    )
+    pending.state = "submitted"
+    db_session.add(pending)
     db_session.commit()
 
     assert has_unresolved_user_main_orders(db_session, user_id=1) is True
