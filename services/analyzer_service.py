@@ -26,10 +26,9 @@ from core.analyzer import (
     build_checklist_weighted,
     compute_fear_greed,
     _confidence_tier,
-    _determine_signal,
 )
 from core.contracts import Signal as SigEnum, TF_NAMES, get_signal_timeout
-from core.strategies import get_min_confidence, get_strategy_timeout
+from core.strategies import get_strategy_timeout
 
 from services.cache import (
     analysis_cache,
@@ -1147,30 +1146,26 @@ def _apply_multi_tf_quality_scores(
     main_tf: str | None = None,
 ) -> dict:
     """
-    Apply one shared Swing alignment adjustment after all selected timeframe
-    analyses are available. This is in-memory only; it never fetches candles.
+    Attach Swing timeframe-alignment metadata without changing signal criteria.
+
+    The analyzer's original confidence, signal and trade plan remain authoritative.
+    The bot may apply multi_tf_ok as a separate, stricter eligibility gate.
     """
     strategy = str(strategy or "swing").strip().lower()
     if not isinstance(results, dict) or strategy != "swing":
         return results
 
-    # Use immutable pre-adjustment signals so results do not depend on dict
-    # insertion order or on which timeframe the user requested as primary.
     base_signals = {
         tf: item.get("signal", "")
         for tf, item in results.items()
         if isinstance(item, dict)
     }
 
-    for tf in list(results):
-        item = results.get(tf)
+    for tf, item in results.items():
         if not isinstance(item, dict):
             continue
 
-        raw_direction = item.get("direction")
-        if raw_direction is None:
-            continue
-        direction = str(raw_direction).lower()
+        direction = str(item.get("direction") or "").lower()
         if direction not in {"long", "short"}:
             item["multi_tf_ok"] = True
             item["multi_tf_info"] = "بدون جهت قابل‌مقایسه"
@@ -1190,6 +1185,24 @@ def _apply_multi_tf_quality_scores(
                 continue
             higher_results.append((higher_tf, higher))
 
+        if not higher_results:
+            item["multi_tf_ok"] = True
+            item["multi_tf_info"] = "بدون تایم‌فریم بالاتر"
+        else:
+            confirms = 0
+            for higher_tf, higher in higher_results:
+                higher_signal = base_signals.get(higher_tf, higher.get("signal", ""))
+                if (
+                    direction == "long" and SigEnum.is_long(higher_signal)
+                ) or (
+                    direction == "short" and SigEnum.is_short(higher_signal)
+                ):
+                    confirms += 1
+
+            total = len(higher_results)
+            item["multi_tf_ok"] = confirms == total
+            item["multi_tf_info"] = f"تأیید {confirms} از {total} تایم‌فریم بالاتر"
+
         base_score = item.get(
             "trade_quality_score_base",
             item.get("trade_quality_score", item.get("confidence", 0)),
@@ -1200,93 +1213,19 @@ def _apply_multi_tf_quality_scores(
             or not math.isfinite(float(base_score))
         ):
             continue
+
         base_score = max(0, min(100, int(base_score)))
         item["trade_quality_score_base"] = base_score
-
-        if not higher_results:
-            item["multi_tf_ok"] = True
-            item["multi_tf_info"] = "بدون تایم‌فریم بالاتر"
-            item["trade_quality_score"] = base_score
-            item["confidence"] = base_score
-            item["confidence_tier"] = _confidence_tier(base_score)
-            continue
-
-        confirms = 0
-        for higher_tf, higher in higher_results:
-            higher_signal = base_signals.get(higher_tf, higher.get("signal", ""))
-            if (
-                direction == "long" and SigEnum.is_long(higher_signal)
-            ) or (
-                direction == "short" and SigEnum.is_short(higher_signal)
-            ):
-                confirms += 1
-
-        total = len(higher_results)
-        multi_tf_ok = confirms == total
-        if multi_tf_ok:
-            multiplier = 1.15
-        elif confirms >= total / 2:
-            multiplier = 1.08 * 0.9
-        elif confirms == 0:
-            multiplier = 0.75 * 0.9
-        else:
-            multiplier = 0.9
-
-        multi_tf_info = f"تأیید {confirms} از {total} تایم‌فریم بالاتر"
-        item["multi_tf_ok"] = multi_tf_ok
-        item["multi_tf_info"] = multi_tf_info
-
-        # Do not promote a neutral/forming signal into an active trade solely
-        # because higher timeframes agree. Positive alignment only strengthens
-        # an already directional signal; penalties can demote it.
-        was_directional = SigEnum.is_directional(item.get("signal", ""))
-        adjusted_score = (
-            max(0, min(100, int(base_score * multiplier)))
-            if was_directional
-            else base_score
+        item["trade_quality_score"] = base_score
+        item["confidence"] = base_score
+        item["confidence_tier"] = _confidence_tier(base_score)
+        item["is_golden"] = (
+            base_score >= 85 and SigEnum.is_directional(item.get("signal", ""))
         )
-        item["trade_quality_score"] = adjusted_score
-        item["confidence"] = adjusted_score
-        item["confidence_tier"] = _confidence_tier(adjusted_score)
-
-        if was_directional:
-            risk_profile = str(item.get("risk_profile") or "aggressive")
-            market_type = str(item.get("market_type") or "futures")
-            signal, explanation, action_fa = _determine_signal(
-                direction=direction,
-                confidence=adjusted_score,
-                tier=item["confidence_tier"],
-                min_conf=get_min_confidence(strategy, risk_profile),
-                tf_name=tf,
-                is_boring=bool(item.get("is_boring_market", False)),
-                allow_short=bool(item.get("allow_short", True)),
-                market_type=market_type,
-                strategy=strategy,
-            )
-            item["signal"] = signal
-            item["explanation"] = explanation
-            item["action_fa"] = action_fa
-            item["is_golden"] = adjusted_score >= 85 and SigEnum.is_directional(signal)
-
-            if not SigEnum.is_directional(signal):
-                for field in (
-                    "sl", "tp", "rr", "tp_levels", "rr_gross", "rr_net",
-                    "fee_pct", "round_trip_cost_pct", "fee_ratio",
-                    "breakeven_pct", "sl_tp_type", "execution_cost",
-                    "sl_tp_scaled", "scale_factor", "scale_reason",
-                    "original_sl", "original_tp", "rr_decay_pct",
-                    "suggested_entry", "suggested_entry_method",
-                    "suggested_entry_distance_pct",
-                ):
-                    item[field] = None
-                item["is_worthwhile"] = False
-                item["timeframe_viable"] = False
-                item["is_golden"] = False
 
     if main_tf in results and isinstance(results.get(main_tf), dict):
         results[main_tf]["checklist"] = checklist(results, main_tf, strategy)
     return results
-
 
 def fear_greed(ticker, source="nobitex"):
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
