@@ -1549,15 +1549,15 @@ export function TradingBotPanel() {
 
   const paperRiskDraftDirty = !paperRiskSettingsPersisted || !paperRiskSettings
     || paperRiskDraft.risk_profile !== paperRiskSettings.risk_profile
-    || paperRiskDraft.allocation_usdt !== paperRiskSettings.allocation_usdt
-    || paperRiskDraft.max_margin_per_trade_usdt !== paperRiskSettings.max_margin_per_trade_usdt
-    || paperRiskDraft.max_margin_per_trade_pct !== paperRiskSettings.max_margin_per_trade_pct
+    || Number(paperRiskDraft.allocation_usdt) !== Number(paperRiskSettings.allocation_usdt)
+    || Number(paperRiskDraft.max_margin_per_trade_usdt) !== Number(paperRiskSettings.max_margin_per_trade_usdt)
+    || (paperRiskDraft.max_margin_per_trade_pct === null || paperRiskSettings.max_margin_per_trade_pct === null ? paperRiskDraft.max_margin_per_trade_pct !== paperRiskSettings.max_margin_per_trade_pct : Number(paperRiskDraft.max_margin_per_trade_pct) !== Number(paperRiskSettings.max_margin_per_trade_pct))
     || paperRiskDraft.max_margin_per_trade_mode !== paperRiskSettings.max_margin_per_trade_mode
-    || paperRiskDraft.risk_per_trade_pct !== paperRiskSettings.risk_per_trade_pct
-    || paperRiskDraft.max_daily_loss_pct !== paperRiskSettings.max_daily_loss_pct
-    || paperRiskDraft.max_concurrent_positions !== paperRiskSettings.max_concurrent_positions
-    || paperRiskDraft.max_daily_trades !== paperRiskSettings.max_daily_trades
-    || paperRiskDraft.max_leverage !== paperRiskSettings.max_leverage
+    || Number(paperRiskDraft.risk_per_trade_pct) !== Number(paperRiskSettings.risk_per_trade_pct)
+    || Number(paperRiskDraft.max_daily_loss_pct) !== Number(paperRiskSettings.max_daily_loss_pct)
+    || Number(paperRiskDraft.max_concurrent_positions) !== Number(paperRiskSettings.max_concurrent_positions)
+    || Number(paperRiskDraft.max_daily_trades) !== Number(paperRiskSettings.max_daily_trades)
+    || Number(paperRiskDraft.max_leverage) !== Number(paperRiskSettings.max_leverage)
     || paperRiskDraft.risk_acknowledged !== paperRiskSettings.risk_acknowledged
     || paperRiskDraft.risk_disclaimer_accepted !== paperRiskSettings.risk_disclaimer_accepted
     || paperRiskDraft.move_stop_to_breakeven_after_tp1 !== paperRiskSettings.move_stop_to_breakeven_after_tp1;
@@ -1778,8 +1778,8 @@ export function TradingBotPanel() {
     }
   };
 
-  const saveMainSettings = async () => {
-    if (!token || !mainSettingsDraft || mainSettingsSaving) return;
+  const saveMainSettings = async (): Promise<boolean> => {
+    if (!token || !mainSettingsDraft || mainSettingsSaving) return false;
     if (!mainSettingsDraftDirty && mainAutoLeverageDirty) {
       try {
         window.localStorage.setItem("trademun_main_auto_leverage", String(mainAutoLeverage));
@@ -1787,24 +1787,24 @@ export function TradingBotPanel() {
         // Ignore storage access errors
       }
       setSavedMainAutoLeverage(mainAutoLeverage);
-      setNotice("تنظیمات اهرم خودکار معاملات اصلی ذخیره شد.");
+      setNotice("تنظیمات اهرم خودکار معاملات اصلی ذخیره شد."); return true;
       return;
     }
     const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5.5] : [6, 10];
     const integerLimitsValid = Number.isFinite(Number(mainSettingsDraft.max_leverage)) && Math.abs(Number(mainSettingsDraft.max_leverage) * 2 - Math.round(Number(mainSettingsDraft.max_leverage) * 2)) < 1e-8 && Number(mainSettingsDraft.max_leverage) >= leverageRange[0] && Number(mainSettingsDraft.max_leverage) <= leverageRange[1]
       && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 8
       && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 15;
-    if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 8 و ورود روزانه 1 تا 15 باشد."); return; }
-    if (mainSettingsDraft.symbols.length < 1 || mainSettingsDraft.symbols.length > 10 || new Set(mainSettingsDraft.symbols).size !== mainSettingsDraft.symbols.length) { setError("برای هماهنگی با اسکن دمو، بین 1 تا 10 نماد یکتا انتخاب کنید."); return; }
-    if (mainSettingsDraft.timeframes.length < 1 || mainSettingsDraft.timeframes.length > 3 || new Set(mainSettingsDraft.timeframes).size !== mainSettingsDraft.timeframes.length) { setError("بین 1 تا 3 بازه زمانی یکتا انتخاب کنید."); return; }
+    if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 8 و ورود روزانه 1 تا 15 باشد."); return false; }
+    if (mainSettingsDraft.symbols.length < 1 || mainSettingsDraft.symbols.length > 10 || new Set(mainSettingsDraft.symbols).size !== mainSettingsDraft.symbols.length) { setError("برای هماهنگی با اسکن دمو، بین 1 تا 10 نماد یکتا انتخاب کنید."); return false; }
+    if (mainSettingsDraft.timeframes.length < 1 || mainSettingsDraft.timeframes.length > 3 || new Set(mainSettingsDraft.timeframes).size !== mainSettingsDraft.timeframes.length) { setError("بین 1 تا 3 بازه زمانی یکتا انتخاب کنید."); return false; }
     const feePct = normalizeRatePercent(mainSettingsDraft.fee_rate, 10);
     const slippagePct = normalizeRatePercent(mainSettingsDraft.slippage_rate, 5);
-    if (feePct === null || slippagePct === null) { setError("کارمزد هر سمت باید بین صفر تا 10٪ و لغزش خروج بین صفر تا 5٪ باشد."); return; }
+    if (feePct === null || slippagePct === null) { setError("کارمزد هر سمت باید بین صفر تا 10٪ و لغزش خروج بین صفر تا 5٪ باشد."); return false; }
     const riskPerTrade = Number(mainSettingsDraft.risk_per_trade_pct);
     const dailyLossLimit = Number(mainSettingsDraft.max_daily_loss_pct);
-    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2.5) { setError("ریسک هر موقعیت اصلی باید بین 0.1 تا 2.5 درصد باشد."); return; }
-    if (!Number.isFinite(dailyLossLimit) || dailyLossLimit < 0.5 || dailyLossLimit > 10 || riskPerTrade * Number(mainSettingsDraft.max_concurrent_positions) > dailyLossLimit) { setError("حد زیان روزانه باید بین 0.5 تا 10 درصد باشد و مجموع ریسک موقعیت‌های هم‌زمان را پوشش دهد."); return; }
-    if (mainSettingsDraft.risk_profile === "high_leverage" && mainSettingsDraft.risk_acknowledged !== true) { setError("برای انتخاب اهرم 6 تا 10، تأیید ریسک اهرم بالا الزامی است."); return; }
+    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2.5) { setError("ریسک هر موقعیت اصلی باید بین 0.1 تا 2.5 درصد باشد."); return false; }
+    if (!Number.isFinite(dailyLossLimit) || dailyLossLimit < 0.5 || dailyLossLimit > 10 || riskPerTrade * Number(mainSettingsDraft.max_concurrent_positions) > dailyLossLimit) { setError("حد زیان روزانه باید بین 0.5 تا 10 درصد باشد و مجموع ریسک موقعیت‌های هم‌زمان را پوشش دهد."); return false; }
+    if (mainSettingsDraft.risk_profile === "high_leverage" && mainSettingsDraft.risk_acknowledged !== true) { setError("برای انتخاب اهرم 6 تا 10، تأیید ریسک اهرم بالا الزامی است."); return false; }
     setMainSettingsSaving(true);
     setError("");
     try {
@@ -1850,9 +1850,9 @@ export function TradingBotPanel() {
         // Ignore storage access errors
       }
       setSavedMainAutoLeverage(mainAutoLeverage);
-      setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ اجرای سفارش فقط با فعال‌بودن مجوز نیمه‌خودکار و تأیید مستقیم شما ممکن است.");
+      setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ اجرای سفارش فقط با فعال‌بودن مجوز نیمه‌خودکار و تأیید مستقیم شما ممکن است."); return true;
     } catch (err) {
-      setError(networkAwareError(err, "ذخیره تنظیمات معاملات اصلی انجام نشد."));
+      setError(networkAwareError(err, "ذخیره تنظیمات معاملات اصلی انجام نشد.")); return false;
     } finally {
       setMainSettingsSaving(false);
     }
@@ -2240,22 +2240,22 @@ export function TradingBotPanel() {
     const paperIntegerLimitsValid = Number.isInteger(Number(paperRiskDraft.max_concurrent_positions)) && Number(paperRiskDraft.max_concurrent_positions) >= 1 && Number(paperRiskDraft.max_concurrent_positions) <= paperMaxConcurrentPositionsLimit
       && Number.isInteger(Number(paperRiskDraft.max_daily_trades)) && Number(paperRiskDraft.max_daily_trades) >= 1 && Number(paperRiskDraft.max_daily_trades) <= paperMaxDailyTradesLimit;
     if (!paperIntegerLimitsValid) { setError(`موقعیت‌های هم‌زمان باید بین 1 تا ${paperMaxConcurrentPositionsLimit} و ورود روزانه بین 1 تا ${paperMaxDailyTradesLimit} باشد.`); return false; }
-    const derivedDailyLossPct = Math.max(0.5, Number(paperRiskDraft.risk_per_trade_pct) * Number(paperRiskDraft.max_concurrent_positions));
-    if (!Number.isFinite(derivedDailyLossPct) || derivedDailyLossPct > 10) { setError("با این ریسک و تعداد موقعیت، سقف زیان لازم از محدودیت 10٪ حساب بیشتر می‌شود. ریسک هر موقعیت یا تعداد موقعیت‌ها را کاهش دهید."); return false; }
+    const rawRisk = Number(paperRiskDraft.risk_per_trade_pct); const rawPositions = Number(paperRiskDraft.max_concurrent_positions); const safeRisk = clampRiskPerTradePct(rawRisk, 10, rawPositions); const derivedDailyLossPct = Math.round(Math.max(0.5, Math.min(10, safeRisk * rawPositions)) * 100) / 100;
+    if (!Number.isFinite(derivedDailyLossPct) || derivedDailyLossPct > 10.0001) { setError("با این ریسک و تعداد موقعیت، سقف زیان لازم از محدودیت 10٪ حساب بیشتر می‌شود. ریسک هر موقعیت یا تعداد موقعیت‌ها را کاهش دهید."); return false; }
     setPaperRiskSaving(true);
     setError("");
     try {
       const marginPayload = paperRiskDraft.max_margin_per_trade_mode === "percentage"
         ? {
             ...paperRiskDraft,
-            max_daily_loss_pct: String(derivedDailyLossPct),
+            risk_per_trade_pct: String(safeRisk), max_daily_loss_pct: String(derivedDailyLossPct),
             max_concurrent_positions: Number(paperRiskDraft.max_concurrent_positions),
             max_daily_trades: Number(paperRiskDraft.max_daily_trades),
             max_margin_per_trade_usdt: (Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100).toFixed(8),
           }
         : {
             ...paperRiskDraft,
-            max_daily_loss_pct: String(derivedDailyLossPct),
+            risk_per_trade_pct: String(safeRisk), max_daily_loss_pct: String(derivedDailyLossPct),
             max_concurrent_positions: Number(paperRiskDraft.max_concurrent_positions),
             max_daily_trades: Number(paperRiskDraft.max_daily_trades),
             max_margin_per_trade_pct: null,
@@ -2270,7 +2270,7 @@ export function TradingBotPanel() {
       setPaperRiskSettings(normalizedSettings);
       setPaperMaxConcurrentPositionsLimit(Math.max(1, Math.min(10, Number(payload.max_allowed_concurrent_positions) || 5)));
       setPaperMaxDailyTradesLimit(Math.max(1, Math.min(20, Number(payload.max_allowed_daily_trades) || 10)));
-      setPaperRiskDraft((current) => ({ ...current, max_daily_loss_pct: normalizedSettings.max_daily_loss_pct, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
+      setPaperRiskDraft({ risk_profile: normalizedSettings.risk_profile, allocation_usdt: normalizedSettings.allocation_usdt, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct, max_margin_per_trade_mode: normalizedSettings.max_margin_per_trade_pct ? "percentage" : "fixed", risk_per_trade_pct: normalizedSettings.risk_per_trade_pct, max_daily_loss_pct: normalizedSettings.max_daily_loss_pct, max_concurrent_positions: normalizedSettings.max_concurrent_positions, max_daily_trades: normalizedSettings.max_daily_trades, max_leverage: normalizedSettings.max_leverage, risk_acknowledged: normalizedSettings.risk_acknowledged, risk_disclaimer_accepted: normalizedSettings.risk_disclaimer_accepted, move_stop_to_breakeven_after_tp1: normalizedSettings.move_stop_to_breakeven_after_tp1 });
       setPaperRiskSettingsPersisted(true);
       setNotice("محدودیت‌های مدیریت ریسک حساب دمو ذخیره شد؛ اجرای خودکار همچنان غیرفعال است.");
       setPaperRiskPreview(null);
@@ -2286,8 +2286,8 @@ export function TradingBotPanel() {
   }, []);
 
   const paperExecutionCostDraftDirty = !paperExecutionCosts
-    || paperExecutionCostDraft.fee_pct !== (Number(paperExecutionCosts.fee_rate) * 100).toString()
-    || paperExecutionCostDraft.exit_slippage_pct !== (Number(paperExecutionCosts.exit_slippage_rate) * 100).toString();
+    || Number(paperExecutionCostDraft.fee_pct) !== Number((Number(paperExecutionCosts.fee_rate) * 100).toFixed(6))
+    || Number(paperExecutionCostDraft.exit_slippage_pct) !== Number((Number(paperExecutionCosts.exit_slippage_rate) * 100).toFixed(6));
   const settingsDirty = paperRiskDraftDirty || paperExecutionCostDraftDirty || opportunitySave?.dirty === true || paperAutoLeverageDirty; const demoDirty = paperSession !== null && paperRiskSettings !== null && paperExecutionCosts !== null && settingsDirty; const mainDirty = mainSettingsDraft !== null && (mainSettingsDraftDirty || mainAutoLeverageDirty); const requestBotTabSwitch = (nextTab: "dashboard" | "settings" | "trading" | "reports" | "guide" | "main") => { if (nextTab === activeBotView) return; const hasUnsaved = activeBotView === "settings" && (activeAccountMode === "main" ? mainDirty : demoDirty); if (hasUnsaved) { setPendingTabSwitch(nextTab); return; } if (nextTab === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(nextTab); };
 
   const discardAllBotSettings = () => {
@@ -2310,27 +2310,27 @@ export function TradingBotPanel() {
     setNotice("تغییرات ذخیره‌نشده کنار گذاشته شد.");
   };
 
-  const saveAllBotSettings = async () => {
-    if (!paperSession || paperSession.status !== "active" || settingsSaving) return;
+  const saveAllBotSettings = async (): Promise<boolean> => {
+    if (!paperSession || paperSession.status !== "active" || settingsSaving) return false;
     setSettingsSaving(true);
     setError("");
     setNotice("");
     try {
       const riskOk = paperRiskDraftDirty ? await savePaperRiskSettings() : true;
-      if (!riskOk) return;
+      if (!riskOk) return false;
       const costsOk = paperExecutionCostDraftDirty ? await savePaperExecutionCosts() : true;
-      if (!costsOk) return;
+      if (!costsOk) return false;
       // Risk and cost settings can be saved independently; preferences are optional
       // when their panel is not mounted (there is no unsaved child draft to persist).
       const preferencesOk = opportunitySave ? (opportunitySave.dirty ? await opportunitySave.save() : true) : true;
-      if (!preferencesOk) return;
+      if (!preferencesOk) return false;
       try {
         window.localStorage.setItem("trademun_paper_auto_leverage", String(paperAutoLeverage));
       } catch {
         // Ignore storage access errors
       }
       setSavedPaperAutoLeverage(paperAutoLeverage);
-      setNotice("همه تنظیمات ریسک، هزینه و پایش با موفقیت ذخیره شدند.");
+      setNotice("همه تنظیمات ریسک، هزینه و پایش با موفقیت ذخیره شدند."); return true;
     } finally {
       setSettingsSaving(false);
     }
@@ -4723,13 +4723,13 @@ export function TradingBotPanel() {
                     <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{paperRiskDraft.risk_per_trade_pct.trim() ? paperRiskDraft.risk_per_trade_pct + "%" : "—"}</b></div>
                       
-                      <input aria-label="ریسک هر موقعیت" type="range" min="0.1" max="2.5" step="0.1" value={Math.min(2.5,Math.max(0.1,Number(paperRiskDraft.risk_per_trade_pct)||1))} onChange={(e) => setPaperRiskDraft((v) => {const risk=Number(e.target.value);return {...v,risk_per_trade_pct:e.target.value,max_daily_loss_pct:String(Math.max(0.5,risk*Number(v.max_concurrent_positions)))};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
-                      <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1.5,2,2.5].map((value) => <button key={value} type="button" aria-pressed={Number(paperRiskDraft.risk_per_trade_pct)===value} onClick={() => setPaperRiskDraft((v) => ({...v,risk_per_trade_pct:String(value),max_daily_loss_pct:String(Math.max(0.5,value*Number(v.max_concurrent_positions)))}))} className={Number(paperRiskDraft.risk_per_trade_pct)===value ? "rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]" : "rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
+                      <input aria-label="ریسک هر موقعیت" type="range" min="0.1" max="2.5" step="0.1" value={Math.min(2.5,Math.max(0.1,Number(paperRiskDraft.risk_per_trade_pct)||1))} onChange={(e) => setPaperRiskDraft((v) => {const safeRisk=clampRiskPerTradePct(Number(e.target.value),10,Number(v.max_concurrent_positions)||4);return {...v,risk_per_trade_pct:String(safeRisk),max_daily_loss_pct:String(Math.round(Math.max(0.5,safeRisk*Number(v.max_concurrent_positions))*100)/100)};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
+                      <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1.5,2,2.5].map((value) => <button key={value} type="button" aria-pressed={Number(paperRiskDraft.risk_per_trade_pct)===value} onClick={() => setPaperRiskDraft((v) => {const safeRisk=clampRiskPerTradePct(value,10,Number(v.max_concurrent_positions)||4);return {...v,risk_per_trade_pct:String(safeRisk),max_daily_loss_pct:String(Math.round(Math.max(0.5,safeRisk*Number(v.max_concurrent_positions))*100)/100)};})} className={Number(paperRiskDraft.risk_per_trade_pct)===value ? "rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]" : "rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
                       <p className="mt-2 text-[10px] text-slate-500">محدوده مجاز فعلی: 0.1 تا 2.5٪؛ برای شروع 1٪ گزینه متعادل‌تری است.</p>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">موقعیت‌های باز هم‌زمان</p><b className="font-mono text-lg text-white" dir="ltr">{paperRiskDraft.max_concurrent_positions === "" ? "—" : paperRiskDraft.max_concurrent_positions}</b></div>
-                      <input aria-label="حداکثر موقعیت هم‌زمان" type="range" min="1" max={paperMaxConcurrentPositionsLimit} step="1" value={Math.min(paperMaxConcurrentPositionsLimit,Math.max(1,Number(paperRiskDraft.max_concurrent_positions)||1))} onChange={(e) => setPaperRiskDraft((v) => {const risk=Number(v.risk_per_trade_pct);const positions=Number(e.target.value);const floor=Math.max(0.5,risk*positions);return {...v,max_concurrent_positions:positions,max_daily_loss_pct:Number.isFinite(risk)&&v.risk_per_trade_pct.trim()!==""&&floor<=10?String(Math.max(Number(v.max_daily_loss_pct)||0,floor)):v.max_daily_loss_pct};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
+                      <input aria-label="حداکثر موقعیت هم‌زمان" type="range" min="1" max={paperMaxConcurrentPositionsLimit} step="1" value={Math.min(paperMaxConcurrentPositionsLimit,Math.max(1,Number(paperRiskDraft.max_concurrent_positions)||1))} onChange={(e) => setPaperRiskDraft((v) => { const positions = Number(e.target.value); const safeRisk = clampRiskPerTradePct(Number(v.risk_per_trade_pct), 10, positions); const floor = Math.round(Math.max(0.5, safeRisk * positions) * 100) / 100; return { ...v, max_concurrent_positions: positions, risk_per_trade_pct: String(safeRisk), max_daily_loss_pct: String(Math.min(10, floor)) }; })} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
                       
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
@@ -5515,7 +5515,7 @@ export function TradingBotPanel() {
             <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>{pendingTabSwitch !== null && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="unsaved-tab-guard-title"><div className="w-full max-w-md rounded-2xl border border-[#d6ad60]/35 bg-[#101d2a] p-5 text-right shadow-2xl"><h3 id="unsaved-tab-guard-title" className="text-sm font-bold text-[#e2c17e]">تغییرات ذخیره‌نشده دارید</h3><p className="mt-2 text-xs leading-6 text-slate-300">پیش از خروج از تب تنظیمات، وضعیت تغییرات بخش‌های زیر را مشخص کنید:</p><ul className="mt-2 space-y-1 rounded-lg border border-white/[0.08] bg-[#0b1822] px-3 py-2 text-xs text-slate-200">{mainDirty && <li>• تنظیمات اصلی</li>}{demoDirty && <li>• تنظیمات دمو</li>}{mainAutoLeverageDirty && <li>• اهرم خودکار</li>}</ul><div className="mt-4 flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={mainSettingsSaving || settingsSaving} onClick={() => setPendingTabSwitch(null)} className="h-9 border-white/15 px-3 text-xs text-slate-200 hover:bg-white/[0.05]">انصراف</Button><Button type="button" variant="outline" disabled={mainSettingsSaving || settingsSaving} onClick={() => { const target = pendingTabSwitch; if (!target) return; if (mainSettingsDraftDirty && mainSettings) setMainSettingsDraft(mainSettings); if (mainAutoLeverageDirty) setMainAutoLeverage(savedMainAutoLeverage); if (settingsDirty) discardAllBotSettings(); setPendingTabSwitch(null); if (target === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(target); }} className="h-9 border-rose-400/30 px-3 text-xs text-rose-200 hover:bg-rose-500/10">نادیده گرفتن تغییرات</Button><Button type="button" disabled={mainSettingsSaving || settingsSaving} onClick={async () => { const target = pendingTabSwitch; if (!target) return; if (mainSettingsDraftDirty || mainAutoLeverageDirty) await saveMainSettings(); if (settingsDirty) await saveAllBotSettings(); setPendingTabSwitch(null); if (target === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(target); }} className="h-9 bg-[#d6ad60] px-4 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">ذخیره و ادامه</Button></div></div></div>)}      <ExternalPositionCloseDialog
+      </Dialog>{pendingTabSwitch !== null && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="unsaved-tab-guard-title"><div className="w-full max-w-md rounded-2xl border border-[#d6ad60]/35 bg-[#101d2a] p-5 text-right shadow-2xl"><h3 id="unsaved-tab-guard-title" className="text-sm font-bold text-[#e2c17e]">تغییرات ذخیره‌نشده دارید</h3><p className="mt-2 text-xs leading-6 text-slate-300">پیش از خروج از تب تنظیمات، وضعیت تغییرات بخش‌های زیر را مشخص کنید:</p><ul className="mt-2 space-y-1 rounded-lg border border-white/[0.08] bg-[#0b1822] px-3 py-2 text-xs text-slate-200">{mainDirty && <li>• تنظیمات اصلی</li>}{demoDirty && <li>• تنظیمات دمو</li>}{mainAutoLeverageDirty && <li>• اهرم خودکار</li>}</ul><div className="mt-4 flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={mainSettingsSaving || settingsSaving} onClick={() => setPendingTabSwitch(null)} className="h-9 border-white/15 px-3 text-xs text-slate-200 hover:bg-white/[0.05]">انصراف</Button><Button type="button" variant="outline" disabled={mainSettingsSaving || settingsSaving} onClick={() => { const target = pendingTabSwitch; if (!target) return; if (mainSettingsDraftDirty && mainSettings) setMainSettingsDraft(mainSettings); if (mainAutoLeverageDirty) setMainAutoLeverage(savedMainAutoLeverage); if (settingsDirty) discardAllBotSettings(); setPendingTabSwitch(null); if (target === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(target); }} className="h-9 border-rose-400/30 px-3 text-xs text-rose-200 hover:bg-rose-500/10">نادیده گرفتن تغییرات</Button><Button type="button" disabled={mainSettingsSaving || settingsSaving} onClick={async () => { const target = pendingTabSwitch; if (!target) return; if (mainSettingsDraftDirty || mainAutoLeverageDirty) { const ok = await saveMainSettings(); if (!ok) return; } if (settingsDirty) { const ok = await saveAllBotSettings(); if (!ok) return; } setPendingTabSwitch(null); if (target === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(target); }} className="h-9 bg-[#d6ad60] px-4 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">ذخیره و ادامه</Button></div></div></div>)}      <ExternalPositionCloseDialog
         position={selectedExternalClosePosition}
         quote={externalCloseQuote}
         previewLoading={externalClosePreviewLoading}
