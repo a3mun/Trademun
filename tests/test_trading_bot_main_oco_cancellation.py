@@ -163,3 +163,71 @@ def test_cancel_timeout_is_resolved_only_by_exact_post_write_reads():
     assert reads == [11, 22, 11, 22]
     assert result["outcome"] == "canceled"
     assert result["cancel_response_verified"] is False
+
+def test_cancel_main_oco_pair_already_canceled_is_idempotent_without_write():
+    writes = []
+    result = cancel_main_oco_pair_safely(
+        order_ids=[11, 22],
+        read_order=_pair_reader({11: "Canceled", 22: "Canceled"}),
+        cancel_order=lambda order_id: writes.append(order_id),
+    )
+
+    assert result["outcome"] == "canceled"
+    assert result["cancel_requested_order_id"] is None
+    assert writes == []
+
+
+def test_cancel_main_oco_pair_unknown_status_fails_closed_without_write():
+    writes = []
+    result = cancel_main_oco_pair_safely(
+        order_ids=[11, 22],
+        read_order=_pair_reader({11: "PartiallyFilled", 22: "Active"}),
+        cancel_order=lambda order_id: writes.append(order_id),
+    )
+
+    assert result["outcome"] == "reconciliation_required"
+    assert writes == []
+
+
+def test_cancel_main_oco_pair_rejects_wrong_peer_id_before_write():
+    writes = []
+
+    def read_order(order_id):
+        return {
+            "id": order_id,
+            "pairId": 77,
+            "status": "Active",
+        }
+
+    try:
+        cancel_main_oco_pair_safely(
+            order_ids=[11, 22],
+            read_order=read_order,
+            cancel_order=lambda order_id: writes.append(order_id),
+        )
+    except MainOcoCancellationError as exc:
+        assert str(exc) == "oco_cancel_snapshot_pair_mismatch"
+    else:
+        raise AssertionError("expected exact pair mismatch to fail closed")
+
+    assert writes == []
+
+
+def test_cancel_main_oco_pair_rejects_duplicate_ids_before_any_read_or_write():
+    reads = []
+    writes = []
+
+    try:
+        cancel_main_oco_pair_safely(
+            order_ids=[11, 11],
+            read_order=lambda order_id: reads.append(order_id),
+            cancel_order=lambda order_id: writes.append(order_id),
+        )
+    except MainOcoCancellationError as exc:
+        assert str(exc) == "duplicate_oco_order_id"
+    else:
+        raise AssertionError("expected duplicate OCO ids to fail closed")
+
+    assert reads == []
+    assert writes == []
+
