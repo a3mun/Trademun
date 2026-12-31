@@ -5503,6 +5503,15 @@ def _resolve_main_execution_callbacks(
                 "live_orders_enabled": False,
             },
         )
+    if "READ" not in permissions:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocker": "nobitex_api_key_read_permission_required",
+                "execution_authorized": False,
+                "live_orders_enabled": False,
+            },
+        )
     if "TRADE" not in permissions:
         raise HTTPException(
             status_code=403,
