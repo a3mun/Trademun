@@ -115,10 +115,18 @@ def build_paper_orderbook_snapshot(
     mid = (best_bid + best_ask) / Decimal("2")
     spread_pct = (best_ask - best_bid) / mid * Decimal("100")
     raw_last_trade = payload.get("last_trade_price")
-    last_trade_price = (
-        _decimal(raw_last_trade, "last_trade_price", positive=True)
-        if raw_last_trade is not None else None
-    )
+    last_trade_price = None
+    if raw_last_trade is not None:
+        try:
+            last_trade_price = _decimal(
+                raw_last_trade,
+                "last_trade_price",
+                positive=True,
+            )
+        except PaperOrderBookError:
+            # Last trade is optional for generic depth simulation; live OCO
+            # installation separately fails closed when it is unavailable.
+            last_trade_price = None
     return PaperOrderBookSnapshot(
         ticker=symbol,
         source="nobitex",
