@@ -1,3 +1,31 @@
+# وضعیت معتبر جاری — 2026-12-31
+
+> این بخش بر یادداشت‌های تاریخی پایین فایل اولویت دارد. هرجا SHA یا وضعیت متفاوت است، HEAD فعلی GitHub و CI همان SHA ملاک است.
+
+- شاخه: `fix/paper-quote-exit-local-worker`
+- PR: [#18](https://github.com/a3mun/Trademun/pull/18) — باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`؛ 227 فایل تغییرکرده؛ GitHub وضعیت mergeable را `false` گزارش می‌کند. تا رفع اختلاف base و بازبینی کامل، Merge نکنید.
+- HEAD تأییدشده این مرحله: `73a758e0dfb09046608ee13ae29ec68a67be70eb`.
+- CI روی همین SHA: Trading bot foundation validation با نتیجه Success؛ هفت job شامل Backend روی Ubuntu/Windows/Python 3.14، PostgreSQL integration، Signal Analytics، Frontend lint/build/Lighthouse و Deployment Audit همگی Success هستند. Graphify در اجرای جداگانه هنوز Pending گزارش شده است.
+- تغییر 2026-12-31: Scheduler feed نوبیتکس دیگر در startup اتصال ثابت ایجاد نمی‌کند. ابتدا چرخه quote worker نمادهای تمام موقعیت‌های باز را از DB استخراج و در cache محلی process ثبت می‌کند؛ سپس feed محدود به OrderBook/Trades همان نمادها را بالا می‌آورد. با صفرشدن موقعیت‌های باز، feed Scheduler متوقف می‌شود. feed اصلی API و کانال‌های عمومی آن بدون تغییر باقی مانده‌اند.
+- دامنه بهینه‌سازی: اتصال ثابت 39 کاناله تکراری API/Scheduler حذف شده، نه تمام ترافیک نوبیتکس. API هنوز feed عمومی را مستقل نگه می‌دارد. صرفه‌جویی واقعی ماهانه باید با اندازه‌گیری RX/TX پس از استقرار مجاز اثبات شود؛ CI اثبات پهنای باند نیست.
+- REST orderbook fallback و سقف refresh پنج‌ثانیه‌ای حفظ شده‌اند. Quote worker همچنان هر 2 ثانیه و candle/position manager هر 60 ثانیه زمان‌بندی می‌شوند. هیچ حالت کم‌مصرفی نباید مدیریت موقعیت باز، SL/TP یا کنترل ریسک را متوقف کند.
+- `api/paper_worker.py` یک worker مستقل و خارج از سرویس‌های `docker-compose.yml` است؛ آن را کنار Scheduler فعال نکنید، چون می‌تواند worker و feed جداگانه ایجاد کند. سرویس عملیاتی Compose همان `api.scheduler_worker` است.
+- تست‌های GitHub Actions فقط منطق کد را اعتبارسنجی می‌کنند؛ اثبات Runtime روی Production، بازیابی پس از crash/restart و اجرای واقعی Stop Loss هنوز با Issue #17 باز است.
+- مسیر سفارش حساب اصلی همچنان نباید فعال شود: هیچ سفارش واقعی ثبت نشده و قفل live-write باید بسته بماند. مسیر فعلی preflight/review با تأیید نهایی/ارسال واقعی یکپارچه نیست؛ فعال‌کردن `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` در این وضعیت ممنوع است.
+- JWT پیش‌فرض هنوز 7 روزه است و refresh-token flow وجود ندارد؛ مشکل خروج ناخواسته کاربر حل‌شده محسوب نمی‌شود.
+- تغییرات Forex در diff انباشته PR #18 وجود دارند و جزو اصلاح این مرحله نیستند. پیش از Merge باید جداگانه با baseline مورد تأیید مالک مقایسه شوند؛ این مرحله آن فایل‌ها را تغییر نداده است.
+- Production همچنان روی commit ثبت‌شده قبلی `b35c72a4` بوده و این شاخه Deploy نشده است. هیچ تغییر سرور، env، DB یا سفارش واقعی در این مرحله انجام نشده است.
+
+## مرحله 27 — اصلاح feed تکراری Scheduler با کمترین دامنه تغییر
+
+- `core/nobitex_ws.py`: انتخاب کانال‌های ثابت از dynamic channels جدا شد و امکان اجرای Scheduler بدون 39 کانال عمومی اضافه شد.
+- `api/scheduler_worker.py`: feed پویا فقط بعد از مشاهده موقعیت‌های باز شروع و بعد از بسته‌شدن همه آن‌ها متوقف می‌شود.
+- تست‌های regression برای حذف کانال ثابت و چرخه start/stop اضافه شدند.
+- `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`: رفتار جدید و محدودیت آن ثبت شد.
+- CI روی HEAD بالا سبز است؛ تست Runtime Production هنوز لازم است.
+
+---
+
 # تحویل جاری پروژه Trademun
 ## Step 26
 
@@ -15,7 +43,7 @@
   - `08eb6c4`: `services/data_service.py` — added `get_fresh_nobitex_ws_orderbook_quote(ticker, max_age_seconds=15.0)` returning explicit `orderbook_mid` (`best_bid`/`best_ask`/`mid`) for calm symbols while keeping `fetch_quote()`'s strict `last_trade` safety contract 100% untouched (preserving `test_fresh_orderbook_does_not_make_old_last_trade_look_fresh`).
   - `14083d6`: `core/nobitex_ws.py` — added atomic cross-process shared orderbook snapshot (`data/nobitex_orderbook_shared_snapshot.json`, `NOBITEX_SHARED_ORDERBOOK_SNAPSHOT_MAX_AGE_SECONDS = 15.0`, atomic `.tmp` + `os.replace`) so `api/main.py` and `api/scheduler_worker.py` reuse fresh `/v3/orderbook/all` payloads without duplicate HTTP calls (immediate fail-safe fallback to live REST if missing/stale/corrupt).
   - `3a27086`: `tests/test_step25_bandwidth_cat2_shared_cache.py` — regression tests for calm-symbol WS orderbook helper, stale fallback, shared snapshot dedup, and stale/corrupt fallback.
-- Pending local 1-liner for `frontend-build` CI (`npm audit --audit-level=high` for upstream `js-yaml` / `minimatch`): run `cd frontend; npm audit fix` locally and push regenerated `package-lock.json`.
+- وضعیت تاریخی این مرحله: هشدارهای audit وابستگی‌های `js-yaml` و `minimatch` در مراحل بعدی با به‌روزرسانی lockfile برطرف شدند؛ برای وضعیت فعلی CI فقط اجرای ثبت‌شده روی HEAD جاری ملاک است.
 
 ## Step 24
 
@@ -24,7 +52,7 @@
   - `57cd3ac`: `core/nobitex_fetcher.py` — added `"Accept-Encoding": "gzip, deflate"` to `HEADERS`.
   - `ff8339e`: `frontend/src/lib/hooks/useDataLoop.ts` — paused background `POST /analyze/multi-stream` interval polling while `document.visibilityState === "hidden"` (resumes immediately on `visibilitychange`).
   - `7657ef9`: `tests/test_step24_bandwidth_quick_wins.py` — regression tests for all 3 Category 1 optimizations.
-- Category 2 (awaiting owner approval before touching): duplicate Nobitex WS + bulk REST fallback running in both `api/main.py` (line 154) and `api/scheduler_worker.py` (line 999); and `services/data_service.py` line 494 rejecting fresh WS orderbooks when last trade > 5s.
+- وضعیت تاریخی Category 2: بخشی از تکرار feed در 2026-12-31 اصلاح شد؛ Scheduler دیگر 39 کانال ثابت را تکرار نمی‌کند و فقط هنگام وجود موقعیت Paper باز کانال‌های OrderBook/Trades نمادهای فعال را می‌گیرد. feed عمومی API همچنان مستقل و فعال است؛ حذف کامل همه اتصال‌های تکراری/اندازه‌گیری صرفه‌جویی واقعی پهنای باند هنوز انجام نشده است.
 
 ##  مرحله 23
 
