@@ -229,3 +229,111 @@ def test_timeout_with_stale_candle_tail_is_unknown_not_flat(monkeypatch):
     assert signal.expired_bias == "unknown"
     assert signal.expired_pnl_pct is None
     assert signal.exit_price is None
+
+def _swing_timeout_candles(entry, closes):
+    pre_times = [
+        entry - timedelta(minutes=30 * (20 - index))
+        for index in range(20)
+    ]
+    pre_lows = [99.0] * 20
+    pre_lows[10:15] = [98.0, 97.0, 95.0, 97.0, 98.0]
+    pre = pd.DataFrame(
+        {
+            "high": [101.0] * 20,
+            "low": pre_lows,
+            "close": [100.0] * 20,
+        },
+        index=pd.DatetimeIndex(pre_times),
+    )
+    post_times = [
+        entry + timedelta(minutes=30 * index)
+        for index in range(len(closes))
+    ]
+    post = pd.DataFrame(
+        {
+            "high": [max(101.0, value + 1.0) for value in closes],
+            "low": [min(99.0, value - 1.0) for value in closes],
+            "close": closes,
+        },
+        index=pd.DatetimeIndex(post_times),
+    )
+    return pd.concat([pre, post]).sort_index()
+
+
+def _swing_pending_signal(entry):
+    signal = _pending_signal(entry)
+    signal.tf = "۳۰ دقیقه"
+    signal.strategy = "swing"
+    signal.timeout_planned_min = 180
+    return signal
+
+
+def test_swing_structure_break_with_adverse_momentum_expires_signal(monkeypatch):
+    now = datetime.now(timezone.utc)
+    entry = now - timedelta(minutes=240)
+    candles = _swing_timeout_candles(entry, [100.0, 99.0, 94.0, 93.0, 92.0, 91.0])
+    monkeypatch.setattr(backtest_service, "fetch_ohlcv", lambda *args, **kwargs: candles)
+
+    signal = _swing_pending_signal(entry)
+    outcome = backtest_service._check_one(signal)
+
+    assert outcome == "expired"
+    assert signal.expired is True
+    assert signal.exit_reason == "structure_invalidated"
+    assert signal.expired_bias == "loss"
+    assert signal.exit_price == 93.0
+    assert signal.result_time == entry + timedelta(minutes=120)
+
+
+def test_swing_timeout_extends_only_when_momentum_and_structure_remain_valid(monkeypatch):
+    now = datetime.now(timezone.utc)
+    entry = now - timedelta(minutes=240)
+    candles = _swing_timeout_candles(entry, [100.0, 101.0, 102.0, 103.0, 104.0, 105.0])
+    monkeypatch.setattr(backtest_service, "fetch_ohlcv", lambda *args, **kwargs: candles)
+
+    signal = _swing_pending_signal(entry)
+    outcome = backtest_service._check_one(signal)
+
+    assert outcome == "extended"
+    assert signal.expired is False
+    assert signal.timeout_planned_min == 300
+
+
+@pytest.mark.parametrize(
+    ("timeframe", "expected_max"),
+    [("۳۰ دقیقه", 300), ("۱ ساعت", 600)],
+)
+def test_swing_signal_timeout_respects_ten_candle_strategy_horizon(
+    timeframe, expected_max
+):
+    from services.analyzer_service import _compute_timeout_planned_min
+
+    result = {
+        "signal_entry_price": 100.0,
+        "atr": 1.0,
+        "sl_tp": {"tp": 130.0},
+    }
+
+    assert (
+        _compute_timeout_planned_min(
+            result, timeframe, "futures", strategy="swing"
+        )
+        == expected_max
+    )
+
+
+def test_scalp_timeout_is_not_capped_by_swing_horizon():
+    from services.analyzer_service import _compute_timeout_planned_min
+
+    result = {
+        "signal_entry_price": 100.0,
+        "atr": 1.0,
+        "sl_tp": {"tp": 130.0},
+    }
+
+    assert (
+        _compute_timeout_planned_min(
+            result, "۳۰ دقیقه", "futures", strategy="scalp"
+        )
+        == 1350
+    )
