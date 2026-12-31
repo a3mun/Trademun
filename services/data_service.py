@@ -19,6 +19,7 @@ import threading
 import time
 from copy import deepcopy
 from datetime import datetime, timezone
+from typing import Optional
 
 import pandas as pd
 
@@ -695,7 +696,59 @@ def fetch_quote(ticker, source="nobitex"):
         quote_cache.set(cache_key, result, 3 if source == "tsetmc" else 1)
     return result
 
+def get_fresh_nobitex_ws_orderbook_quote(
+    ticker: str, max_age_seconds: float = 15.0
+) -> Optional[dict]:
+    """Return an explicit orderbook-mid quote when WS book is fresh.
 
+    Does NOT replace or disguise `last_trade` in `fetch_quote()`; intended for
+    read-only/calm-symbol display paths that want to avoid redundant REST calls
+    when the live Nobitex WebSocket orderbook is healthy and up to date.
+    """
+    try:
+        from core.nobitex_ws import get_nobitex_price_snapshot, get_nobitex_stats
+
+        snapshot = get_nobitex_price_snapshot(ticker)
+        if not isinstance(snapshot, dict):
+            return None
+        book_ts_source = snapshot.get("book_timestamp_source")
+        book_observed_raw = snapshot.get("book_observed_at")
+        if book_ts_source != "exchange_last_update" or not book_observed_raw:
+            return None
+        observed_at = datetime.fromisoformat(str(book_observed_raw).replace("Z", "+00:00"))
+        if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+            return None
+        age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+        if age_seconds < 0 or age_seconds > max_age_seconds:
+            return None
+        best_bid = float(snapshot.get("best_bid") or 0)
+        best_ask = float(snapshot.get("best_ask") or 0)
+        mid = float(snapshot.get("mid") or 0)
+        if mid <= 0 and best_bid > 0 and best_ask > 0:
+            mid = (best_bid + best_ask) / 2.0
+        if mid <= 0:
+            return None
+        stats = get_nobitex_stats(ticker) or {}
+        try:
+            change_pct = float(stats.get("dayChange", 0) or 0)
+        except (TypeError, ValueError):
+            change_pct = 0.0
+        return {
+            "ticker": ticker,
+            "price": mid,
+            "best_bid": best_bid if best_bid > 0 else None,
+            "best_ask": best_ask if best_ask > 0 else None,
+            "change_pct": change_pct,
+            "source": "nobitex_ws_orderbook",
+            "price_type": "orderbook_mid",
+            "observed_at": observed_at.astimezone(timezone.utc).isoformat(),
+            "age_seconds": round(age_seconds, 3),
+            "is_stale": False,
+        }
+    except Exception as e:
+        logger.debug(f"[Quote] WS nobitex orderbook helper unavailable: {e!r}")
+        return None
+      
 def get_iran_prices():
     """Return cached Iranian prices; collapse concurrent cache misses into one upstream fetch."""
     cache_key = "iran_prices"
