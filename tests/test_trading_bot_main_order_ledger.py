@@ -18,6 +18,7 @@ from services.trading_bot_main_order_ledger import (
     create_pending_main_order,
     create_review_draft_main_order,
     get_user_main_order,
+    list_user_main_orders,
     mark_main_order_submission_unknown,
     mark_main_order_submitted,
     mark_main_order_oco_failure,
@@ -81,6 +82,35 @@ def test_prepare_is_idempotent_and_user_scoped(db_session):
     assert other_user_created is True
     assert other_user_order.user_id == 2
     assert other_user_order.id != order.id
+
+
+def test_list_user_main_orders_is_paginated_and_user_scoped(db_session):
+    first, _ = prepare(db_session, key="idem-key-user1-0001", ref="main-ref-user1-0001")
+    second, _ = prepare(db_session, key="idem-key-user1-0002", ref="main-ref-user1-0002")
+    other_user, _ = prepare(
+        db_session,
+        user_id=2,
+        key="idem-key-user2-0001",
+        ref="main-ref-user2-0001",
+    )
+    db_session.commit()
+
+    page_one, has_more = list_user_main_orders(
+        db_session, user_id=1, limit=1, offset=0
+    )
+    page_two, has_more_two = list_user_main_orders(
+        db_session, user_id=1, limit=1, offset=1
+    )
+    other_page, other_has_more = list_user_main_orders(
+        db_session, user_id=2, limit=10, offset=0
+    )
+
+    assert [row.id for row in page_one] == [second.id]
+    assert has_more is True
+    assert [row.id for row in page_two] == [first.id]
+    assert has_more_two is False
+    assert [row.id for row in other_page] == [other_user.id]
+    assert other_has_more is False
 
 
 def test_prepare_rejects_reusing_idempotency_key_for_different_payload(db_session):
