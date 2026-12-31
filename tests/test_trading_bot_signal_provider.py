@@ -38,7 +38,7 @@ def good_result(**overrides):
         "votes_neutral": 2,
         "required_votes": 3,
         "adx_ok": False,
-        "signal": "NEUTRAL",
+        "signal": "LONG",
         "thresholds_used": {"min_confidence": 50, "min_adx": 18},
         "neutral_explain": {"reasons": ["رأی هم‌جهت کافی نیست"]},
     }
@@ -72,7 +72,7 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
     ("overrides", "reason"),
     [
         ({"is_fallback": True}, "fallback_data"),
-        ({"direction": "neutral"}, "no_directional_signal"),
+        ({"direction": "neutral", "signal": "NEUTRAL"}, "no_directional_signal"),
         ({"sl": 105}, "invalid_long_geometry"),
         ({"price": float("inf"), "signal_entry_price": float("inf")}, "invalid_trade_levels"),
         ({"sl": float("nan")}, "invalid_trade_levels"),
@@ -283,3 +283,47 @@ def test_adapter_rejects_locked_or_unsupported_bot_timeframes_before_analyzer_ca
         with pytest.raises(ValueError, match="unsupported bot timeframe"):
             analyze_bot_symbol("BTCUSDT", timeframes=[timeframe])
 
+def test_candidate_is_rejected_below_shared_swing_quality_threshold():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(confidence=39, trade_quality_score=39)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 0
+    assert report["rejected"][0]["reason"] == "trade_quality_score_below_minimum"
+    assert report["rejected"][0]["engine"]["minimum_trade_quality_score"] == 40
+
+
+def test_canonical_trade_quality_score_takes_precedence_over_legacy_confidence():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(confidence=90, trade_quality_score=39)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 0
+    assert report["rejected"][0]["reason"] == "trade_quality_score_below_minimum"
+
+
+def test_candidate_is_rejected_when_direction_exists_but_signal_is_not_active():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(signal="در حال تشکیل")},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 0
+    assert report["rejected"][0]["reason"] == "signal_not_active"
+
+
+def test_candidate_exposes_the_same_canonical_quality_score():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(confidence=82, trade_quality_score=82)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    candidate = report["candidates"][0]
+    assert candidate["trade_quality_score"] == 82
+    assert candidate["confidence"] == 82
