@@ -29,7 +29,7 @@ import { CryptoIcon } from "@/components/ui/crypto-icon";
 import { PriceAlertButton } from "@/components/signal/PriceAlertButton";
 import type { AnalyzeResponse } from "@/lib/types";
 import { CopyableNumber } from "@/components/ui/copyable-number";
-import { getConfidenceLevel, isSignalActive } from "@/lib/thresholds";
+import { getConfidenceLevel, getSignalStatus, getSignalStatusLabel } from "@/lib/thresholds";
 import { formatNumber } from "@/lib/display";
 
 // ═══════════════════════════════════════════════════════════
@@ -632,7 +632,8 @@ export function SignalCard() {
 
   const isDirectional = !isAnalysisUnavailable && (data.direction === "long" || data.direction === "short");
   const confidenceLevel = getConfidenceLevel(isAnalysisUnavailable ? 0 : data.confidence || 0, isDirectional);
-  const isActiveSignal = !isAnalysisUnavailable && isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
+  const signalStatus = isAnalysisUnavailable ? "neutral" : getSignalStatus(data.signal, data.direction);
+  const isActiveSignal = signalStatus === "active";
   const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
   const inWatchlist = watchlist.some((w) => w.ticker === ticker);
 
@@ -657,17 +658,7 @@ export function SignalCard() {
 
   const wsConnected = wsStatus === "connected";
   const series = sparklineSeries.length >= 2 ? sparklineSeries : data.close_series && data.close_series.length >= 2 ? data.close_series : null;
-  // 🔴 تشخیص وضعیت متن برای هماهنگی با جدول
-  let cardStatusText = "فعال";
-  if (!isActiveSignal) {
-    if (data.signal?.includes("در حال تشکیل") || (data.confidence || 0) >= 25) {
-      cardStatusText = "در حال تشکیل";
-    } else if (data.signal?.includes("دور") || (data.confidence || 0) >= 10) {
-      cardStatusText = "دور";
-    } else {
-      cardStatusText = "خنثی";
-    }
-  }
+  const cardStatusText = getSignalStatusLabel(signalStatus);
 
   const signalPillClass = getSignalPillStyle(data.direction || "neutral", confidenceLevel, isActiveSignal, cardStatusText);
   
@@ -816,10 +807,10 @@ export function SignalCard() {
                   <div className="flex shrink-0 flex-col items-center justify-center">
                      <p
                        title="این عدد امتیاز ترکیبی شاخص‌های تحلیل است، نه درصد احتمال موفقیت معامله."
-                       aria-label={`امتیاز تحلیلی ${data.confidence} درصد؛ نه احتمال موفقیت`}
+                       aria-label={`امتیاز تحلیلی ${data.confidence} از 100؛ نه احتمال موفقیت`}
                        className="num whitespace-nowrap text-[8px] font-bold text-muted-foreground/80 sm:text-[9px]"
                      >
-                       {data.confidence}%
+                       {data.confidence}/100
                      </p>
                   </div>
                 </div>
