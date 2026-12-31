@@ -38,10 +38,29 @@ export function getRiskStepPreset(step: number): RiskProfilePreset {
   return RISK_STEP_PRESETS[clamped - 1];
 }
 
+export function clampRiskPerTradePct(
+  riskPerTradePct: number,
+  maxDailyLossPct: number,
+  maxConcurrentPositions: number,
+): number {
+  const safeConcurrent = Math.max(
+    1,
+    Math.min(8, Math.round(Number.isFinite(maxConcurrentPositions) ? maxConcurrentPositions : 4)),
+  );
+  const safeDailyLoss = Math.max(
+    0.5,
+    Math.min(10.0, Number.isFinite(maxDailyLossPct) ? maxDailyLossPct : 5.5),
+  );
+  const maxAllowedRisk = Math.floor((safeDailyLoss / safeConcurrent) * 100) / 100;
+  const clamped = Math.min(riskPerTradePct, maxAllowedRisk);
+  return Math.max(0.1, Math.round(clamped * 100) / 100);
+}
+
 export interface RiskProfileSliderProps {
   value?: RiskProfileId;
   leverageStep?: number;
   symbolMaxLeverage?: number | null;
+  maxConcurrentPositions?: number;
   onChange: (profile: RiskProfileId, presetValues: RiskProfilePreset) => void;
   autoLeverage?: boolean;
   onAutoLeverageChange?: (enabled: boolean) => void;
@@ -56,6 +75,7 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
   value = "balanced",
   leverageStep,
   symbolMaxLeverage = null,
+  maxConcurrentPositions,
   onChange,
   autoLeverage = false,
   onAutoLeverageChange,
@@ -77,6 +97,14 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
     symbolMaxLeverage !== null && Number.isFinite(symbolMaxLeverage) && symbolMaxLeverage > 0
       ? Math.min(activePreset.maxLeverage, symbolMaxLeverage)
       : activePreset.maxLeverage;
+  const effectiveRiskPerTradePct =
+    typeof maxConcurrentPositions === "number" && Number.isFinite(maxConcurrentPositions)
+      ? clampRiskPerTradePct(
+          activePreset.riskPerTradePct,
+          activePreset.maxDailyLossPct,
+          maxConcurrentPositions,
+        )
+      : activePreset.riskPerTradePct;
   const isCappedBySymbol =
     symbolMaxLeverage !== null &&
     Number.isFinite(symbolMaxLeverage) &&
@@ -85,7 +113,11 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
 
   const handleStepChange = (nextStep: number) => {
     const preset = getRiskStepPreset(nextStep);
-    onChange(preset.id, preset);
+    const safeRisk =
+      typeof maxConcurrentPositions === "number" && Number.isFinite(maxConcurrentPositions)
+        ? clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, maxConcurrentPositions)
+        : preset.riskPerTradePct;
+    onChange(preset.id, { ...preset, riskPerTradePct: safeRisk });
   };
 
   return (
@@ -156,7 +188,7 @@ export const RiskProfileSlider: React.FC<RiskProfileSliderProps> = ({
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2 py-2">
           <p className="text-[10px] text-slate-400">ریسک هر موقعیت</p>
           <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[#e2c17e]" dir="ltr">
-            {activePreset.riskPerTradePct}%
+            {effectiveRiskPerTradePct}%
           </p>
         </div>
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2 py-2">
