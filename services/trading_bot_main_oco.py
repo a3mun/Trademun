@@ -322,3 +322,105 @@ def verify_main_oco_position_snapshot(
         "asset_in_order": format(asset_in_order, "f"),
         "position_status": "open",
     }
+
+
+def verify_main_oco_aggregate_snapshot(
+    *,
+    position: dict[str, Any],
+    expected_position_id: int,
+    market_symbol: str,
+    direction: str,
+    oco_pairs: list[dict[str, Any]],
+    exchange_snapshots: dict[str, list[dict[str, Any]]],
+) -> dict[str, str]:
+    """Verify remaining OCO reservations from fresh exact-ID pair snapshots.
+
+    Partial cancellation is deliberately supported only for long positions:
+    Nobitex exposes the quote-asset reservation for shorts differently, and
+    this validator will not infer a release amount without a documented proof.
+    """
+    if not isinstance(oco_pairs, list) or len(oco_pairs) != 3:
+        raise MainOcoPlanningError("invalid_persisted_oco_plan")
+    if not isinstance(exchange_snapshots, dict) or set(exchange_snapshots) != {"TP1", "TP2", "TP3"}:
+        raise MainOcoPlanningError("invalid_oco_order_snapshot")
+    active_amount = Decimal("0")
+    planned_amount = Decimal("0")
+    seen_ids: set[int] = set()
+    states: dict[str, str] = {}
+    for target, pair in zip(("TP1", "TP2", "TP3"), sorted(oco_pairs, key=lambda item: str(item.get("target")) if isinstance(item, dict) else "")):
+        if not isinstance(pair, dict) or pair.get("target") != target:
+            raise MainOcoPlanningError("invalid_persisted_oco_plan")
+        amount = _decimal(pair.get("amount"), "invalid_persisted_oco_plan")
+        planned_amount += amount
+        ids = pair.get("exchange_order_ids")
+        rows = exchange_snapshots.get(target)
+        if not isinstance(ids, list) or len(ids) != 2 or not isinstance(rows, list) or len(rows) != 2:
+            raise MainOcoPlanningError("oco_pair_ids_unavailable")
+        normalized_ids = []
+        for value in ids:
+            if isinstance(value, bool):
+                raise MainOcoPlanningError("oco_pair_ids_unavailable")
+            try:
+                parsed = int(value)
+            except (TypeError, ValueError):
+                raise MainOcoPlanningError("oco_pair_ids_unavailable") from None
+            if parsed <= 0 or str(parsed) != str(value) or parsed in seen_ids:
+                raise MainOcoPlanningError("oco_pair_ids_unavailable")
+            normalized_ids.append(parsed)
+            seen_ids.add(parsed)
+        indexed: dict[int, dict[str, Any]] = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                raise MainOcoPlanningError("invalid_oco_order_snapshot")
+            try:
+                row_id = int(row.get("id"))
+                pair_id = int(row.get("pairId"))
+                row_amount = Decimal(str(row.get("amount")))
+            except (TypeError, ValueError, InvalidOperation):
+                raise MainOcoPlanningError("invalid_oco_order_snapshot") from None
+            if row_id not in normalized_ids or row_id in indexed or not row_amount.is_finite() or row_amount != amount:
+                raise MainOcoPlanningError("invalid_oco_order_snapshot")
+            if pair_id != normalized_ids[1] if row_id == normalized_ids[0] else pair_id != normalized_ids[0]:
+                raise MainOcoPlanningError("invalid_oco_order_snapshot")
+            indexed[row_id] = row
+        if set(indexed) != set(normalized_ids):
+            raise MainOcoPlanningError("invalid_oco_order_snapshot")
+        statuses = {str(row.get("status") or "").strip().lower() for row in indexed.values()}
+        if statuses.issubset({"active", "inactive"}) and "active" in statuses:
+            states[target] = "active"
+            active_amount += amount
+        elif statuses == {"canceled"}:
+            states[target] = "canceled"
+        else:
+            raise MainOcoPlanningError("oco_pair_status_unresolved")
+    if len(seen_ids) != 6:
+        raise MainOcoPlanningError("oco_pair_ids_unavailable")
+    if all(state == "active" for state in states.values()):
+        result = verify_main_oco_position_snapshot(
+            position=position, expected_position_id=expected_position_id,
+            market_symbol=market_symbol, direction=direction, oco_pairs=oco_pairs,
+        )
+        result["active_oco_amount"] = format(active_amount, "f")
+        return result
+    if str(direction or "").strip().lower() != "long":
+        raise MainOcoPlanningError("oco_partial_short_reservation_unverified")
+    base = verify_main_oco_position_snapshot(
+        position=position, expected_position_id=expected_position_id,
+        market_symbol=market_symbol, direction=direction,
+        oco_pairs=[{"target": f"TP{i+1}", "amount": format(planned_amount / 3, "f")} for i in range(3)],
+    ) if False else None
+    if not isinstance(position, dict) or position.get("id") != expected_position_id:
+        raise MainOcoPlanningError("oco_position_id_mismatch")
+    if str(position.get("status") or "").strip().lower() != "open" or str(position.get("side") or "").strip().lower() != "buy":
+        raise MainOcoPlanningError("oco_position_not_open")
+    if str(position.get("srcCurrency") or "").strip().lower() != market_symbol[:-4].lower() or str(position.get("dstCurrency") or "").strip().lower() != "usdt":
+        raise MainOcoPlanningError("oco_position_market_mismatch")
+    liability = _decimal(position.get("liability"), "oco_position_liability_unavailable")
+    reserved = _decimal(position.get("liabilityInOrder"), "oco_position_liability_reservation_unavailable", allow_zero=True)
+    asset_reserved = _decimal(position.get("assetInOrder", "0"), "oco_position_asset_reservation_unavailable", allow_zero=True)
+    if liability != planned_amount or reserved != active_amount or asset_reserved != 0:
+        raise MainOcoPlanningError("oco_position_liability_reservation_mismatch")
+    return {"position_id": str(expected_position_id), "liability": format(liability, "f"),
+            "liability_in_order": format(reserved, "f"), "remaining_liability": format(liability-reserved, "f"),
+            "asset_in_order": format(asset_reserved, "f"), "position_status": "open",
+            "active_oco_amount": format(active_amount, "f")}
