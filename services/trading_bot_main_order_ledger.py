@@ -1069,6 +1069,35 @@ def reconcile_main_order_oco_pair_snapshot(
         outcome = "reconciliation_required"
         error_code = "oco_pair_status_unresolved"
 
+    cancel_request = pair.get("cancel_request")
+    if isinstance(cancel_request, dict):
+        # Once a durable cancellation intent exists, an ordinary open snapshot
+        # must never restore this pair to healthy protection. The caller must
+        # reconcile the cancellation and then verify the live Position.
+        if not valid:
+            cancel_state = "unresolved"
+            outcome = "reconciliation_required"
+            error_code = "oco_cancel_snapshot_disagrees"
+        elif statuses.issubset(open_statuses) and "active" in statuses:
+            cancel_state = "still_open_after_cancel_request"
+            outcome = "still_open_after_cancel_request"
+            error_code = "oco_cancel_not_confirmed"
+        elif statuses == {"canceled"}:
+            cancel_state = "exchange_confirmed_canceled_unverified"
+            outcome = "exchange_confirmed_canceled_unverified"
+            error_code = "oco_pair_cancelled_requires_position_check"
+        elif "done" in statuses:
+            cancel_state = "execution_requires_position_check"
+            outcome = "execution_requires_position_check"
+            error_code = "oco_pair_execution_requires_position_check"
+        else:
+            cancel_state = "unresolved"
+            outcome = "reconciliation_required"
+            error_code = "oco_cancel_status_unresolved"
+        cancel_request["state"] = cancel_state
+        cancel_request["last_checked_at"] = _now(now).isoformat()
+        cancel_request["observed_statuses"] = sorted(statuses) if valid else []
+    
     current = _now(now)
     pair["state"] = outcome
     pair["exchange_orders"] = [
