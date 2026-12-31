@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from api.database import get_session
-from api.deps import require_admin
+from api.auth import require_admin
 from api.models import (
     SiteTrafficDaily,
     SiteTrafficSourceDaily,
