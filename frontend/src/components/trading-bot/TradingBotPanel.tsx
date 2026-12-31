@@ -259,45 +259,7 @@ type PaperPositionRow = {
   paper_fee_rate?: string | null;
   paper_exit_slippage_rate?: string | null;
   opened_at?: string | null;
-  import { api } from "@/lib/api";
-
-function formatJalaliTehran(raw?: string | null): string {
-  if (!raw) return "—";
-  try {
-    const dt = new Date(raw);
-    if (Number.isNaN(dt.getTime())) return String(raw);
-    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-      timeZone: "Asia/Tehran",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(dt);
-  } catch {
-    return String(raw);
-  }
-}
-
-function formatTradeDuration(openedRaw?: string | null, closedRaw?: string | null): string {
-  if (!openedRaw || !closedRaw) return "—";
-  try {
-    const start = new Date(openedRaw).getTime();
-    const end = new Date(closedRaw).getTime();
-    if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "—";
-    const totalMinutes = Math.floor((end - start) / 60_000);
-    if (totalMinutes < 60) return `${totalMinutes}د`;
-    const totalHours = Math.floor(totalMinutes / 60);
-    const remMin = totalMinutes % 60;
-    if (totalHours < 24) return remMin > 0 ? `${totalHours}س ${remMin}د` : `${totalHours}س`;
-    const days = Math.floor(totalHours / 24);
-    const remHours = totalHours % 24;
-    return remHours > 0 ? `${days}روز ${remHours}س` : `${days}روز`;
-  } catch {
-    return "—";
-  }
-}
+  closed_at?: string | null;
   duration_seconds?: number | null;
   duration_hours?: string | null;
   renewal_periods_elapsed?: number | null;
