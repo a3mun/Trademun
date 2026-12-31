@@ -874,6 +874,54 @@ def test_oco_pair_read_reconciliation_confirms_open_pair_and_preserves_protectio
     assert {row["status"] for row in pair["exchange_orders"]} == {"active", "inactive"}
 
 
+@pytest.mark.parametrize(
+    ("position_snapshot_verified", "expected_state", "expected_error"),
+    [
+        (False, "reconciliation_required", "oco_position_snapshot_required"),
+        (True, "protection_active", None),
+    ],
+)
+def test_all_three_oco_pairs_require_verified_position_snapshot_before_protection_activation(
+    db_session, position_snapshot_verified, expected_state, expected_error
+):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    pair_specs = [
+        ("TP1", 8101, 8102, "0.5", "102"),
+        ("TP2", 8201, 8202, "0.3", "104"),
+        ("TP3", 8301, 8302, "0.2", "106"),
+    ]
+    for target, first_id, second_id, amount, price in pair_specs:
+        record_main_order_oco_pair_result(
+            db_session, order_id=order.id, user_id=1, target=target,
+            response=oco_pair_response(first_id, second_id, amount=amount, price=price),
+        )
+        snapshots = [
+            {
+                "id": first_id, "pairId": second_id, "type": "sell", "execution": "Limit",
+                "status": "Active", "amount": amount, "price": price,
+            },
+            {
+                "id": second_id, "pairId": first_id, "type": "sell", "execution": "StopLimit",
+                "status": "Inactive", "amount": amount, "price": "97", "param1": "98",
+            },
+        ]
+        result, outcome = reconcile_main_order_oco_pair_snapshot(
+            db_session, order_id=order.id, user_id=1, target=target,
+            exchange_orders=snapshots,
+            position_snapshot_verified=(
+                position_snapshot_verified if target == "TP3" else False
+            ),
+        )
+
+    db_session.commit()
+    assert outcome == "active"
+    assert result.state == expected_state
+    assert result.last_error_code == expected_error
+    assert all(item["state"] == "active" for item in json.loads(result.exit_orders_json))
+
+
 def test_oco_pair_read_reconciliation_marks_execution_for_position_check(db_session):
     import json
 
