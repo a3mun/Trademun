@@ -662,3 +662,60 @@ def test_failed_auto_backup_emits_one_concise_error_without_traceback(tmp_path, 
     assert records[0].exc_info is None
     assert scheduler_worker._last_backup_status["ok"] is False
     assert scheduler_worker._last_backup_status["error"] == "RuntimeError"
+
+
+def test_scheduler_restarts_dead_dynamic_feed_without_static_channels(monkeypatch):
+    from core import nobitex_ws
+
+    class DeadThread:
+        def is_alive(self):
+            return False
+
+    class LiveThread:
+        def is_alive(self):
+            return True
+
+    monkeypatch.setattr(scheduler_worker, "_ws_thread", DeadThread())
+    calls = []
+    live_thread = LiveThread()
+
+    def start_feed(**kwargs):
+        calls.append(kwargs)
+        return live_thread
+
+    monkeypatch.setattr(nobitex_ws, "start_nobitex_ws_background_thread", start_feed)
+
+    assert scheduler_worker._ensure_nobitex_ws_thread() is True
+    assert calls == [{"include_static_channels": False}]
+    assert scheduler_worker._ws_thread is live_thread
+
+
+def test_scheduler_feed_start_failure_can_be_retried(monkeypatch):
+    from core import nobitex_ws
+
+    class DeadThread:
+        def is_alive(self):
+            return False
+
+    class LiveThread:
+        def is_alive(self):
+            return True
+
+    monkeypatch.setattr(scheduler_worker, "_ws_thread", DeadThread())
+    monkeypatch.setattr(
+        nobitex_ws, "start_nobitex_ws_background_thread", lambda **_kwargs: None
+    )
+
+    assert scheduler_worker._ensure_nobitex_ws_thread() is False
+
+    live_thread = LiveThread()
+    calls = []
+    monkeypatch.setattr(
+        nobitex_ws,
+        "start_nobitex_ws_background_thread",
+        lambda **kwargs: calls.append(kwargs) or live_thread,
+    )
+
+    assert scheduler_worker._ensure_nobitex_ws_thread() is True
+    assert calls == [{"include_static_channels": False}]
+    assert scheduler_worker._ws_thread is live_thread
