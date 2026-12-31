@@ -230,6 +230,7 @@ def test_open_orders_and_trade_history_map_safe_fields_without_writes(
         "collateral": "566.67",
         "realized_pnl": "50.0",
         "status": "closed",
+        "opened_at": None,
         "closed_at": "2026-12-29T18:30:00Z",
         "is_estimated_pnl": False,
     }
