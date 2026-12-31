@@ -1955,14 +1955,27 @@ def reconcile_main_order_oco(
         try:
             if not isinstance(position_snapshot, dict):
                 raise MainOcoPlanningError("oco_position_snapshot_unavailable")
-            position_verification = verify_main_oco_aggregate_snapshot(
-                position=position_snapshot,
-                expected_position_id=position_id,
-                market_symbol=market_symbol,
-                direction=direction,
-                oco_pairs=pairs,
-                exchange_snapshots=exchange_snapshots,
+            has_cancellation_intent = any(
+                isinstance(pair, dict) and isinstance(pair.get("cancel_request"), dict)
+                for pair in pairs
             )
+            if has_cancellation_intent:
+                position_verification = verify_main_oco_aggregate_snapshot(
+                    position=position_snapshot,
+                    expected_position_id=position_id,
+                    market_symbol=market_symbol,
+                    direction=direction,
+                    oco_pairs=pairs,
+                    exchange_snapshots=exchange_snapshots,
+                )
+            else:
+                position_verification = verify_main_oco_position_snapshot(
+                    position=position_snapshot,
+                    expected_position_id=position_id,
+                    market_symbol=market_symbol,
+                    direction=direction,
+                    oco_pairs=pairs,
+                )
             position_verified = True
         except MainOcoPlanningError as exc:
             position_error_code = str(exc)
