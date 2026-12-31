@@ -1189,3 +1189,25 @@ def test_repeated_oco_read_reconciliation_preserves_pair_ids_and_records_one_aud
     ).count() == 2
     after_count = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).count()
     assert after_count == before_count + 2
+@pytest.mark.parametrize(("tp_status", "sl_status"), [("New", "Inactive"), ("Active", "New")])
+def test_oco_install_response_with_new_status_requires_reconciliation(db_session, tp_status, sl_status):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    response = oco_pair_response(9301, 9302)
+    response["orders"][0]["status"] = tp_status
+    response["orders"][1]["status"] = sl_status
+
+    recorded, changed = record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1", response=response,
+    )
+    db_session.commit()
+
+    pairs = json.loads(recorded.exit_orders_json)
+    tp1 = next(item for item in pairs if item["target"] == "TP1")
+    assert changed is True
+    assert recorded.state == "reconciliation_required"
+    assert recorded.last_error_code == "oco_response_unresolved"
+    assert tp1["state"] == "reconciliation_required"
+    assert tp1["exchange_order_ids"] == [9301, 9302]
+    assert {item["status"] for item in tp1["exchange_orders"]} == {tp_status.lower(), sl_status.lower()}
