@@ -2239,7 +2239,7 @@ export function TradingBotPanel() {
     const paperIntegerLimitsValid = Number.isInteger(Number(paperRiskDraft.max_concurrent_positions)) && Number(paperRiskDraft.max_concurrent_positions) >= 1 && Number(paperRiskDraft.max_concurrent_positions) <= paperMaxConcurrentPositionsLimit
       && Number.isInteger(Number(paperRiskDraft.max_daily_trades)) && Number(paperRiskDraft.max_daily_trades) >= 1 && Number(paperRiskDraft.max_daily_trades) <= paperMaxDailyTradesLimit;
     if (!paperIntegerLimitsValid) { setError(`موقعیت‌های هم‌زمان باید بین 1 تا ${paperMaxConcurrentPositionsLimit} و ورود روزانه بین 1 تا ${paperMaxDailyTradesLimit} باشد.`); return false; }
-    const rawRisk = Number(paperRiskDraft.risk_per_trade_pct); const rawPositions = Number(paperRiskDraft.max_concurrent_positions); const safeRisk = clampRiskPerTradePct(rawRisk, 10, rawPositions); const derivedDailyLossPct = Math.round(Math.max(0.5, Math.min(10, safeRisk * rawPositions)) * 100) / 100;
+    const rawRisk = Number(paperRiskDraft.risk_per_trade_pct); const rawPositions = Number(paperRiskDraft.max_concurrent_positions); const safeRisk = clampRiskPerTradePct(rawRisk, 10, rawPositions, 2.0); const derivedDailyLossPct = Math.round(Math.max(0.5, Math.min(10, safeRisk * rawPositions)) * 100) / 100;
     if (!Number.isFinite(derivedDailyLossPct) || derivedDailyLossPct > 10.0001) { setError("با این ریسک و تعداد موقعیت، سقف زیان لازم از محدودیت 10٪ حساب بیشتر می‌شود. ریسک هر موقعیت یا تعداد موقعیت‌ها را کاهش دهید."); return false; }
     setPaperRiskSaving(true);
     setError("");
@@ -4679,13 +4679,13 @@ export function TradingBotPanel() {
                   advancedSaving={paperLoading}
                   onAutoLeverageChange={setPaperAutoLeverage}
                   leverageStep={Number(paperRiskDraft.max_leverage) || 5}
-              maxConcurrentPositions={Number(paperRiskDraft.max_concurrent_positions) || 4}
+              maxConcurrentPositions={Number(paperRiskDraft.max_concurrent_positions) || 4} maxRiskPerTradePct={2.0}
                   onChange={(profile, preset) =>
                     setPaperRiskDraft((v) => ({
                       ...v,
                       risk_profile: fromRiskProfileId(profile),
                       max_leverage: preset.maxLeverage,
-                      risk_per_trade_pct: String(clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, Number(v.max_concurrent_positions) || 4)),
+                      risk_per_trade_pct: String(clampRiskPerTradePct(preset.riskPerTradePct, preset.maxDailyLossPct, Number(v.max_concurrent_positions) || 4, 2.0)),
                       max_daily_loss_pct: String(preset.maxDailyLossPct),
                       risk_acknowledged: profile === "aggressive" ? false : v.risk_acknowledged,
                     }))
@@ -4722,13 +4722,13 @@ export function TradingBotPanel() {
                     <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{paperRiskDraft.risk_per_trade_pct.trim() ? paperRiskDraft.risk_per_trade_pct + "%" : "—"}</b></div>
                       
-                      <input aria-label="ریسک هر موقعیت" type="range" min="0.1" max="2.5" step="0.1" value={Math.min(2.5,Math.max(0.1,Number(paperRiskDraft.risk_per_trade_pct)||1))} onChange={(e) => setPaperRiskDraft((v) => {const safeRisk=clampRiskPerTradePct(Number(e.target.value),10,Number(v.max_concurrent_positions)||4);return {...v,risk_per_trade_pct:String(safeRisk),max_daily_loss_pct:String(Math.round(Math.max(0.5,safeRisk*Number(v.max_concurrent_positions))*100)/100)};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
-                      <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1.5,2,2.5].map((value) => <button key={value} type="button" aria-pressed={Number(paperRiskDraft.risk_per_trade_pct)===value} onClick={() => setPaperRiskDraft((v) => {const safeRisk=clampRiskPerTradePct(value,10,Number(v.max_concurrent_positions)||4);return {...v,risk_per_trade_pct:String(safeRisk),max_daily_loss_pct:String(Math.round(Math.max(0.5,safeRisk*Number(v.max_concurrent_positions))*100)/100)};})} className={Number(paperRiskDraft.risk_per_trade_pct)===value ? "rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]" : "rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
+                      <input aria-label="ریسک هر موقعیت" type="range" min="0.1" max="2" step="0.1" value={Math.min(2,Math.max(0.1,Number(paperRiskDraft.risk_per_trade_pct)||1))} onChange={(e) => setPaperRiskDraft((v) => {const safeRisk=clampRiskPerTradePct(Number(e.target.value),10,Number(v.max_concurrent_positions)||4,2.0);return {...v,risk_per_trade_pct:String(safeRisk),max_daily_loss_pct:String(Math.round(Math.max(0.5,safeRisk*Number(v.max_concurrent_positions))*100)/100)};})} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
+                      <div className="mt-2 grid grid-cols-4 gap-1.5" dir="ltr">{[0.5,1,1.5,2].map((value) => <button key={value} type="button" aria-pressed={Number(paperRiskDraft.risk_per_trade_pct)===value} onClick={() => setPaperRiskDraft((v) => {const safeRisk=clampRiskPerTradePct(value,10,Number(v.max_concurrent_positions)||4,2.0);return {...v,risk_per_trade_pct:String(safeRisk),max_daily_loss_pct:String(Math.round(Math.max(0.5,safeRisk*Number(v.max_concurrent_positions))*100)/100)};})} className={Number(paperRiskDraft.risk_per_trade_pct)===value ? "rounded-md border border-[#d6ad60] bg-[#d6ad60]/15 px-2 py-1.5 text-xs font-mono text-[#e2c17e]" : "rounded-md border border-white/10 bg-black/10 px-2 py-1.5 text-xs font-mono text-slate-400"}>{value}%</button>)}</div>
                       <p className="mt-2 text-[10px] text-slate-500">محدوده مجاز فعلی: 0.1 تا 2.5٪؛ برای شروع 1٪ گزینه متعادل‌تری است.</p>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">موقعیت‌های باز هم‌زمان</p><b className="font-mono text-lg text-white" dir="ltr">{paperRiskDraft.max_concurrent_positions === "" ? "—" : paperRiskDraft.max_concurrent_positions}</b></div>
-                      <input aria-label="حداکثر موقعیت هم‌زمان" type="range" min="1" max={paperMaxConcurrentPositionsLimit} step="1" value={Math.min(paperMaxConcurrentPositionsLimit,Math.max(1,Number(paperRiskDraft.max_concurrent_positions)||1))} onChange={(e) => setPaperRiskDraft((v) => { const positions = Number(e.target.value); const safeRisk = clampRiskPerTradePct(Number(v.risk_per_trade_pct), 10, positions); const floor = Math.round(Math.max(0.5, safeRisk * positions) * 100) / 100; return { ...v, max_concurrent_positions: positions, risk_per_trade_pct: String(safeRisk), max_daily_loss_pct: String(Math.min(10, floor)) }; })} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
+                      <input aria-label="حداکثر موقعیت هم‌زمان" type="range" min="1" max={paperMaxConcurrentPositionsLimit} step="1" value={Math.min(paperMaxConcurrentPositionsLimit,Math.max(1,Number(paperRiskDraft.max_concurrent_positions)||1))} onChange={(e) => setPaperRiskDraft((v) => { const positions = Number(e.target.value); const safeRisk = clampRiskPerTradePct(Number(v.risk_per_trade_pct), 10, positions, 2.0); const floor = Math.round(Math.max(0.5, safeRisk * positions) * 100) / 100; return { ...v, max_concurrent_positions: positions, risk_per_trade_pct: String(safeRisk), max_daily_loss_pct: String(Math.min(10, floor)) }; })} className="mt-3 h-2 w-full cursor-pointer accent-[#d6ad60]" />
                       
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
