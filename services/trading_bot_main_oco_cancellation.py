@@ -1,4 +1,4 @@
-"""Fail-closed orchestration for canceling one persisted Nobitex OCO pair.
+""""Fail-closed orchestration for canceling one persisted Nobitex OCO pair.
 
 The caller must provide authenticated exact-ID read and cancel callbacks. This
 module never constructs a client, reads credentials, or contacts the exchange.
@@ -14,6 +14,7 @@ class MainOcoCancellationError(ValueError):
 
 _OPEN_STATUSES = frozenset({"active", "inactive"})
 _TERMINAL_STATUSES = frozenset({"canceled", "done"})
+_KNOWN_STATUSES = _OPEN_STATUSES | _TERMINAL_STATUSES | {"new"}
 
 
 def _canonical_order_id(value: Any) -> int:
@@ -48,7 +49,7 @@ def _read_exact_pair(
         if observed_pair_id != expected_pair_id:
             raise MainOcoCancellationError("oco_cancel_snapshot_pair_mismatch")
         status = str(snapshot.get("status") or "").strip().lower()
-        if status not in _OPEN_STATUSES | _TERMINAL_STATUSES:
+        if status not in _KNOWN_STATUSES:
             raise MainOcoCancellationError("oco_cancel_snapshot_status_unresolved")
         snapshots[expected_id] = snapshot
         statuses[expected_id] = status
@@ -63,8 +64,8 @@ def cancel_main_oco_pair_safely(
 ) -> dict[str, Any]:
     """Cancel at most one member, then re-read both exact IDs before reporting.
 
-    A pair already executed is never treated as canceled. Any mixed or unknown
-    state remains unresolved, and the caller must not install replacement exits.
+    A pair already executed is never treated as canceled. Any mixed, New, or
+    unknown state remains unresolved, and replacement exits must stay blocked.
     """
     if not isinstance(order_ids, list) or len(order_ids) != 2:
         raise MainOcoCancellationError("two_oco_order_ids_required")
@@ -90,7 +91,9 @@ def cancel_main_oco_pair_safely(
             "after": {str(key): value for key, value in before.items()},
             "cancel_response_verified": False,
         }
-    if before_values != {"active"} and before_values != {"inactive"} and before_values != {"active", "inactive"}:
+    if "new" in before_values or before_values not in (
+        {"active"}, {"inactive"}, {"active", "inactive"},
+    ):
         return {
             "outcome": "reconciliation_required",
             "cancel_requested_order_id": None,
