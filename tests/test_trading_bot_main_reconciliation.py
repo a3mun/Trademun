@@ -125,6 +125,24 @@ def test_malformed_or_mismatched_exchange_order_is_rejected(order, error):
         reconcile(order=order)
 
 
+@pytest.mark.parametrize(
+    ("order_id", "error"),
+    [
+        (True, "invalid_exchange_order_id"),
+        (7001.5, "invalid_exchange_order_id"),
+        ("07001", "invalid_exchange_order_id"),
+    ],
+)
+def test_noncanonical_exchange_order_identifiers_are_rejected(order_id, error):
+    with pytest.raises(MainOrderReconciliationError, match=error):
+        reconcile(order=entry_order(id=order_id))
+
+
+def test_boolean_exchange_position_identifier_is_rejected():
+    with pytest.raises(MainOrderReconciliationError, match="invalid_exchange_position_id"):
+        reconcile(positions=[position(id=True)])
+
+
 def test_naive_submitted_timestamp_is_rejected():
     with pytest.raises(MainOrderReconciliationError, match="submitted_at_unavailable"):
         reconcile_margin_entry_position(
