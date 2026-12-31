@@ -6395,47 +6395,6 @@ class MainSuperviseBreakevenRequest(BaseModel):
     manual_approval_confirmed: bool = False
 
 
-def _resolve_main_breakeven_replace_stop_callback(
-    *,
-    user: User,
-    body: MainSuperviseBreakevenRequest,
-    client_loader: Any = None,
-) -> Any:
-    """Resolve a single-shot TRADE-only stop-replace callback for breakeven move."""
-    client = client_loader(user.id) if client_loader is not None else _load_user_nobitex_client_for_main(user.id)
-    raw_perms = getattr(client, "_granted_permissions", ())
-    permissions = {str(item).strip().upper() for item in raw_perms}
-    if "WITHDRAW" in permissions:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "blocker": "nobitex_api_key_withdraw_permission_forbidden",
-                "execution_authorized": False,
-                "live_orders_enabled": False,
-            },
-        )
-    if "TRADE" not in permissions:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "blocker": "nobitex_api_key_trade_permission_required",
-                "execution_authorized": False,
-                "live_orders_enabled": False,
-            },
-        )
-
-    def _replace_stop(*, position_id: int, new_stop_price: str) -> dict[str, Any]:
-        return client.close_position(
-            position_id,
-            amount=str((body.position_snapshot or {}).get("remaining_liability") or (body.position_snapshot or {}).get("liability") or ""),
-            price=new_stop_price,
-            execution="stop_market",
-            stop_price=new_stop_price,
-        )
-
-    return _replace_stop
-
-
 @router.post("/main/supervise-breakeven")
 def supervise_main_breakeven_endpoint(
     body: MainSuperviseBreakevenRequest,
@@ -6470,9 +6429,14 @@ def supervise_main_breakeven_endpoint(
                     "live_orders_enabled": policy.live_orders_enabled,
                 },
             )
-        replace_stop_fn = _resolve_main_breakeven_replace_stop_callback(
-            user=user,
-            body=body,
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "blocker": "main_breakeven_exchange_reconciliation_required",
+                "execution_authorized": policy.execution_authorized,
+                "live_orders_enabled": policy.live_orders_enabled,
+                "live_order_submitted": False,
+            },
         )
 
     try:
