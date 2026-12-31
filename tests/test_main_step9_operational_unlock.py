@@ -9,21 +9,27 @@ from api.routers import trading_bot
 
 
 class _FakeExecResult:
+    def __init__(self, row=None):
+        self.row = row
+
     def first(self):
-        return None
+        return self.row
 
 
 class _FakeSession:
+    def __init__(self, order=None):
+        self.order = order
+
     def exec(self, *_args, **_kwargs):
-        return _FakeExecResult()
+        return _FakeExecResult(self.order)
 
 
-def _make_client(*, authenticated: bool = True) -> TestClient:
+def _make_client(*, authenticated: bool = True, order=None) -> TestClient:
     app = FastAPI()
     app.include_router(trading_bot.router)
 
     def _fake_session():
-        yield _FakeSession()
+        yield _FakeSession(order=order)
 
     app.dependency_overrides[trading_bot.get_session] = _fake_session
     if authenticated:
@@ -317,6 +323,44 @@ def test_close_position_valid_mock_executes_once_at_revalidated_orderbook_quote(
     assert data["manual_approval_required"] is True
     assert data["withdrawals_enabled"] is False
     assert isinstance(data["audit_events"], list) and len(data["audit_events"]) == 1
+
+
+def test_close_position_blocks_bot_owned_position_with_unresolved_oco(monkeypatch):
+    monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    fake_client = _FakeNobitexClient({"READ", "TRADE"})
+    monkeypatch.setattr(
+        trading_bot,
+        "_load_user_nobitex_client_for_main",
+        lambda _user_id: fake_client,
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_external_position_close_quote",
+        lambda **_kwargs: _close_quote(),
+    )
+    order = SimpleNamespace(
+        id=789,
+        state="protection_active",
+    )
+    client = _make_client(order=order)
+
+    resp = client.post(
+        "/trading-bot/main/close-position",
+        json={
+            "position_id": 456,
+            "symbol": "BTCUSDT",
+            "amount": "0.01",
+            "price": "50000",
+            "manual_approval_confirmed": True,
+        },
+    )
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["blocker"] == (
+        "main_bot_oco_protection_must_be_reconciled_before_manual_close"
+    )
+    assert resp.json()["detail"]["ledger_order_id"] == 789
+    assert fake_client.calls == []
 
 
 def test_close_position_rejects_changed_orderbook_quote_without_submission(monkeypatch):
