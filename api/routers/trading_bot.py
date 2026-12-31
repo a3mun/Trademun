@@ -5487,6 +5487,17 @@ def _resolve_main_execution_callbacks(
         kwargs.update(extra)
         return client.close_position(**kwargs)
 
+    def _fetch_active_positions() -> list[dict[str, Any]]:
+        payload = client.list_positions(status="active", dst_currency="usdt")
+        if (
+            not isinstance(payload, dict)
+            or payload.get("status") != "ok"
+            or payload.get("hasNext") is True
+            or not isinstance(payload.get("positions"), list)
+        ):
+            raise NobitexApiKeyError("main_positions_incomplete")
+        return payload["positions"]
+
     return {
         "submit_entry_fn": _submit_entry_fn,
         "fetch_order_fn": lambda order_id: client.get_order_by_id(
@@ -5494,7 +5505,7 @@ def _resolve_main_execution_callbacks(
             src_currency=src_c,
             dst_currency=dst_c,
         ),
-        "fetch_positions_fn": lambda: (client.list_positions(status="active") or {}).get("positions", []),
+        "fetch_positions_fn": _fetch_active_positions,
         "submit_oco_leg_fn": _submit_oco_leg_fn,
     }
 
@@ -5856,6 +5867,18 @@ def main_manual_entry(
         session.rollback()
         logger.error("[TradingBot] Main order submission claim failed (user_id=%s)", user.id)
         raise HTTPException(status_code=500, detail="main_order_claim_failed") from None
+
+    def _fetch_fresh_oco_market_price() -> Decimal:
+        latest_book = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
+        observed_at = latest_book.observed_at
+        if observed_at.tzinfo is None:
+            raise MainOcoPlanningError("oco_orderbook_timestamp_unavailable")
+        age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+        if age_seconds < 0 or age_seconds > 8:
+            raise MainOcoPlanningError("oco_orderbook_stale")
+        return Decimal(str(latest_book.mid))
+
+    callbacks["fetch_current_price_fn"] = _fetch_fresh_oco_market_price
 
     try:
         cycle = run_manual_entry_cycle(
