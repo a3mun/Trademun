@@ -450,18 +450,19 @@ def test_internal_send_cannot_bypass_read_allowlist_for_withdraw_or_transfer(key
     assert session.calls == []
 
 
-def test_cancel_order_requires_exact_order_id_and_canceled_status(key_material):
-    session = FakeSession()
-    client = make_client(key_material, session, permissions=("READ", "TRADE"))
-    expected = {"status": "ok", "updatedStatus": "Canceled",
-                "order": {"id": 12, "status": "Canceled"}}
-    client.trade = lambda *args, **kwargs: expected
+def test_cancel_order_accepts_documented_acknowledgement_and_exact_order_response(key_material):
+    client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
+    documented_ack = {"status": "ok", "updatedStatus": "Canceled"}
+    client.trade = lambda *args, **kwargs: documented_ack
+    assert client.cancel_order(12) == documented_ack
 
-    assert client.cancel_order(12) == expected
+    exact_order = {"status": "ok", "order": {"id": 12, "status": "Canceled"}}
+    client.trade = lambda *args, **kwargs: exact_order
+    assert client.cancel_order(12) == exact_order
 
 
 @pytest.mark.parametrize("response", [
-    {"status": "ok", "updatedStatus": "Canceled"},
+    {"status": "ok", "updatedStatus": "Active"},
     {"status": "ok", "order": {"id": 13, "status": "Canceled"}},
     {"status": "ok", "order": {"id": 12, "status": "Active"}},
     {"status": "ok", "order": {"id": "012", "status": "Canceled"}},
