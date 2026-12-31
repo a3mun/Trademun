@@ -1054,6 +1054,71 @@ def reconcile_main_order_oco_pair_snapshot(
     return order, outcome
 
 
+def mark_main_order_oco_failure(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    target: str,
+    blocker: str,
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    """Persist a failed/ambiguous OCO installation without losing accepted exchange IDs."""
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    if not isinstance(target, str) or target not in {"TP1", "TP2", "TP3"}:
+        raise MainOrderLedgerError("invalid_oco_target")
+    if not isinstance(blocker, str) or not re.fullmatch(r"[a-z0-9_]{1,96}", blocker):
+        raise MainOrderLedgerError("invalid_oco_failure_code")
+
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state not in {"protection_planned", "protection_installing", "reconciliation_required"}:
+        raise MainOrderLedgerError("main_order_not_ready_for_oco_failure")
+    try:
+        pairs = json.loads(order.exit_orders_json or "[]")
+    except (TypeError, ValueError):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
+    if not isinstance(pairs, list) or len(pairs) != 3:
+        raise MainOrderLedgerError("invalid_persisted_oco_plan")
+    pair = next((item for item in pairs if isinstance(item, dict) and item.get("target") == target), None)
+    if pair is None:
+        raise MainOrderLedgerError("oco_target_not_found")
+    if pair.get("state") == "planned":
+        pair["state"] = "reconciliation_required"
+        pair["failure_code"] = blocker
+    current = _now(now)
+    order.state = "reconciliation_required"
+    order.last_error_code = blocker
+    order.updated_at = current
+    order.exit_orders_json = json.dumps(
+        pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True
+    )
+    _append_event(
+        session,
+        order=order,
+        event_type="oco_installation_halted",
+        payload={
+            "target": target,
+            "blocker": blocker,
+            "submitted_pair_count": sum(
+                1 for item in pairs
+                if isinstance(item, dict) and item.get("state") == "active"
+            ),
+        },
+        now=current,
+    )
+    session.flush()
+    return order
+
+
 def mark_main_order_submission_unknown(
     session: Session, *, order_id: int, user_id: int, error_code: str, now: datetime | None = None
 ) -> TradingBotMainOrder:
