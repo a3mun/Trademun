@@ -442,6 +442,16 @@ async def _disconnect_nobitex_client(client) -> None:
             logger.debug("[NobitexWS] client cleanup failed: %s", type(exc).__name__)
 
 
+def _static_nobitex_ws_channels(*, include_static_channels: bool = True) -> list[str]:
+    if not include_static_channels:
+        return []
+    return (
+        SUBSCRIBE_ORDERBOOK_CHANNELS
+        + SUBSCRIBE_TRADES_CHANNELS
+        + SUBSCRIBE_STATS_CHANNELS
+    )
+
+
 async def _listen_nobitex(*, include_static_channels: bool = True):
     """Follow the SDK reconnect state; optionally subscribe only active paper symbols."""
     reconnect_delay = 5
@@ -457,11 +467,8 @@ async def _listen_nobitex(*, include_static_channels: bool = True):
             )
 
             subscriptions = []
-            all_channels = (
-                SUBSCRIBE_ORDERBOOK_CHANNELS
-                + SUBSCRIBE_TRADES_CHANNELS
-                + SUBSCRIBE_STATS_CHANNELS
-                if include_static_channels else []
+            all_channels = _static_nobitex_ws_channels(
+                include_static_channels=include_static_channels
             )
             static_channels = set(all_channels)
             subscribed_channels = set(static_channels)
