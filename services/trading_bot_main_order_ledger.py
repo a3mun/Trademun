@@ -1276,3 +1276,92 @@ def _transition(
     )
     session.flush()
     return order
+
+def request_main_order_oco_pair_cancel(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    target: str,
+    cancellation_key: str,
+    now: datetime | None = None,
+) -> tuple[TradingBotMainOrder, bool]:
+    """Durably record one OCO cancellation intent before any exchange write.
+
+    This function never calls the exchange. A repeated key is idempotent;
+    an ambiguous or already-requested cancellation must be reconciled by exact
+    order reads and must never be retried blindly.
+    """
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    if not isinstance(target, str) or target not in {"TP1", "TP2", "TP3"}:
+        raise MainOrderLedgerError("invalid_oco_target")
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", str(cancellation_key or "")):
+        raise MainOrderLedgerError("invalid_oco_cancellation_key")
+
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state not in {"protection_installing", "protection_active", "reconciliation_required"}:
+        raise MainOrderLedgerError("main_order_not_ready_for_oco_cancellation")
+    try:
+        pairs = json.loads(order.exit_orders_json or "[]")
+    except (TypeError, ValueError):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
+    if not isinstance(pairs, list) or len(pairs) != 3:
+        raise MainOrderLedgerError("invalid_persisted_oco_plan")
+    pair = next((item for item in pairs if isinstance(item, dict) and item.get("target") == target), None)
+    if pair is None:
+        raise MainOrderLedgerError("oco_target_not_found")
+
+    existing = pair.get("cancel_request")
+    if isinstance(existing, dict):
+        if existing.get("key") == cancellation_key:
+            return order, False
+        raise MainOrderLedgerError("oco_cancellation_already_requested")
+    if pair.get("state") != "active":
+        raise MainOrderLedgerError("oco_pair_not_confirmed_active")
+
+    ids = pair.get("exchange_order_ids")
+    if not isinstance(ids, list) or len(ids) != 2:
+        raise MainOrderLedgerError("oco_pair_ids_unavailable")
+    normalized_ids: list[int] = []
+    for value in ids:
+        if isinstance(value, bool) or not (
+            isinstance(value, int) and value > 0
+            or isinstance(value, str) and re.fullmatch(r"[0-9]{1,18}", value) and int(value) > 0
+        ):
+            raise MainOrderLedgerError("oco_pair_ids_unavailable")
+        normalized_ids.append(int(value))
+    if len(set(normalized_ids)) != 2:
+        raise MainOrderLedgerError("oco_pair_ids_unavailable")
+
+    current = _now(now)
+    pair["cancel_request"] = {
+        "key": cancellation_key,
+        "order_ids": normalized_ids,
+        "requested_at": current.isoformat(),
+        "state": "pending_exchange_result",
+    }
+    pair["state"] = "cancel_requested"
+    order.state = "reconciliation_required"
+    order.last_error_code = "oco_cancel_pending_reconciliation"
+    order.updated_at = current
+    order.exit_orders_json = json.dumps(
+        pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True
+    )
+    _append_event(
+        session,
+        order=order,
+        event_type="oco_pair_cancel_requested",
+        payload={"target": target, "order_ids": normalized_ids, "cancellation_key": cancellation_key},
+        now=current,
+    )
+    session.flush()
+    return order, True
