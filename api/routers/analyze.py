@@ -500,7 +500,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                     if field in result
                 }
                 partial["__partial_update"] = True
-                yield f"data: {json.dumps({tf: partial}, ensure_ascii=False)}\\n\\n"
+                yield f"data: {json.dumps({tf: partial}, ensure_ascii=False)}\n\n"
 
         yield "data: [DONE]\n\n"
 
