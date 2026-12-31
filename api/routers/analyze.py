@@ -454,9 +454,53 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
             _apply_multi_tf_quality_scores(
                 all_results, strategy=req.strategy, main_tf=main_tf
             )
+            update_fields = (
+                "confidence",
+                "trade_quality_score",
+                "trade_quality_score_base",
+                "confidence_tier",
+                "signal",
+                "explanation",
+                "action_fa",
+                "is_golden",
+                "multi_tf_ok",
+                "multi_tf_info",
+                "checklist",
+                "sl",
+                "tp",
+                "rr",
+                "tp_levels",
+                "rr_gross",
+                "rr_net",
+                "fee_pct",
+                "round_trip_cost_pct",
+                "fee_ratio",
+                "breakeven_pct",
+                "sl_tp_type",
+                "execution_cost",
+                "sl_tp_scaled",
+                "scale_factor",
+                "scale_reason",
+                "original_sl",
+                "original_tp",
+                "rr_decay_pct",
+                "suggested_entry",
+                "suggested_entry_method",
+                "suggested_entry_distance_pct",
+                "is_worthwhile",
+                "timeframe_viable",
+            )
             for tf in allowed_tfs:
-                if tf in all_results:
-                    yield f"data: {json.dumps({tf: all_results[tf]}, ensure_ascii=False)}\n\n"
+                result = all_results.get(tf)
+                if not isinstance(result, dict):
+                    continue
+                partial = {
+                    field: result[field]
+                    for field in update_fields
+                    if field in result
+                }
+                partial["__partial_update"] = True
+                yield f"data: {json.dumps({tf: partial}, ensure_ascii=False)}\\n\\n"
 
         yield "data: [DONE]\n\n"
 
