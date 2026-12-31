@@ -82,10 +82,15 @@ def reconcile_margin_entry_position(
     if isinstance(max_created_at_delta_seconds, bool) or not isinstance(max_created_at_delta_seconds, int) or not 0 <= max_created_at_delta_seconds <= 30:
         raise MainOrderReconciliationError("invalid_reconciliation_window")
 
+    raw_order_id = order.get("id")
+    if isinstance(raw_order_id, bool):
+        raise MainOrderReconciliationError("invalid_exchange_order_id")
     try:
-        order_id = int(order.get("id"))
-    except (TypeError, ValueError):
+        order_id = int(raw_order_id)
+    except (TypeError, ValueError, OverflowError):
         raise MainOrderReconciliationError("invalid_exchange_order_id") from None
+    if str(order_id) != str(raw_order_id).strip() or order_id <= 0:
+        raise MainOrderReconciliationError("invalid_exchange_order_id")
     if order_id != exchange_order_id:
         raise MainOrderReconciliationError("exchange_order_id_mismatch")
     if str(order.get("tradeType") or "").strip().lower() != "margin":
@@ -185,11 +190,14 @@ def reconcile_margin_entry_position(
         }
 
     position = candidates[0]
+    raw_position_id = position.get("id")
+    if isinstance(raw_position_id, bool):
+        raise MainOrderReconciliationError("invalid_exchange_position_id")
     try:
-        position_id = int(position.get("id"))
-    except (TypeError, ValueError):
+        position_id = int(raw_position_id)
+    except (TypeError, ValueError, OverflowError):
         raise MainOrderReconciliationError("invalid_exchange_position_id") from None
-    if position_id <= 0:
+    if str(position_id) != str(raw_position_id).strip() or position_id <= 0:
         raise MainOrderReconciliationError("invalid_exchange_position_id")
     position_status = str(position.get("status") or "").strip().lower()
     if position_status == "open":
