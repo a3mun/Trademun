@@ -1,4 +1,4 @@
-""""Fail-closed orchestration for canceling one persisted Nobitex OCO pair.
+"""Fail-closed orchestration for canceling one persisted Nobitex OCO pair.
 
 The caller must provide authenticated exact-ID read and cancel callbacks. This
 module never constructs a client, reads credentials, or contacts the exchange.
