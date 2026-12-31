@@ -299,17 +299,34 @@ def test_ambiguous_entry_emits_audit_event_without_retry() -> None:
     assert amb["blocker"] == "nobitex_request_timeout"
 
 
+def _oco_pair_response(leg: dict, index: int) -> dict:
+    tp_id = 8200 + index * 2
+    sl_id = tp_id + 1
+    return {
+        "status": "ok",
+        "orders": [
+            {"id": tp_id, "pairId": sl_id, "type": "sell", "execution": "Limit", "status": "Active", "amount": leg["amount"], "price": leg["price"]},
+            {"id": sl_id, "pairId": tp_id, "type": "sell", "execution": "StopLimit", "status": "Active", "amount": leg["amount"], "price": leg["stopLimitPrice"], "param1": leg["stopPrice"]},
+        ],
+    }
+
+
 def test_oco_leg_failed_and_position_protected_emit_audit_events() -> None:
     now = datetime(2026, 4, 15, 12, 0, tzinfo=timezone.utc)
 
     leg_calls = 0
+    reserved_liability = Decimal("0")
+
+    def _fetch_positions() -> list[dict]:
+        return [_entry_position(now, liabilityInOrder=format(reserved_liability, "f"))]
 
     def _fail_second_leg(leg: dict) -> dict:
-        nonlocal leg_calls
+        nonlocal leg_calls, reserved_liability
         leg_calls += 1
         if leg_calls == 2:
             raise NobitexApiKeyError("nobitex_order_rejected")
-        return {"id": 8000 + leg_calls}
+        reserved_liability += Decimal(str(leg["amount"]))
+        return _oco_pair_response(leg, 0)
 
     failed = run_manual_entry_cycle(
         policy=_allowed_test_policy(),
@@ -321,8 +338,9 @@ def test_oco_leg_failed_and_position_protected_emit_audit_events() -> None:
         oco_plan_kwargs=_valid_oco_plan_kwargs(),
         submit_entry_fn=lambda: {"order_id": 7001},
         fetch_order_fn=lambda oid: _entry_order(now, id=oid),
-        fetch_positions_fn=lambda: [_entry_position(now)],
+        fetch_positions_fn=_fetch_positions,
         submit_oco_leg_fn=_fail_second_leg,
+        fetch_current_price_fn=lambda: "100",
         submitted_at=now,
     )
     assert failed["status"] == "oco_leg_submit_halted"
@@ -341,8 +359,9 @@ def test_oco_leg_failed_and_position_protected_emit_audit_events() -> None:
         oco_plan_kwargs=_valid_oco_plan_kwargs(),
         submit_entry_fn=lambda: {"order_id": 7001},
         fetch_order_fn=lambda oid: _entry_order(now, id=oid),
-        fetch_positions_fn=lambda: [_entry_position(now)],
-        submit_oco_leg_fn=lambda leg: {"id": 9000, "target_index": leg.get("target_index")},
+        fetch_positions_fn=lambda: [_entry_position(now, liabilityInOrder="0.5")],
+        submit_oco_leg_fn=lambda leg: _oco_pair_response(leg, int(leg["target_index"]) - 1),
+        fetch_current_price_fn=lambda: "100",
         submitted_at=now,
     )
     assert protected["status"] == "position_protected"
