@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { signalColor, formatNumber } from "@/lib/display";
 import type { SignalHistoryItem } from "@/lib/types";
+import { getSignalStatus, getSignalStatusLabel } from "@/lib/thresholds";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
 
 const SOURCE_MAP: Record<string, { label: string; color: string }> = {
@@ -317,8 +318,8 @@ export function SignalHistory({ source = "", profile = "" }: Props) {
                 <div className="flex items-center justify-between text-[10px] mb-1">
                   <span className="flex items-center gap-1">
                     <DirectionIcon className={`h-3 w-3 ${signalColor(r.signal)}`} />
-                    <span className={`font-medium ${signalColor(r.signal)}`}>{r.signal}</span>
-                    <span className={`num text-[9px] ${signalColor(r.signal)}`}>({r.confidence}%)</span>
+                    <span className={`font-medium ${signalColor(r.signal)}`}>{getSignalStatus(r.signal, r.direction) === "active" ? r.signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش") : getSignalStatusLabel(getSignalStatus(r.signal, r.direction))}</span>
+                    <span className={`num text-[9px] ${signalColor(r.signal)}`}>({r.confidence}/100)</span>
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="num text-muted-foreground">ورود: {formatNumber(r.price)}</span>
