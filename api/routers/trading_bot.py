@@ -23,7 +23,7 @@ from sqlmodel import Session, select
 from api.config import BASE_DIR, settings
 from api.database import engine, get_session
 from api.deps import get_current_user_detached, rate_limit, rate_limit_for, rate_limit_user, require_admin
-from api.models import User, TradingBotMainSettings, TradingBotMainOrderEvent
+from api.models import User, TradingBotMainSettings, TradingBotMainOrder, TradingBotMainOrderEvent
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
@@ -6488,6 +6488,34 @@ def close_main_position_manually(
         or requested_price != quoted_price
     ):
         raise HTTPException(status_code=409, detail="main_position_close_quote_changed")
+
+    # Bot-owned positions may have six live OCO orders reserving their quantity.
+    # Never submit a manual close until those protections have been reconciled.
+    bot_order = session.exec(
+        select(TradingBotMainOrder)
+        .where(
+            TradingBotMainOrder.user_id == int(user.id),
+            TradingBotMainOrder.position_id == int(body.position_id),
+        )
+        .order_by(TradingBotMainOrder.updated_at.desc(), TradingBotMainOrder.id.desc())
+        .limit(1)
+    ).first()
+    if bot_order is not None and bot_order.state in {
+        "protection_planned",
+        "protection_installing",
+        "protection_active",
+        "reconciliation_required",
+    }:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "blocker": "main_bot_oco_protection_must_be_reconciled_before_manual_close",
+                "ledger_order_id": int(bot_order.id),
+                "order_state": str(bot_order.state),
+                "execution_authorized": policy.execution_authorized,
+                "live_order_submitted": False,
+            },
+        )
 
     audit_events: list[dict[str, Any]] = []
     try:
