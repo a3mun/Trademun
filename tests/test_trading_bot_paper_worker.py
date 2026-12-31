@@ -920,19 +920,30 @@ def test_quote_worker_retries_partial_stop_after_rebound_and_persists_latch(
     assert Decimal(state["remaining_quantity"]) == Decimal("0.6")
     assert state["stop_triggered"] is True
 
-    second = process_nobitex_quote_exits(paper_worker_db, now=second_now)
-    paper_worker_db.refresh(row)
-    state = json.loads(row.state_json)
-    assert second["partial_stops"] == 1
-    assert Decimal(state["remaining_quantity"]) == Decimal("0.4")
-    assert state["stop_triggered"] is True
-    stop_fills = paper_worker_db.exec(
-        select(TradingBotPaperFill).where(
-            TradingBotPaperFill.position_id == position_id,
-            TradingBotPaperFill.reason == "stop_loss",
-        )
-    ).all()
-    assert [Decimal(fill.quantity) for fill in stop_fills] == [Decimal("0.4"), Decimal("0.2")]
+    # Restart the DB session between partial stop fills to prove the
+    # remaining quantity and stop latch are restored from persisted state.
+    bind = paper_worker_db.get_bind()
+    paper_worker_db.close()
+    with Session(bind) as restarted_db:
+        second = process_nobitex_quote_exits(restarted_db, now=second_now)
+        restarted_row = restarted_db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.id == position_id
+            )
+        ).one()
+        state = json.loads(restarted_row.state_json)
+        assert second["partial_stops"] == 1
+        assert Decimal(state["remaining_quantity"]) == Decimal("0.4")
+        assert state["stop_triggered"] is True
+        stop_fills = restarted_db.exec(
+            select(TradingBotPaperFill).where(
+                TradingBotPaperFill.position_id == position_id,
+                TradingBotPaperFill.reason == "stop_loss",
+            )
+        ).all()
+        assert [Decimal(fill.quantity) for fill in stop_fills] == [
+            Decimal("0.4"), Decimal("0.2")
+        ]
 
 
 def test_quote_worker_does_not_process_stale_or_missing_ws_snapshots(
