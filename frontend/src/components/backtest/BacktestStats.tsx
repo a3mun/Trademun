@@ -370,7 +370,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           </div>
 
           <div className="rounded-lg border border-border/40 bg-muted/10 p-2.5">
-            <p className="mb-2 text-[10px] font-medium text-foreground">عملکرد بر اساس قدرت سیگنال (Confidence)</p>
+            <p className="mb-2 text-[10px] font-medium text-foreground">عملکرد بر اساس امتیاز کیفیت (از 100)</p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-[9px]">
                 <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="py-1 text-right font-normal">قدرت</th><th className="text-center font-normal">تعداد</th><th className="text-center font-normal">TP</th><th className="text-center font-normal">SL</th><th className="text-center font-normal">تایم‌اوت مثبت/منفی</th><th className="text-center font-normal">موفقیت جهت</th></tr></thead>
