@@ -1335,3 +1335,52 @@ def test_oco_reconciliation_preserves_cancel_intent_until_exchange_and_position_
     assert result.last_error_code == "oco_pair_cancelled_requires_position_check"
     assert pair["cancel_request"]["state"] == "exchange_confirmed_canceled_unverified"
     assert pair["cancel_request"]["key"] == "cancel-key-tp1-0007"
+
+
+
+@pytest.mark.parametrize(
+    ("tp_status", "sl_status", "expected_outcome", "expected_cancel_state", "expected_error"),
+    [
+        (
+            "Done", "Canceled", "execution_requires_position_check",
+            "execution_requires_position_check", "oco_pair_execution_requires_position_check",
+        ),
+        (
+            "Pending", "Active", "reconciliation_required",
+            "unresolved", "oco_cancel_status_unresolved",
+        ),
+    ],
+)
+def test_oco_cancel_intent_fails_closed_on_executed_or_unknown_exchange_status(
+    db_session, tp_status, sl_status, expected_outcome, expected_cancel_state, expected_error,
+):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(9801, 9802),
+    )
+    request_main_order_oco_pair_cancel(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        cancellation_key="cancel-key-tp1-edge-0008",
+    )
+    snapshots = oco_pair_response(9801, 9802)["orders"]
+    snapshots[0]["status"] = tp_status
+    snapshots[1]["status"] = sl_status
+
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=snapshots, position_snapshot_verified=False,
+    )
+    db_session.commit()
+
+    pair = next(
+        item for item in json.loads(result.exit_orders_json)
+        if item["target"] == "TP1"
+    )
+    assert outcome == expected_outcome
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == expected_error
+    assert pair["cancel_request"]["key"] == "cancel-key-tp1-edge-0008"
+    assert pair["cancel_request"]["state"] == expected_cancel_state
