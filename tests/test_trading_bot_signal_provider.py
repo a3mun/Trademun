@@ -139,7 +139,7 @@ def test_short_geometry_is_validated():
         "services.analyzer_service.analyze_multi_tf",
         return_value={
             "۱ ساعت": good_result(
-                direction="short", price=100, sl=105, tp=90
+                direction="short", signal="SHORT", price=100, sl=105, tp=90
             )
         },
     ):
