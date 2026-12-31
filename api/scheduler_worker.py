@@ -34,7 +34,7 @@ from services.payment_cleanup import cleanup_stale_zibal_payments
 # ایمپورت‌های پایه
 from api.config import settings
 from api.scheduler import check_pending_signals
-from services.analyzer_service import analyze
+from services.analyzer_service import analyze, analyze_multi_tf
 
 logging.basicConfig(
     level=logging.INFO,
@@ -191,46 +191,31 @@ def run_scalp_scan():
 
 
 def run_swing_scan():
-    """اسکن سوئینگ — هر ۲ ساعت"""
+    """اسکن سوئینگ — هر ۲ ساعت؛ ثبت با امتیاز نهایی مشترک MTF."""
     logger.info("[Scan:Swing] شروع...")
     symbols = [s for s in FIXED_SYMBOLS if s["source"] in ("nobitex", "bitpin")]
-    aggressive_tfs = ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
-    conservative_tfs = ["۱ ساعت", "روزانه"]
+    profiles = (
+        ("aggressive", ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"], "agg"),
+        ("conservative", ["۱ ساعت", "روزانه"], "cons"),
+    )
 
     count = 0
     for sym in symbols:
-        for tf in aggressive_tfs:
+        for risk_profile, timeframes, profile_tag in profiles:
             try:
-                analyze(
+                results = analyze_multi_tf(
                     ticker=sym["ticker"],
                     source=sym["source"],
-                    tf_name=tf,
+                    tf_list=timeframes,
                     market_type="futures",
-                    risk_profile="aggressive",
+                    risk_profile=risk_profile,
                     strategy="swing",
                     ticker_name=sym["name"],
-                    skip_record=False,
                 )
-                count += 1
+                count += len(results or {})
             except Exception as e:
-                logger.debug(f"[Scan:Swing:agg] {sym['ticker']} {tf}: {e!r}")
-        for tf in conservative_tfs:
-            try:
-                analyze(
-                    ticker=sym["ticker"],
-                    source=sym["source"],
-                    tf_name=tf,
-                    market_type="futures",
-                    risk_profile="conservative",
-                    strategy="swing",
-                    ticker_name=sym["name"],
-                    skip_record=False,
-                )
-                count += 1
-            except Exception as e:
-                logger.debug(f"[Scan:Swing:cons] {sym['ticker']} {tf}: {e!r}")
+                logger.debug("[Scan:Swing:%s] %s: %r", profile_tag, sym["ticker"], e)
     logger.info(f"[Scan:Swing] ✅ {count} تحلیل انجام شد.")
-
 
 def run_position_scan():
     """اسکن پوزیشن — هر ۴ ساعت"""
