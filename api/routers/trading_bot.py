@@ -51,6 +51,7 @@ from services.trading_bot_main_order_ledger import (
     confirm_main_order_review as record_main_order_confirmation,
     create_review_draft_main_order,
     get_user_main_order,
+    has_unresolved_user_main_orders,
     list_user_main_orders,
     persist_main_order_oco_plan,
     record_main_order_oco_pair_result,
@@ -5635,6 +5636,11 @@ def main_manual_entry(
         raise HTTPException(
             status_code=423,
             detail="main_new_entries_paused_by_admin",
+        )
+    if has_unresolved_user_main_orders(session, user_id=int(user.id)):
+        raise HTTPException(
+            status_code=409,
+            detail={"blocker": "main_order_reconciliation_required"},
         )
     from datetime import datetime, timedelta, timezone
     from decimal import Decimal
