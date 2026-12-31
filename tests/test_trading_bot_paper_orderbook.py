@@ -18,6 +18,7 @@ def book_payload():
         "source": "nobitex",
         "best_bid": 99,
         "best_ask": 101,
+        "last_trade_price": "100.25",
         "bids": [
             {"price": 99, "quantity": 1},
             {"price": 98, "quantity": 2},
@@ -42,6 +43,7 @@ def test_orderbook_snapshot_normalizes_spread_and_observation_time():
     assert result.source == "nobitex"
     assert result.ticker == "BTC-USD"
     assert result.mid == Decimal("100")
+    assert result.last_trade_price == Decimal("100.25")
     assert result.spread_pct == Decimal("2")
     assert result.observed_at.tzinfo is not None
 
