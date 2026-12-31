@@ -859,6 +859,7 @@ def _make_multi_cache_key(
     strategy: str,
     tf_list: list[str] | None,
     ticker_name: str = "",
+    main_tf: str | None = None,
 ) -> str:
     # Order and duplicate timeframe selections do not change analysis semantics.
     # Keep default and explicit requests separate because strategy filtering applies
@@ -871,7 +872,8 @@ def _make_multi_cache_key(
     return (
         f"analyzer={ANALYZER_VERSION}|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
         f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
-        f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}"
+        f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}|"
+        f"main_tf={str(main_tf or '').strip()}"
     )
 
 
@@ -883,11 +885,13 @@ def analyze_multi_tf(
     risk_profile: str = "aggressive",
     ticker_name: str = "",
     strategy: str = "swing",
+    main_tf: str | None = None,
 ) -> dict:
     # Shared, short-lived response cache (TTL=10s).
     _key = _make_multi_cache_key(
         ticker, source, market_type, risk_profile, strategy, tf_list,
         ticker_name=ticker_name,
+        main_tf=main_tf,
     )
     _now = _time.time()
 
@@ -932,6 +936,7 @@ def analyze_multi_tf(
             "risk_profile": str(risk_profile).strip().lower(),
             "ticker_name": ticker_name,
             "strategy": str(strategy).strip().lower(),
+            "main_tf": main_tf,
         }
         try:
             from api.database import engine, is_sqlite
@@ -976,6 +981,7 @@ def _compute_multi_tf(
     risk_profile: str = "aggressive",
     ticker_name: str = "",
     strategy: str = "swing",
+    main_tf: str | None = None,
 ) -> dict:
     """
     محاسبه‌ی واقعی analyze_multi_tf — فقط از طریق analyze_multi_tf صدا زده می‌شه.
@@ -989,6 +995,9 @@ def _compute_multi_tf(
         tf_list = [tf for tf in TF_NAMES if tf in recommended]
     else:
         tf_list = [tf for tf in tf_list if tf in TF_NAMES]
+
+    if main_tf in tf_list:
+        tf_list = [main_tf] + [tf for tf in tf_list if tf != main_tf]
 
     if not ticker or not tf_list:
         return {}
