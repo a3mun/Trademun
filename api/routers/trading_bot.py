@@ -62,6 +62,7 @@ from services.trading_bot_main_order_ledger import (
 from services.trading_bot_main_oco import (
     MainOcoPlanningError,
     verify_main_oco_position_snapshot,
+    verify_main_oco_aggregate_snapshot,
 )
 from services.trading_bot_main_settings import (
     MainTradingSettingsError,
