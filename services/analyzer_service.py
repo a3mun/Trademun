@@ -659,6 +659,7 @@ def _analyze_impl(
         "signal": result.get("signal", "خنثی"),
         "direction": result.get("direction", "neutral"),
         "confidence": result.get("confidence", 0),
+        "trade_quality_score": result.get("trade_quality_score", result.get("confidence", 0)),
         "score": result.get("score"),
         "raw_score": result.get("raw_score"),
         "adx": result.get("adx"),
