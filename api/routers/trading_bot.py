@@ -6496,16 +6496,17 @@ def close_main_position_manually(
         .where(
             TradingBotMainOrder.user_id == int(user.id),
             TradingBotMainOrder.position_id == int(body.position_id),
+            TradingBotMainOrder.state.in_({
+                "protection_planned",
+                "protection_installing",
+                "protection_active",
+                "reconciliation_required",
+            }),
         )
         .order_by(TradingBotMainOrder.updated_at.desc(), TradingBotMainOrder.id.desc())
         .limit(1)
     ).first()
-    if bot_order is not None and bot_order.state in {
-        "protection_planned",
-        "protection_installing",
-        "protection_active",
-        "reconciliation_required",
-    }:
+    if bot_order is not None:
         raise HTTPException(
             status_code=409,
             detail={
