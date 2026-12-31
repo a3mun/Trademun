@@ -1582,8 +1582,8 @@ def list_main_order_history(
         "offset": offset,
         "next_offset": next_offset,
         "has_more": has_more,
+        "read_only": True,
         "execution_authorized": False,
-        "live_order_submitted": False,
     }
 
 
