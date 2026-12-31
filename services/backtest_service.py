@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -22,6 +23,7 @@ from sqlmodel import Session, select, or_, func
 from api.database import engine
 from api.models import SignalLog, SiteStatsOverride
 from core.contracts import get_signal_timeout
+from core.strategies import get_strategy_timeout
 from core.data_fetcher import fetch_history_by_source
 from services.signal_entry_basis import has_verified_signal_entry_basis
 
@@ -132,18 +134,157 @@ def _compute_tp_hit_level(
     return highest
 
 
+
+def _swing_timeout_max_min(log: SignalLog) -> Optional[int]:
+    if (
+        str(getattr(log, "strategy", "") or "").strip().lower() != "swing"
+        or str(getattr(log, "tf", "") or "") not in {"۳۰ دقیقه", "۱ ساعت"}
+    ):
+        return None
+    try:
+        value = int(get_strategy_timeout("swing", log.tf))
+        return value if value > 0 else None
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+def _latest_confirmed_swing_level(
+    df_before: pd.DataFrame, direction: str, entry_price: float
+) -> Optional[float]:
+    if (
+        df_before is None
+        or df_before.empty
+        or not {"high", "low"}.issubset(df_before.columns)
+    ):
+        return None
+
+    window = df_before.tail(50)
+    lows = pd.to_numeric(window["low"], errors="coerce").tolist()
+    highs = pd.to_numeric(window["high"], errors="coerce").tolist()
+    level = None
+
+    # Two candles on either side confirm the pivot using entry-time data only.
+    for i in range(2, len(window) - 2):
+        values = lows if direction == "long" else highs
+        sample = values[i - 2 : i + 3]
+        if any(pd.isna(value) for value in sample):
+            continue
+
+        if direction == "long":
+            pivot = (
+                values[i] < entry_price
+                and values[i] < values[i - 1]
+                and values[i] < values[i - 2]
+                and values[i] <= values[i + 1]
+                and values[i] <= values[i + 2]
+            )
+        else:
+            pivot = (
+                values[i] > entry_price
+                and values[i] > values[i - 1]
+                and values[i] > values[i - 2]
+                and values[i] >= values[i + 1]
+                and values[i] >= values[i + 2]
+            )
+        if pivot:
+            level = float(values[i])
+
+    return level
+
+
+def _find_swing_structure_invalidation(
+    df_before: pd.DataFrame,
+    df_after: pd.DataFrame,
+    log: SignalLog,
+    entry_price: float,
+) -> Optional[tuple[datetime, float]]:
+    direction = str(log.direction or "").lower()
+    if direction not in {"long", "short"} or "close" not in df_after.columns:
+        return None
+
+    level = _latest_confirmed_swing_level(df_before, direction, entry_price)
+    if level is None:
+        return None
+
+    closes = pd.to_numeric(df_after["close"], errors="coerce").tolist()
+    for i in range(3, len(closes)):
+        sample = closes[i - 3 : i + 1]
+        if any(pd.isna(value) for value in sample):
+            continue
+
+        if direction == "long":
+            invalidated = (
+                closes[i] < level
+                and closes[i - 1] < level
+                and closes[i] < closes[i - 3]
+            )
+        else:
+            invalidated = (
+                closes[i] > level
+                and closes[i - 1] > level
+                and closes[i] > closes[i - 3]
+            )
+
+        if invalidated:
+            return _to_utc_dt(df_after.index[i]), float(closes[i])
+
+    return None
+
+
+def _should_extend_swing_timeout(
+    df_before: pd.DataFrame,
+    df_after: pd.DataFrame,
+    log: SignalLog,
+    entry_price: float,
+) -> bool:
+    if (
+        df_after is None
+        or len(df_after) < 4
+        or "close" not in df_after.columns
+        or not has_verified_signal_entry_basis(log)
+    ):
+        return False
+
+    direction = str(log.direction or "").lower()
+    level = _latest_confirmed_swing_level(df_before, direction, entry_price)
+    if level is None:
+        return False
+
+    closes = pd.to_numeric(df_after["close"], errors="coerce").tolist()
+    last_four = closes[-4:]
+    if any(pd.isna(value) for value in last_four):
+        return False
+
+    last_two = closes[-2:]
+    if direction == "long":
+        structure_intact = min(last_two) > level
+        momentum_aligned = closes[-1] > closes[-4] and closes[-1] > entry_price
+    elif direction == "short":
+        structure_intact = max(last_two) < level
+        momentum_aligned = closes[-1] < closes[-4] and closes[-1] < entry_price
+    else:
+        return False
+
+    return structure_intact and momentum_aligned
+
+
 def _check_one(log: SignalLog) -> Optional[str]:
     if log.result is not None or log.expired:
         return None
     if not log.sl or not log.tp or not log.price:
         return None
     entry_ts = _ensure_utc(log.timestamp)
+    swing_timeout_max_min = _swing_timeout_max_min(log)
     if log.timeout_planned_min and log.timeout_planned_min > 0:
-        timeout_td = timedelta(minutes=log.timeout_planned_min)
+        timeout_min = int(log.timeout_planned_min)
     else:
         timeout_td = get_signal_timeout(log.tf, log.market_type)
+        timeout_min = int(timeout_td.total_seconds() / 60)
+    if swing_timeout_max_min is not None and timeout_min > swing_timeout_max_min:
+        timeout_min = swing_timeout_max_min
+        log.timeout_planned_min = swing_timeout_max_min
+    timeout_td = timedelta(minutes=timeout_min)
     timeout_end = entry_ts + timeout_td
-    timeout_min = int(timeout_td.total_seconds() / 60)
     elapsed_min = (_utcnow() - entry_ts).total_seconds() / 60
 
     tf_min_map = {
@@ -171,10 +312,11 @@ def _check_one(log: SignalLog) -> Optional[str]:
     # closed by the timeout boundary; a bar that starts before timeout_end may
     # still contain highs/lows formed after the signal's expiry.
     bar_delta = pd.Timedelta(minutes=tf_min)
+    df_before = df[(df_idx_utc + bar_delta) <= entry_ts].sort_index()
     df_after = df[
         (df_idx_utc >= entry_ts)
         & ((df_idx_utc + bar_delta) <= timeout_end)
-    ]
+    ].sort_index()
     if df_after.empty:
         if elapsed_min >= timeout_min:
             return _mark_expired(log, None, None)
@@ -204,11 +346,43 @@ def _check_one(log: SignalLog) -> Optional[str]:
     loss_mask = df_after["low"] <= log.sl if is_long else df_after["high"] >= log.sl
     sl_time = df_after[loss_mask].index[0] if loss_mask.any() else None
 
-    # سطوح هدفی که بعد از برخورد به SL لمس شده‌اند نباید در نتیجه ثبت شوند.
-    df_before_sl = (
-        df_after[df_after.index < sl_time] if sl_time is not None else df_after
+    # A confirmed structure break plus adverse momentum invalidates a Swing
+    # signal. It is evaluated from closed candles only and uses no extra fetch.
+    structure_event = None
+    if swing_timeout_max_min is not None and has_verified_signal_entry_basis(log):
+        structure_event = _find_swing_structure_invalidation(
+            df_before, df_after, log, float(log.price)
+        )
+
+    structure_time = structure_event[0] if structure_event else None
+    if structure_event:
+        structure_time, structure_price = structure_event
+        structure_before_tp1 = tp1_time is None or structure_time < _to_utc_dt(tp1_time)
+        structure_before_sl = sl_time is None or structure_time < _to_utc_dt(sl_time)
+        if structure_before_tp1 and structure_before_sl:
+            invalidation_closed_at = structure_time + timedelta(minutes=tf_min)
+            return _mark_expired(
+                log,
+                structure_price,
+                invalidation_closed_at,
+                exit_reason="structure_invalidated",
+            )
+        if tp_time is not None and structure_time < _to_utc_dt(tp_time):
+            tp_time = None
+
+    # Targets touched after SL or structure invalidation must not be counted.
+    terminal_times = [
+        _to_utc_dt(value)
+        for value in (sl_time, structure_time)
+        if value is not None
+    ]
+    terminal_time = min(terminal_times) if terminal_times else None
+    df_before_terminal = (
+        df_after[df_after.index < terminal_time]
+        if terminal_time is not None
+        else df_after
     )
-    log.tp_hit_level = _compute_tp_hit_level(df_before_sl, log, tp_levels)
+    log.tp_hit_level = _compute_tp_hit_level(df_before_terminal, log, tp_levels)
 
     # ترتیب زمانی برخوردها مهم است: TP1 که قبل از SL لمس شده، برد TP1 محسوب می‌شود.
     # اگر TP کامل قبل از SL لمس شده باشد، نتیجه TP کامل است.
@@ -243,16 +417,28 @@ def _check_one(log: SignalLog) -> Optional[str]:
         if last_candle_closed_at < timeout_end - timedelta(minutes=tf_min):
             return _mark_expired(log, None, None)
         current_price = float(df_after["close"].iloc[-1])
+        if (
+            swing_timeout_max_min is not None
+            and timeout_min < swing_timeout_max_min
+            and _should_extend_swing_timeout(
+                df_before, df_after, log, float(log.price)
+            )
+        ):
+            log.timeout_planned_min = swing_timeout_max_min
+            return "extended"
         return _mark_expired(log, current_price, last_candle_closed_at)
 
     return None
 
 
 def _mark_expired(
-    log: SignalLog, current_price: Optional[float], result_time: Optional[datetime] = None
+    log: SignalLog,
+    current_price: Optional[float],
+    result_time: Optional[datetime] = None,
+    exit_reason: str = "timeout",
 ) -> str:
     log.expired = True
-    log.exit_reason = "timeout"
+    log.exit_reason = exit_reason
     log.result = None
     log.result_time = result_time or _utcnow()
 
@@ -305,7 +491,7 @@ def backtest_all(
     max_checks: int = BACKTEST_MAX_SIGNALS, only_due: bool = False
 ) -> dict:
     checked, updated, errors = 0, 0, 0
-    stats = {"win": 0, "loss": 0, "expired": 0}
+    stats = {"win": 0, "loss": 0, "expired": 0, "extended": 0}
     with Session(engine) as session:
         stmt = (
             select(SignalLog)
@@ -321,6 +507,11 @@ def backtest_all(
                     timeout_td = timedelta(minutes=log.timeout_planned_min)
                 else:
                     timeout_td = get_signal_timeout(log.tf, log.market_type)
+                swing_timeout_max_min = _swing_timeout_max_min(log)
+                if swing_timeout_max_min is not None:
+                    timeout_td = min(
+                        timeout_td, timedelta(minutes=swing_timeout_max_min)
+                    )
                 timeout_end = _ensure_utc(log.timestamp) + timeout_td
                 if now >= timeout_end:
                     due_pending.append(log)
@@ -353,6 +544,7 @@ def backtest_all(
         "win": stats["win"],
         "loss": stats["loss"],
         "expired": stats["expired"],
+        "extended": stats["extended"],
         "errors": errors,
         "skipped": 0,
     }
