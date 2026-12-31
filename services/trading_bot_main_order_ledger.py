@@ -1119,7 +1119,17 @@ def reconcile_main_order_oco_pair_snapshot(
         other_pair_unresolved = any(
             isinstance(item, dict)
             and item.get("target") != target
-            and item.get("state") in {"reconciliation_required", "executed_unverified", "cancelled_unverified"}
+            and (
+                item.get("state") in {
+                    "reconciliation_required",
+                    "executed_unverified",
+                    "cancelled_unverified",
+                    "still_open_after_cancel_request",
+                    "exchange_confirmed_canceled_unverified",
+                    "execution_requires_position_check",
+                }
+                or isinstance(item.get("cancel_request"), dict)
+            )
             for item in pairs
         )
         if other_pair_unresolved:
