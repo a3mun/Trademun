@@ -578,7 +578,9 @@ def run_manual_entry_cycle(
             )
             if validation.get("position_id") != expected_position_id:
                 raise MainOcoPlanningError("oco_position_id_mismatch")
-            leg_response = submit_oco_leg_fn(leg)
+            leg_to_submit = dict(leg)
+            leg_to_submit["position_id"] = validation["position_id"]
+            leg_response = submit_oco_leg_fn(leg_to_submit)
             _validate_oco_pair_response(
                 leg_response,
                 leg=leg,
