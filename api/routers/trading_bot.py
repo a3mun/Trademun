@@ -5871,12 +5871,21 @@ def main_manual_entry(
     def _fetch_fresh_oco_market_price() -> Decimal:
         latest_book = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
         observed_at = latest_book.observed_at
-        if observed_at.tzinfo is None:
+        if not isinstance(observed_at, datetime) or observed_at.tzinfo is None:
             raise MainOcoPlanningError("oco_orderbook_timestamp_unavailable")
         age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
         if age_seconds < 0 or age_seconds > 8:
             raise MainOcoPlanningError("oco_orderbook_stale")
-        return Decimal(str(latest_book.mid))
+        best_bid = Decimal(str(latest_book.best_bid))
+        best_ask = Decimal(str(latest_book.best_ask))
+        if (
+            not best_bid.is_finite()
+            or not best_ask.is_finite()
+            or best_bid <= 0
+            or best_ask < best_bid
+        ):
+            raise MainOcoPlanningError("oco_orderbook_invalid")
+        return (best_bid + best_ask) / Decimal("2")
 
     callbacks["fetch_current_price_fn"] = _fetch_fresh_oco_market_price
 
