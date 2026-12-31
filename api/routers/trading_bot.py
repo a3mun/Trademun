@@ -5876,8 +5876,16 @@ def main_manual_entry(
         age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
         if age_seconds < 0 or age_seconds > 8:
             raise MainOcoPlanningError("oco_orderbook_stale")
-        best_bid = Decimal(str(latest_book.best_bid))
-        best_ask = Decimal(str(latest_book.best_ask))
+        raw_best_bid = getattr(latest_book, "best_bid", None)
+        raw_best_ask = getattr(latest_book, "best_ask", None)
+        if raw_best_bid is None:
+            bids = getattr(latest_book, "bids", ())
+            raw_best_bid = bids[0][0] if bids else None
+        if raw_best_ask is None:
+            asks = getattr(latest_book, "asks", ())
+            raw_best_ask = asks[0][0] if asks else None
+        best_bid = Decimal(str(raw_best_bid))
+        best_ask = Decimal(str(raw_best_ask))
         if (
             not best_bid.is_finite()
             or not best_ask.is_finite()
