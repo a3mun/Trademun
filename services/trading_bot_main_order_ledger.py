@@ -1082,6 +1082,10 @@ def reconcile_main_order_oco_pair_snapshot(
             cancel_state = "still_open_after_cancel_request"
             outcome = "still_open_after_cancel_request"
             error_code = "oco_cancel_not_confirmed"
+        elif statuses == {"canceled"} and position_snapshot_verified:
+            cancel_state = "canceled_position_verified"
+            outcome = "canceled_position_verified"
+            error_code = None
         elif statuses == {"canceled"}:
             cancel_state = "exchange_confirmed_canceled_unverified"
             outcome = "exchange_confirmed_canceled_unverified"
@@ -1113,7 +1117,7 @@ def reconcile_main_order_oco_pair_snapshot(
 
     if outcome == "active":
         all_pairs_active = all(
-            isinstance(item, dict) and item.get("state") == "active"
+            isinstance(item, dict) and item.get("state") in {"active", "canceled_position_verified"}
             for item in pairs
         )
         other_pair_unresolved = any(
@@ -1126,6 +1130,7 @@ def reconcile_main_order_oco_pair_snapshot(
                     "cancelled_unverified",
                     "still_open_after_cancel_request",
                     "exchange_confirmed_canceled_unverified",
+                    "canceled_position_verified",
                     "execution_requires_position_check",
                 }
                 or isinstance(item.get("cancel_request"), dict)
