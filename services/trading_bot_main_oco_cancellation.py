@@ -109,13 +109,17 @@ def cancel_main_oco_pair_safely(
     try:
         response = cancel_order(cancel_id)
         response_order = response.get("order") if isinstance(response, dict) else None
-        cancel_response_verified = (
+        documented_ack = (
             isinstance(response, dict)
-            and response.get("status") == "ok"
-            and isinstance(response_order, dict)
+            and str(response.get("status") or "").strip().lower() == "ok"
+            and str(response.get("updatedStatus") or "").strip().lower() == "canceled"
+        )
+        exact_order_ack = (
+            isinstance(response_order, dict)
             and _canonical_order_id(response_order.get("id")) == cancel_id
             and str(response_order.get("status") or "").strip().lower() == "canceled"
         )
+        cancel_response_verified = documented_ack or exact_order_ack
     except Exception:
         # The write may have reached the exchange despite a transport failure.
         # Exact-ID reads below, not the exception, determine the final outcome.
