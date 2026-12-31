@@ -196,6 +196,7 @@ def test_manual_entry_with_valid_trade_only_key_executes_and_redacts_audit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("TRADEMUN_LIVE_SEMI_AUTO_ENABLED", "true")
+    monkeypatch.setattr(trading_bot_router, "has_unresolved_user_main_orders", lambda *_args, **_kwargs: False)
     now = datetime.now(timezone.utc)
     secret_token = "SUPER_SECRET_NOBITEX_KEY_999"
 
