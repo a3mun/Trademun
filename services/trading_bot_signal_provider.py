@@ -37,7 +37,7 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
         "signal_entry_price",
         "market_type", "direction", "signal", "consensus", "regime",
         "risk_profile", "strategy", "strategy_used", "is_fallback",
-        "multi_tf_ok", "is_worthwhile", "timeframe_viable", "adx_ok",
+        "multi_tf_ok", "multi_tf_info", "is_worthwhile", "timeframe_viable", "adx_ok",
         "override_reason",
     ):
         value = result.get(key)
@@ -224,6 +224,15 @@ def analyze_bot_symbol(
             rejected.append({
                 "timeframe": timeframe,
                 "reason": "signal_direction_mismatch",
+                "engine": _engine_diagnostic(result),
+            })
+            continue
+        # Swing alignment is a bot-only eligibility gate. It must not rewrite
+        # the site signal or its shared analysis score.
+        if str(strategy or "").lower() == "swing" and result.get("multi_tf_ok") is False:
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "multi_timeframe_not_aligned",
                 "engine": _engine_diagnostic(result),
             })
             continue
