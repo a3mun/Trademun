@@ -1188,7 +1188,7 @@ def _apply_multi_tf_quality_scores(
                 continue
             if higher.get("is_fallback") or higher.get("analysis_available") is False:
                 continue
-            higher_results.append(higher)
+            higher_results.append((higher_tf, higher))
 
         base_score = item.get(
             "trade_quality_score_base",
@@ -1212,7 +1212,7 @@ def _apply_multi_tf_quality_scores(
             continue
 
         confirms = 0
-        for higher in higher_results:
+        for higher_tf, higher in higher_results:
             higher_signal = base_signals.get(higher_tf, higher.get("signal", ""))
             if (
                 direction == "long" and SigEnum.is_long(higher_signal)
