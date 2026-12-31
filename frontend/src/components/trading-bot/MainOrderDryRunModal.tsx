@@ -60,6 +60,7 @@ const BLOCKER_LABELS_FA: Record<string, string> = {
   final_risk_margin_exceeded: "مارجین لازم بیشتر از ظرفیت مجاز است",
   final_risk_per_trade_exceeded: "ریسک معامله بیشتر از سقف مجاز هر معامله است",
   final_risk_daily_loss_exceeded: "ریسک معامله از سقف زیان روزانه عبور می‌کند",
+  main_entry_price_drift_exceeded: "قیمت بازار بیش از حد مجاز (slippage_rate، پیش‌فرض 0.05٪) از قیمت ورود فاصله گرفته است؛ پیش‌نمایش را تازه‌سازی کنید یا حد لغزش را در تنظیمات بررسی کنید.",
 };
 
 function formatDisplayValue(value: string | number | null | undefined, suffix = ""): string {
