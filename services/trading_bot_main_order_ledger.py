@@ -813,9 +813,12 @@ def record_main_order_oco_pair_result(
             and take_profit_order["price"] == take_profit_price
             and stop_loss_order["price"] == stop_limit_price
             and stop_loss_order["param1"] == stop_price
-            and take_profit_order["status"] in {"active", "inactive", "new"}
-            and stop_loss_order["status"] in {"active", "inactive", "new"}
-            and (take_profit_order["status"] in {"active", "new"} or stop_loss_order["status"] in {"active", "new"})
+            # `New` is transitional and must not be persisted as installed
+            # protection. Require a known Active/Inactive pair with at least
+            # one Active leg; later Position reconciliation verifies liability.
+            and take_profit_order["status"] in {"active", "inactive"}
+            and stop_loss_order["status"] in {"active", "inactive"}
+            and "active" in {take_profit_order["status"], stop_loss_order["status"]}
         )
 
     current = _now(now)
