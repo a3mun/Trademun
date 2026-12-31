@@ -134,6 +134,7 @@ def _patch_live_context(monkeypatch: pytest.MonkeyPatch, snapshot: dict) -> None
             bids=((Decimal("49995"), Decimal("1")),),
             asks=((Decimal("50005"), Decimal("1")),),
             observed_at=now,
+            last_trade_price=Decimal("50000"),
         ),
     )
     monkeypatch.setattr(
