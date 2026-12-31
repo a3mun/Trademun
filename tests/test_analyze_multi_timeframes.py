@@ -201,3 +201,28 @@ def test_multi_timeframe_quality_does_not_change_scalp():
 
     assert results["۵ دقیقه"]["trade_quality_score"] == 70
     assert results["۵ دقیقه"]["multi_tf_info"] == "بدون بررسی"
+
+def test_swing_alignment_score_is_independent_of_result_order():
+    first_order = {
+        "۳۰ دقیقه": _quality_result("۳۰ دقیقه", score=70),
+        "۱ ساعت": _quality_result("۱ ساعت", score=45),
+        "روزانه": _quality_result(
+            "روزانه", score=70, direction="short", signal="SHORT"
+        ),
+    }
+    reverse_order = {
+        "روزانه": _quality_result(
+            "روزانه", score=70, direction="short", signal="SHORT"
+        ),
+        "۱ ساعت": _quality_result("۱ ساعت", score=45),
+        "۳۰ دقیقه": _quality_result("۳۰ دقیقه", score=70),
+    }
+
+    analyzer_service._apply_multi_tf_quality_scores(first_order, "swing")
+    analyzer_service._apply_multi_tf_quality_scores(reverse_order, "swing")
+
+    assert first_order["۳۰ دقیقه"]["trade_quality_score"] == 68
+    assert (
+        first_order["۳۰ دقیقه"]["trade_quality_score"]
+        == reverse_order["۳۰ دقیقه"]["trade_quality_score"]
+    )
