@@ -1,6 +1,6 @@
 """
 core/analyzer.py
-موتور تحلیل تکنیکال — نسخه ۱۲.۲.۶ (امتیاز کیفیت و هم‌راستایی مشترک)
+موتور تحلیل تکنیکال — نسخه ۱۲.۲.۷ (امتیاز کیفیت، هم‌راستایی و Timeout پویا)
 ============================================================
 🔴 تغییرات نسخه ۱۲.۲.۵:
   ۱. رفع باگ min_conf: حذف max(strategy_min_conf, profile_min_conf)
@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.6"
+ANALYZER_VERSION = "12.2.7"
 
 from .contracts import (
     Signal as SigEnum,
