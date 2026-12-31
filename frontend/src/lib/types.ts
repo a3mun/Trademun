@@ -427,12 +427,13 @@ export interface SignalHistoryItem {
   is_weak?: boolean;
 
   // 🔴 فیلدهای جدید (فاز ۱۰.۱۰)
-  exit_reason?: "tp_hit" | "sl_hit" | "timeout" | null;
+  exit_reason?: "tp_hit" | "sl_hit" | "timeout" | "structure_invalidated" | null;
   trend_predicted_at_entry?: "bull" | "bear" | "flat" | null;
 
   strategy?: "scalp" | "swing" | "position";
   tp_levels?: { tp1: number; tp2: number; tp3: number } | null;
   tp_hit_level?: 1 | 2 | 3 | null;
+  timeout_planned_min?: number | null;
 
 }
 
