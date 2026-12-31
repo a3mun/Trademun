@@ -87,7 +87,23 @@ def _entry_position(now: datetime, **overrides) -> dict:
         "createdAt": (now + timedelta(milliseconds=200)).isoformat(),
         "openedAt": (now + timedelta(seconds=2)).isoformat(),
         "delegatedAmount": "0.004",
+        "liability": "0.004",
+        "liabilityInOrder": "0",
+        "assetInOrder": "0",
+        "totalAsset": "250",
         **overrides,
+    }
+
+
+def _oco_pair_response(leg: dict[str, str], index: int) -> dict:
+    tp_id = 8300 + index * 2
+    sl_id = tp_id + 1
+    return {
+        "status": "ok",
+        "orders": [
+            {"id": tp_id, "pairId": sl_id, "type": "sell", "execution": "Limit", "status": "Active", "amount": leg["amount"], "price": leg["price"]},
+            {"id": sl_id, "pairId": tp_id, "type": "sell", "execution": "StopLimit", "status": "Active", "amount": leg["amount"], "price": leg["stopLimitPrice"], "param1": leg["stopPrice"]},
+        ],
     }
 
 
@@ -151,15 +167,26 @@ def test_manual_entry_succeeds_with_mocked_callbacks_and_redacted_audit_events(
     now = datetime.now(timezone.utc)
     submitted_legs: list[dict[str, str]] = []
 
+    reserved_liability = Decimal("0")
+
     def _fake_resolve_callbacks(*, user, body, client_loader=None, amount_step=None):
         del user, body
+
+        def _fetch_positions() -> list[dict]:
+            return [_entry_position(now, liabilityInOrder=format(reserved_liability, "f"))]
+
+        def _submit_oco_leg(leg: dict[str, str]) -> dict:
+            nonlocal reserved_liability
+            index = len(submitted_legs)
+            submitted_legs.append(leg)
+            reserved_liability += Decimal(str(leg["amount"]))
+            return _oco_pair_response(leg, index)
+
         return {
             "submit_entry_fn": lambda: {"order_id": 7001},
             "fetch_order_fn": lambda order_id: _entry_order(now, id=order_id),
-            "fetch_positions_fn": lambda: [_entry_position(now)],
-            "submit_oco_leg_fn": lambda leg: (
-                submitted_legs.append(leg) or {"status": "ok", "target": leg.get("target")}
-            ),
+            "fetch_positions_fn": _fetch_positions,
+            "submit_oco_leg_fn": _submit_oco_leg,
             "submitted_at": now,
         }
 
