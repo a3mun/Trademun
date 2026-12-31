@@ -737,7 +737,7 @@ def _ensure_nobitex_ws_thread() -> bool:
     try:
         from core.nobitex_ws import start_nobitex_ws_background_thread
 
-        thread = start_nobitex_ws_background_thread()
+        thread = start_nobitex_ws_background_thread(include_static_channels=False)
         if thread is None or not thread.is_alive():
             raise RuntimeError("Nobitex WebSocket background thread is not alive")
         _ws_thread = thread
@@ -752,6 +752,31 @@ def _ensure_nobitex_ws_thread() -> bool:
         return False
 
 
+def _sync_nobitex_ws_feed(active_symbols: int) -> bool:
+    """Keep the Scheduler feed only while open paper positions need live quotes."""
+    global _ws_thread
+    if active_symbols > 0:
+        return _ensure_nobitex_ws_thread()
+    if _ws_thread is None or not _ws_thread.is_alive():
+        return True
+    try:
+        from core.nobitex_ws import stop_nobitex_ws_background_thread
+
+        stopped = stop_nobitex_ws_background_thread(timeout=2.0)
+        if stopped:
+            _ws_thread = None
+            logger.info("[NobitexWS] scheduler dynamic feed stopped: no open paper positions")
+        else:
+            logger.warning("[NobitexWS] scheduler dynamic feed did not stop cleanly")
+        return stopped
+    except Exception as exc:
+        logger.warning(
+            "[NobitexWS] scheduler feed stop failed: %s",
+            type(exc).__name__,
+            exc_info=True,
+        )
+        return False
+
 
 def run_paper_quote_exit_management():
     """Run the read-only WebSocket quote/depth exit manager."""
@@ -762,9 +787,9 @@ def run_paper_quote_exit_management():
     started_at = time.monotonic()
     stats = None
     try:
-        _ensure_nobitex_ws_thread()
         with Session(engine) as db:
             stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=50)
+        _sync_nobitex_ws_feed(int(stats.get("active_symbols") or 0))
         cycle_status = "error" if int(stats.get("errors") or 0) > 0 else "success"
         write_worker_cycle_stats(
             "trading_bot_paper_quote_exit_manager", stats, status=cycle_status,
@@ -992,23 +1017,8 @@ def main():
     # It never opens new positions or submits exchange orders.
     paper_worker_enabled = bool(settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED)
     if paper_worker_enabled:
-        # Scheduler is a separate process from FastAPI and has an independent
-        # in-memory quote cache. Start its own public Nobitex feed here.
-        quote_feed_started = False
-        try:
-            from core.nobitex_ws import start_nobitex_ws_background_thread
-
-            ws_thread = start_nobitex_ws_background_thread()
-            if ws_thread is None or not ws_thread.is_alive():
-                raise RuntimeError("Nobitex WebSocket background thread is not alive")
-            quote_feed_started = True
-            _ws_thread = ws_thread
-        except Exception as exc:
-            logger.error(
-                "[NobitexWS] scheduler feed startup failed: %s",
-                type(exc).__name__,
-                exc_info=True,
-            )
+        # Start a dynamic-only feed after the quote worker discovers open
+        # positions. With no open positions, the Scheduler keeps no WS connection.
         scheduler.add_job(
             run_paper_position_management,
             IntervalTrigger(minutes=1),
@@ -1017,10 +1027,6 @@ def main():
             coalesce=True,
             misfire_grace_time=30,
         )
-        if not quote_feed_started:
-            logger.warning(
-                "[PaperQuoteWorker] initial Nobitex WS startup failed; scheduling quote exit manager for supervised retry"
-            )
         scheduler.add_job(
             run_paper_quote_exit_management,
             IntervalTrigger(seconds=2),
