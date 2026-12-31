@@ -43,6 +43,10 @@ def _read_exact_pair(
         observed_id = _canonical_order_id(snapshot.get("id"))
         if observed_id != expected_id:
             raise MainOcoCancellationError("oco_cancel_snapshot_id_mismatch")
+        expected_pair_id = order_ids[1] if expected_id == order_ids[0] else order_ids[0]
+        observed_pair_id = _canonical_order_id(snapshot.get("pairId"))
+        if observed_pair_id != expected_pair_id:
+            raise MainOcoCancellationError("oco_cancel_snapshot_pair_mismatch")
         status = str(snapshot.get("status") or "").strip().lower()
         if status not in _OPEN_STATUSES | _TERMINAL_STATUSES:
             raise MainOcoCancellationError("oco_cancel_snapshot_status_unresolved")
