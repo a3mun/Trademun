@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
