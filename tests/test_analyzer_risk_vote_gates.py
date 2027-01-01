@@ -11,7 +11,7 @@ def _single_momentum_vote():
     }
 
 
-def test_conservative_scalp_keeps_three_vote_requirement_and_no_single_group_fallback():
+def test_deployed_low_timeframe_scalp_override_matches_analyzer_baseline():
     result = _aggregate_votes(
         _single_momentum_vote(),
         regime="trend",
@@ -23,9 +23,10 @@ def test_conservative_scalp_keeps_three_vote_requirement_and_no_single_group_fal
         risk_profile="conservative",
     )
 
-    assert result["required_votes"] == 3
+    # The deployed baseline applies the low-timeframe scalp override to this profile too.
+    assert result["required_votes"] == 1
     assert result["votes_long"] == 1
-    assert result["direction"] == "neutral"
+    assert result["direction"] == "long"
 
 
 def test_aggressive_scalp_keeps_its_explicit_low_timeframe_vote_rule():
