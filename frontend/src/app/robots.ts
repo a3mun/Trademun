@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
           "/subscription",
           "/extension/guide",
           "/trading-bot",
+          "/blog",
           "/_next/static/",
         ],
         disallow: ["/api/", "/dashboard", "/admin"],
