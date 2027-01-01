@@ -302,8 +302,8 @@ def test_confidence_is_authoritative_over_legacy_quality_score():
     ):
         report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
 
-    assert report["candidate_count"] == 0
-    assert report["rejected"][0]["reason"] == "trade_quality_score_below_minimum"
+    assert report["candidate_count"] == 1
+    assert report["candidates"][0]["confidence"] == 90
 
 
 def test_candidate_is_rejected_when_direction_exists_but_signal_is_not_active():
