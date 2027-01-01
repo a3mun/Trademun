@@ -2409,7 +2409,11 @@ def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
     return {
         "id": row.id,
         "selected_account_mode": config.get("selected_account_mode", "paper"),
-        "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
+        "paper_auto_entry_enabled": (
+            row.status == "active"
+            and config.get("selected_account_mode", "paper") == "paper"
+            and config.get("paper_auto_entry_enabled") is not False
+        ),
         "capital_source": capital_source if isinstance(capital_source, dict) else {"mode": "fixed"},
         "provider": row.provider,
         "status": row.status,
@@ -2485,6 +2489,9 @@ def update_paper_account_mode(
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
         config["selected_account_mode"] = body.mode
+        if body.mode == "paper":
+            # Active Demo sessions resume automatic entries without a second opt-in.
+            config["paper_auto_entry_enabled"] = True
         config["mode"] = "paper"
         config["execution_authorized"] = False
         row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
@@ -2505,7 +2512,9 @@ def update_paper_account_mode(
         event_type="paper_account_mode_changed",
         payload={
             "selected_account_mode": body.mode,
-            "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
+            "paper_auto_entry_enabled": (
+                body.mode == "paper" and config.get("paper_auto_entry_enabled") is not False
+            ),
             "execution_authorized": False,
         },
     )
@@ -2513,7 +2522,9 @@ def update_paper_account_mode(
         "ok": True,
         "mode": body.mode,
         "persisted": True,
-        "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
+        "paper_auto_entry_enabled": (
+            body.mode == "paper" and config.get("paper_auto_entry_enabled") is not False
+        ),
         "execution_authorized": False,
     }
 
@@ -2582,6 +2593,7 @@ def start_paper_session(
                 "capital_source": capital_source,
                 "mode": "paper",
                 "selected_account_mode": "paper",
+                "paper_auto_entry_enabled": True,
                 "execution_authorized": False,
             },
         )
@@ -4671,7 +4683,7 @@ def update_paper_auto_entry(
     user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
-    """Enable or disable scheduled paper entries; default is always disabled."""
+    """Pause or resume scheduled paper entries; active Demo sessions default to enabled."""
     rate_limit_for(request, "trading_bot_paper_auto_entry_ip", limit=10, window_sec=3600)
     rate_limit_user(request, "trading_bot_paper_auto_entry_user", user.id, limit=5, window_sec=3600)
     row = session.exec(
@@ -4686,7 +4698,10 @@ def update_paper_auto_entry(
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
-        current_active = config.get("paper_auto_entry_enabled") is True
+        current_active = (
+            config.get("selected_account_mode", "paper") == "paper"
+            and config.get("paper_auto_entry_enabled") is not False
+        )
         if current_active is (body.active is True) and config.get("mode") == "paper" and config.get("execution_authorized") is False and (body.active is False or config.get("selected_account_mode", "paper") == "paper"):
             session.rollback()
             return {"ok": True, "session_id": row.id, "paper_auto_entry_enabled": current_active, "changed": False, "scheduler_worker_must_be_enabled": True, "position_worker_must_be_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED, "execution_authorized": False, "live_order_submitted": False}
