@@ -10,10 +10,11 @@ import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import AdminAnalyticsPanel from "@/components/admin/AdminAnalyticsPanel";
+import { BLOG_POSTS } from "@/lib/blogPosts";
 import { 
   User as UserIcon, Wallet as WalletIcon, ShieldCheck, Lock as LockIcon, 
   Clock as ClockIcon, History as HistoryIcon, Receipt as ReceiptIcon, Activity, Server,
-  Download as DownloadIcon, X as XIcon, ShieldAlert, Trash2, DollarSign, UserCheck 
+  Download as DownloadIcon, X as XIcon, ShieldAlert, Trash2, DollarSign, UserCheck , BookOpen, Copy, Check, ExternalLink
 } from "lucide-react";
 import {  DialogClose } from "@/components/ui/dialog";
 
@@ -206,7 +207,8 @@ type TabKey =
   | "verification"
   | "pricing"
   | "broadcasts"
-  | "trading_bot";
+  | "trading_bot"
+| "blog";
 
 
 // 🔴 تابع تشخیص دستگاه و مرورگر
@@ -251,6 +253,7 @@ export default function AdminPage() {
   const router = useRouter();
   const [user, setUserData] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("users");
+  const [copiedBlogSlug, setCopiedBlogSlug] = useState<string | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [refunds, setRefunds] = useState<any[]>([]);
@@ -1759,12 +1762,12 @@ const handleDeleteSub = async (subId: number) => {
             const swipe = offset.x;
             if (swipe < -50) {
               // سوایپ به چپ
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot", "blog"];
               const idx = tabs.indexOf(activeTab);
               if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
             } else if (swipe > 50) {
               // سوایپ به راست
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot", "blog"];
               const idx = tabs.indexOf(activeTab);
               if (idx > 0) setActiveTab(tabs[idx - 1]);
             }
@@ -1910,7 +1913,7 @@ const handleDeleteSub = async (subId: number) => {
               <Bot className="h-4 w-4" />
               <span className="hidden sm:inline">پایش ربات</span>
             </Button>
-
+            <Button variant={activeTab === "blog" ? "default" : "ghost"} onClick={() => setActiveTab("blog")} className={`shrink-0 gap-2 ${activeTab === "blog" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}><BookOpen className="h-4 w-4" /><span className="hidden sm:inline">بلاگ</span></Button>
 
           </div>
 
@@ -3064,7 +3067,7 @@ const handleDeleteSub = async (subId: number) => {
           </motion.div>
         )}
 
-
+        {activeTab === "blog" && (<div className="rounded-2xl border border-white/10 bg-[#0b151f] p-4 sm:p-6"><div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4"><div className="flex flex-wrap items-center gap-3"><h2 className="flex items-center gap-2 text-lg font-bold text-white"><BookOpen className="h-5 w-5 text-[#d6ad60]" />بلاگ تریدمون</h2><span className="rounded-full border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-2.5 py-0.5 text-xs font-medium text-[#d6ad60]"><span dir="ltr" className="tabular-nums">{BLOG_POSTS.length}</span> مقاله</span></div><a href="/blog" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/10 hover:text-[#d6ad60]"><ExternalLink className="h-3.5 w-3.5" />مشاهده صفحه بلاگ</a></div><div className="grid grid-cols-1 gap-3 md:grid-cols-2">{BLOG_POSTS.map((post) => (<div key={post.slug} className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-black/25 p-4"><div className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">{post.category}</span><span className="text-xs text-slate-400"><span dir="ltr" className="tabular-nums">{post.readingTimeMinutes}</span> دقیقه</span></div><h3 className="text-sm font-semibold text-white">{post.title}</h3><p dir="ltr" className="truncate font-mono text-xs text-slate-400">{post.slug}</p></div><div className="flex items-center gap-2 pt-1"><a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/10 hover:text-[#d6ad60]"><ExternalLink className="h-3.5 w-3.5" />باز کردن</a><button type="button" onClick={() => { const fullUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/blog/${post.slug}`; navigator.clipboard?.writeText(fullUrl); setCopiedBlogSlug(post.slug); setTimeout(() => setCopiedBlogSlug((prev) => (prev === post.slug ? null : prev)), 2000); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-1.5 text-xs font-medium text-[#d6ad60] transition hover:bg-[#d6ad60]/20">{copiedBlogSlug === post.slug ? <><Check className="h-3.5 w-3.5" />کپی شد</> : <><Copy className="h-3.5 w-3.5" />کپی لینک</>}</button></div></div>))}</div></div>)}
 
 
       </main>
