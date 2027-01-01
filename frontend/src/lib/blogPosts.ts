@@ -851,6 +851,7 @@ export const BLOG_POSTS: BlogPost[] = [
       secondaryLabel: "مشاهده اشتراک‌ها",
       secondaryHref: "/subscription"
     }
+  },
   {
     slug: "top-iranian-crypto-exchanges-nobitex-bitpin-wallex-tabdeal",
     title: "معرفی نوبیتکس، بیت‌پین، والکس و تبدیل + معیارهای انتخاب از بین 10 صرافی ایرانی برتر",
