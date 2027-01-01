@@ -380,7 +380,6 @@ def _record_signal_safe(
             result=output,
             tf_name=tf_name,
             market_type=market_type,
-            strategy=strategy,
         )
 
         execution_cost_metadata = output.get("execution_cost")
