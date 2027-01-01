@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BlogIllustration from "@/components/blog/BlogIllustration";
+import { BlogHeader, BlogFooter } from "@/components/blog/BlogChrome";
 import {
   BLOG_POSTS,
   getBlogPostBySlug,
@@ -153,6 +154,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      <BlogHeader />
 
       <div className="border-b border-slate-200/80 bg-white/80 backdrop-blur">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
@@ -414,6 +416,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           سلب مسئولیت آموزشی: محتوای این مقاله صرفاً جنبه آموزشی و تحلیلی دارد و به هیچ عنوان توصیه مستقیم خرید یا فروش نیست. فعالیت در بازارهای مالی همراه با ریسک است و هیچ سود قطعی تضمین نمی‌شود.
         </footer>
       </article>
+     <BlogFooter />
     </div>
   );
 }
