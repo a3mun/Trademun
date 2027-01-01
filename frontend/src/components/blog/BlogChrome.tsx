@@ -114,9 +114,9 @@ export function BlogFooter() {
               </span>
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-slate-600">
-              پلتفرم تحلیل هوشمند بازارهای مالی، مدیریت ریسک، شبیه‌ساز دمو و ربات
-              معامله‌گر
+                       پلتفرم تحلیل هوشمند بازارهای مالی، مدیریت ریسک و ربات معامله‌گر
             </p>
+            <p className="text-xs font-medium text-[#8a6a28]">معامله هوشمند، از اینجا شروع می‌شه!</p>
           </div>
 
           <div className="md:col-span-4">
@@ -151,7 +151,8 @@ export function BlogFooter() {
         </div>
 
         <div className="mt-8 border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
-          © 2026–2027 تریدمون — تمامی حقوق محفوظ است.
+         <p>طراحی و توسعه: آسمون | © ۱۴۰۵ تریدمون</p>
+          <p className="mt-1" dir="ltr">Designed by Asemun · © 2026 Trademun</p>
         </div>
       </div>
     </footer>
