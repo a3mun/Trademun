@@ -207,7 +207,7 @@ export function BottomNav() {
     mobileSheet === "settings" ||
     mobileSheet === "help";
 
-  const isBottomSheet = mobileSheet === "account";
+  const isBottomSheet = mobileSheet === "account"; const isHome = pathname === "/";
 
 
   // باز و بسته کردن پنل‌ها
@@ -245,7 +245,7 @@ export function BottomNav() {
     <>
       {/* پس‌زمینه تار هنگام باز بودن پنل */}
       <AnimatePresence>
-        {mobileSheet && (isLoggedIn || isBottomSheet) && (
+        {mobileSheet && (isLoggedIn || isBottomSheet || (isHome && isSideSheet)) && (
           <motion.div
             key="mobile-backdrop"
             initial={{ opacity: 0 }}
@@ -261,7 +261,7 @@ export function BottomNav() {
 
       {/* پنل تنظیمات و راهنما */}
       <AnimatePresence mode="wait">
-        {isLoggedIn && isSideSheet && (
+        {(isLoggedIn || isHome) && isSideSheet && (
           <motion.div
             key={mobileSheet}
             variants={sidePanelVariants}
@@ -479,7 +479,7 @@ export function BottomNav() {
                     className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
                   >
                     <LogIn className="h-5 w-5" />
-                    ورود / ثبت‌نام
+                    ورود به سایت
                   </Link>
 
                   <Link
@@ -488,7 +488,16 @@ export function BottomNav() {
                     className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                   >
                     <Bot className="h-5 w-5" />
-                    معرفی ربات معامله‌گر
+                    ربات معامله‌گر
+                  </Link>
+
+                  <Link
+                    href="/"
+                    onClick={close}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
+                  >
+                    <Home className="h-5 w-5" />
+                    صفحه اصلی
                   </Link>
                 </div>
               )}
@@ -634,14 +643,40 @@ export function BottomNav() {
             className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
-            <Link
-              href="/"
-              className="flex min-w-[5rem] flex-col items-center justify-center gap-1 py-1 text-[#e5c47f]"
-              aria-label="صفحه اصلی"
+            {isHome && (
+              <button
+                type="button"
+                onClick={() => open("settings")}
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${mobileSheet === "settings" ? "text-[#e5c47f]" : "text-gray-400 hover:text-gray-200"}`}
+                aria-pressed={mobileSheet === "settings"}
+                aria-label="تنظیمات"
+              >
+                <Settings className="h-[21px] w-[21px]" />
+                <span className="text-[10px] font-medium">تنظیمات</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => open("account")}
+              className={`relative flex min-w-[5rem] flex-col items-center justify-center gap-1 py-1 transition-colors ${isHome ? "flex-1" : ""} ${mobileSheet === "account" ? "text-[#e5c47f]" : "text-[#d6ad60] hover:text-[#e5c47f]"}`}
+              aria-pressed={mobileSheet === "account"}
+              aria-label="حساب کاربری"
             >
-              <Home className="h-[22px] w-[22px]" />
-              <span className="text-[10px] font-bold">صفحه اصلی</span>
-            </Link>
+              <User className="h-[22px] w-[22px]" />
+              <span className="text-[10px] font-bold">حساب کاربری</span>
+            </button>
+            {isHome && (
+              <button
+                type="button"
+                onClick={() => open("help")}
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${mobileSheet === "help" ? "text-[#e5c47f]" : "text-gray-400 hover:text-gray-200"}`}
+                aria-pressed={mobileSheet === "help"}
+                aria-label="راهنما"
+              >
+                <BookOpen className="h-[21px] w-[21px]" />
+                <span className="text-[10px] font-medium">راهنما</span>
+              </button>
+            )}
           </nav>
           <div
             className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"
