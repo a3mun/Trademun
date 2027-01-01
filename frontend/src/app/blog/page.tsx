@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import BlogIndexClient from "@/components/blog/BlogIndexClient";
 import { BLOG_CATEGORIES, BLOG_POSTS } from "@/lib/blogPosts";
+import { BlogHeader, BlogFooter } from "@/components/blog/BlogChrome";
 
 const SITE_URL = "https://trademun.ir";
 const BLOG_URL = `${SITE_URL}/blog`;
@@ -85,7 +86,9 @@ export default function BlogPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      <BlogHeader />
       <BlogIndexClient posts={BLOG_POSTS} categories={BLOG_CATEGORIES} />
+      <BlogFooter />
     </>
   );
 }
