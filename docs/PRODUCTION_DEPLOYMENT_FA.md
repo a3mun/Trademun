@@ -207,3 +207,9 @@ docker system df
 - قبل از انتشار، قیمت افزونه را در پنل مدیر کنترل کنید؛ مقدار فعلی شاخه کاری صفر تومان با قیمت مرجع ۵۵۰٬۰۰۰ تومان و تخفیف ۱۰۰٪ است. این مقدار هنوز مجوز انتشار یا فعال‌سازی روی Production نیست.
 - این تغییرات worker جدید یا polling جدید سرور اضافه نمی‌کنند. Worker مدیریت موقعیت آزمایشی فقط با feature flag مستندشده و فقط در Scheduler قابل فعال‌سازی است؛ ورود خودکار همچنان خاموش می‌ماند.
 - هیچ‌یک از این تغییرات مجوز معامله واقعی یا ارسال سفارش واقعی را فعال نمی‌کند. نمای معاملات واقعی فقط‌خواندنی است.
+## به‌روزرسانی عملیاتی: ورود خودکار دمو و اسکریپت استقرار شاخه
+
+1. `scripts/safe_production_deploy.sh` همچنان strictly مخصوص `main` است و دست‌نخورده باقی مانده است.
+2. برای استقرار کنترل‌شده شاخه `fix/paper-quote-exit-local-worker`، اسکریپت جداگانه `scripts/safe_branch_deploy.sh <40-char-sha>` اضافه شده است (CI-verified، فقط fast-forward، بکاپ پیش از تغییر، همگام‌سازی `api`/`scheduler`/`frontend`، بدون چاپ `.env` یا حذف کش داکر).
+3. در بخش دمو، با فعال‌بودن سشن Demo (`status == "active"` و `selected_account_mode == "paper"`)، `paper_auto_entry_enabled` به‌صورت پیش‌فرض فعال محسوب می‌شود (مگر اینکه صراحتاً `False`، Kill Switch فعال، یا اشتراک ربات غیرفعال باشد).
+4. بخش حساب اصلی (`Main`) بدون تغییر سخت‌گیرانه `semi_auto` با `manual_approval_required=True`، `withdrawals_enabled=False`، سقف اهرم `10x`، سقف `max_daily_trades=10` و صفر auto-retry روی HTTP مبهم باقی مانده است.
