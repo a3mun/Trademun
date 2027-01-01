@@ -1,6 +1,6 @@
 > **وضعیت معتبر انتشار — 2027-01-02:** نسخه Production روی شاخه `fix/paper-quote-exit-local-worker` و SHA `c64e0f6e49aab0ad656e1ea80648a407298738e3` منتشر شده است. API و سایت HTTP 200، API و PostgreSQL Healthy و Scheduler/Frontend/Caddy در حال اجرا هستند. چهار فلگ Paper Position، Paper Auto Entry، Opportunity Scan و Live Semi-Auto در Production فعال‌اند. حساب اصلی فقط به‌صورت نیمه‌خودکار و با تأیید جداگانه هر سفارش مجاز است؛ برداشت و انتقال وجه غیرفعال‌اند. اجرای واقعی سفارش یا صحت کامل runtime صرفاً با این Deploy اثبات نشده است. جزئیات و مرزهای دقیق در [گزارش انتشار 2027-01-02](RELEASE_STATUS_2027-01-02_FA.md) است. وضعیت‌های قدیمی‌تر پایین این سند، snapshot تاریخی‌اند و نباید بر این وضعیت مقدم شوند.
 
-# وضعیت معتبر جاری — 2027-01-01
+# وضعیت معتبر جاری — 2027-01-02
 
 > این بخش بر یادداشت‌های تاریخی پایین فایل اولویت دارد. HEAD زنده GitHub و CI همان SHA معیار وضعیت کد هستند.
 
@@ -9,7 +9,7 @@
 - CI run `53051308512` روی SHA کد `698124ea`: هر ۷ Job موفق؛ Backend در Ubuntu، Windows و Python 3.14، تست‌های اختصاصی Signal Analytics، PostgreSQL integration، Deployment Audit و Frontend Build/Lint/Lighthouse همگی موفق. پس از آن فقط دو commit مستنداتی ثبت شده و کد اجرایی تغییر نکرده است.
 - Graphify run `53051308452`: موفق.
 - Lighthouse: صفحه اصلی Performance 96، `/about` برابر 99، `/subscription` برابر 99، `/trading-bot` برابر 75 و `/extension/guide` برابر 99؛ Accessibility همه 89 تا 96. تنها نقطه قابل بررسی بعدی Performance صفحه ربات است؛ در این مرحله redesign انجام نشده.
-- PR #18 باز و Draft روی base `feature/trading-bot-nobitex-v1` است؛ GitHub وضعیت `mergeable=false / dirty` گزارش می‌کند. تعداد فایل‌ها و commitها را زنده از GitHub بخوانید. Merge، تغییر base و Deploy انجام نشود تا اختلاف‌ها جداگانه بررسی و تأیید شوند.
+- وضعیت زنده PR #18: Open و Draft با base برابر `main`؛ آخرین HEAD مستندات `11954a05582ae7becf500fdf9542275e8a9cbd40`؛ GitHub در آخرین بررسی `mergeable=true / clean` گزارش کرد. CIهای اصلی روی همین SHA سبز هستند. PR هنوز Draft است و Merge نیازمند بازبینی نهایی و تأیید مالک است. Production روی SHA کد `c64e0f6e49aab0ad656e1ea80648a407298738e3` اجرا می‌شود؛ commitهای بعدی فقط مستندات را تغییر داده‌اند.
 - دسترسی نیمه‌خودکار در کد برای همه کاربران دارای افزونه فعال ربات (`bot add-on`) باز است؛ `allow_all_subscribers=true` و `allow_all_settings_symbols=true`. اشتراک پایه سایت به‌تنهایی جایگزین افزونه ربات نیست. تأیید دستی هر سفارش، کنترل موجودی، preflight، سقف‌های ریسک و ممنوعیت برداشت همچنان برقرارند.
 - کاربر فعال بودن چهار متغیر `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED`، `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED`، `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED` و `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` را گزارش کرده است؛ مقدار Runtime سرور هنوز مستقلاً تأیید نشده. در این بررسی هیچ env، سرویس یا Production تغییر نکرده و هیچ سفارش واقعی ارسال نشده است.
 - موتور تحلیل به `ANALYZER_VERSION=12.2.7` رسیده تا cache نسخه‌های قبلی استفاده نشود. امتیاز پایه در `trade_quality_score_base` نگهداری می‌شود و `confidence` و `trade_quality_score` پس از هم‌راستاسازی یک مقدار مشترک دارند.
@@ -26,7 +26,7 @@
 - موانع باقیمانده Main: reconciler/worker پایدار برای delayed/partial fill و وضعیت سفارش‌ها؛ سیاست امن لغو remainder؛ لغو OCOهای متعلق به ربات و بستن موقعیت حفاظت‌شده با idempotency؛ انتقال Stop پس از TP1؛ تطبیق کارمزد و Funding/renewal fee با گزارش مستقل صرافی.
 - فایل‌های Forex/XAUS نسبت به baseline مورد تأیید `94a65eda` تطبیق داده شدند: `core/forex_fetcher.py`، `core/forex_symbols.py` و `core/forex_ws.py` به همان baseline برگشتند؛ تست performance اضافه‌شده پس از baseline حذف شد؛ اعتبارسنجی Forex در `services/data_service.py` نیز به مبنای قبلی بازگشت. هیچ فایل Forex/XAUS نسبت به `94a65eda` تغییر ندارد.
 - Issue #17 برای اثبات Runtime دمو باز می‌ماند؛ CI اثبات اجرای واقعی Worker یا Stop Loss نیست.
-- هیچ سفارش واقعی، لغو سفارش واقعی، برداشت/انتقال وجه، اجرای Worker روی سرور، تغییر DB/env، Merge یا Deploy در این مرحله انجام نشده است. Production دست‌نخورده است.
+- در آن مرحله تاریخی هیچ سفارش واقعی، لغو سفارش واقعی، برداشت/انتقال وجه، اجرای Worker روی سرور یا تغییر DB/env انجام نشده بود. وضعیت فعلی انتشار در ابتدای سند و گزارش انتشار 2027-01-02 ثبت شده است.
 
 ## مرحله 28 — آماده‌سازی Main بدون تغییر UI
 
@@ -189,13 +189,13 @@
 
 - مخزن: `a3mun/Trademun`؛ شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`.
 - آخرین SHA کد/تست دارای CI سبز در این بازبینی: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`. پس از این SHA، فقط همگام‌سازی مستندات روی همین شاخه انجام شده است؛ HEAD زنده را پیش از هر اقدام مستقیماً از GitHub بخوانید.
-- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` با SHA `4d5ca1f59edff60ddc97f8258157d48410bc5461`. GitHub وضعیت `mergeable=false` و `mergeable_state=dirty` گزارش می‌کند؛ تعارض عمداً حل‌نشده باقی می‌ماند.
+- [Snapshot تاریخی 2026-12-30] PR #18 در آن زمان روی `feature/trading-bot-nobitex-v1` بود و GitHub تعارض گزارش می‌کرد. وضعیت فعلی PR را از ابتدای سند و GitHub بخوانید.
 - اعتبارسنجی همین HEAD: [Trading bot foundation validation — Run 52734562734](https://github.com/a3mun/Trademun/actions/runs/52734562734)، هر ۷ Job موفق؛ [Graphify — Run 52734562712](https://github.com/a3mun/Trademun/actions/runs/52734562712)، موفق.
 - آخرین تغییر کد در این HEAD: اصلاح پارامتر `Request` در ذخیره تنظیمات حساب اصلی و کم‌کردن لاگ روتین بک‌آپ؛ خطای بک‌آپ یک لاگ کوتاه بدون traceback می‌دهد و موفقیت عادی بک‌آپ لاگ پرتکرار ندارد.
 - مسیر نیمه‌خودکار حساب اصلی در کد شامل `POST /main/manual-entry` و `POST /main/close-position` است؛ هر دو به فلگ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` و تأیید دستی وابسته‌اند. فلگ در نبود مقدار صریح فعال، پیش‌فرض خاموش است. این مستندات هیچ مجوزی برای فعال‌کردن آن یا ارسال سفارش واقعی ایجاد نمی‌کنند.
 - قفل‌های پایه: `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`. برداشت و انتقال وجه ممنوع است. پیش از هر سفارش واقعی، مجوز صریح مالک و تأیید جداگانه کاربر لازم است؛ تست CI سفارش واقعی اجرا نمی‌کند.
 - Issue #17 همچنان باز است. تست‌های کد و PostgreSQL در CI، اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و بازیابی واقعی Worker/WebSocket را اثبات نمی‌کنند.
-- هیچ تغییری در `main`، سرور، Production DB، env یا سرویس Production انجام نشده است. هیچ Merge، rebase، retarget یا Deploy انجام نشود.
+- [Snapshot تاریخی] در آن مرحله هیچ تغییری در `main` یا Production انجام نشده بود. انتشار واقعی در 2027-01-02 بعداً انجام شد؛ جزئیات در گزارش انتشار است.
 - اعداد تست، جزئیات jobها و هر وضعیت پویا را پیش از استفاده مجدد از GitHub همان SHA بخوانید؛ این snapshot با تغییر HEAD منقضی می‌شود.
 
 
@@ -772,7 +772,7 @@
 - مسیرهای فعلی Main فقط settings، opportunities، preflight و risk preview هستند؛ endpoint ارسال سفارش Main در این شاخه وجود ندارد.
 - مقادیر ایمنی همچنان `mode="semi_auto"`، `manual_approval_required=True`، `live_orders_enabled=False` و `execution_authorized=False` هستند.
 - در مدل نهایی نیمه‌خودکار، هر سفارش باید پس از نمایش جزئیات با تأیید صریح خود کاربر ارسال شود؛ تأیید مدیر برای هر سفارش لازم نیست. فعلاً دسترسی عمومی کاربران دیگر باز نمی‌شود و هیچ سفارش واقعی مجاز نیست.
-- PR #18 همچنان Open و Draft با base فعلی `feature/trading-bot-nobitex-v1` باقی می‌ماند؛ Merge، retarget، deploy یا تغییر سرور انجام نشده است.
+- [تصمیم تاریخی] PR #18 در این snapshot روی base قدیمی باقی مانده بود؛ این تصمیم با retarget انجام‌شده در 2027-01-02 جایگزین شده است.
 
 
 ## اصلاحات تکمیلی 2026-12-27
@@ -800,7 +800,7 @@
 - `verify_main_oco_position_snapshot` تطبیق Position ID، بازار، سمت، وضعیت Open، مجموع `liability` و `liabilityInOrder` را کنترل می‌کند. اختلاف یا داده ناقص، والد را در `reconciliation_required` نگه می‌دارد.
 - ثبت پاسخ اولیه هر سه جفت OCO به‌تنهایی دیگر `protection_active` نمی‌سازد؛ ابتدا snapshot خواندنی Position لازم است.
 - تست‌های جدید شامل موفقیت مسیر شش سفارش، اختلاف رزرو تعهد، شناسه‌های ناقص، اعتبارسنجی Position و انحصار page/fromId هستند.
-- PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است. هیچ Merge، Deploy، تغییر main/سرور یا درخواست واقعی Nobitex انجام نشده است.
+- [Snapshot تاریخی] PR #18 در آن زمان روی base قدیمی بود و هنوز Deploy انجام نشده بود. وضعیت فعلی در ابتدای سند آمده است.
 - وضعیت اجرای واقعی هنوز تأیید نشده؛ route جدید فقط با Mock/Contract در GitHub Actions آزموده شده است.
 
 
