@@ -73,7 +73,7 @@ export function BlogHeader() {
 
       <nav
         aria-label="منوی موبایل"
-        className="flex gap-1 overflow-x-auto border-t border-slate-200/70 px-4 py-2 md:hidden"
+        className="flex items-center gap-4 overflow-x-auto border-t border-slate-200/70 bg-[#f8f6f2] px-4 pb-2.5 pt-1 text-sm whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden"
       >
         {NAV_LINKS.map((item) => (
           <Link
