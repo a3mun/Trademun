@@ -53,10 +53,11 @@ function buildCacheKey(
   tf: string,
   marketType: string,
   riskProfile: string,
-  strategy: string,
-  priorityTimeframe: string
+  strategy: string
 ): string {
-  return `${ticker}|${source}|${tf}|${marketType}|${riskProfile}|${strategy}|priority=${priorityTimeframe}`;
+  // Analysis results are per timeframe; the selected display timeframe must
+  // never change the cache identity or invalidate other timeframe results.
+  return `${ticker}|${source}|${tf}|${marketType}|${riskProfile}|${strategy}`;
 }
 
 interface AppState {
@@ -130,8 +131,7 @@ export const useAppStore = create<AppState>()(
           tf,
           state.marketType,
           state.riskProfile,
-          state.strategy,
-          state.timeframe
+          state.strategy
         );
         if (explicitKey !== undefined && explicitKey !== currentKey) return;
         const key = explicitKey ?? currentKey;
