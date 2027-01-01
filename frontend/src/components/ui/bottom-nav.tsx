@@ -207,7 +207,7 @@ export function BottomNav() {
     mobileSheet === "settings" ||
     mobileSheet === "help";
 
-  const isBottomSheet = mobileSheet === "account"; const isHome = pathname === "/";
+  const isBottomSheet = mobileSheet === "account"; const isHome = pathname === "/" || pathname === "";
 
 
   // باز و بسته کردن پنل‌ها
@@ -507,10 +507,10 @@ export function BottomNav() {
       </AnimatePresence>
 
       {/* کاربران واردشده سه گزینه؛ مهمان فقط صفحه اصلی */}
-      {isLoggedIn ? (
+      {isLoggedIn && user ? (
       <>
           <nav
-            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            className="tm-bottom-nav fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
             {/* تنظیمات */}
@@ -640,7 +640,7 @@ export function BottomNav() {
       ) : (
         <>
           <nav
-            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            className="tm-bottom-nav fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
             {isHome && (
