@@ -205,15 +205,14 @@ def process_paper_auto_entries(
                 and not user.is_admin
                 and get_current_bot_subscription(db, user.id, current) is None
             ):
-                config["paper_auto_entry_enabled"] = False
-                config["paper_auto_entry_disabled_reason"] = "bot_subscription_inactive"
-                row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+                # Entitlement is a temporary execution gate, not a user opt-out.
+                # Keep the Demo preference intact so automation resumes after renewal.
                 db.add(TradingBotPaperEvent(
                     user_id=row.user_id,
                     session_id=row.id,
                     position_id=None,
-                    event_key=f"paper-auto-entry-entitlement:{row.id}:{int(current.timestamp())}",
-                    event_type="paper_auto_entry_disabled",
+                    event_key=f"paper-auto-entry-entitlement:{row.id}:{current.date().isoformat()}",
+                    event_type="paper_auto_entry_blocked",
                     payload_json=json.dumps({
                         "reason": "bot_subscription_inactive",
                         "execution_authorized": False,
