@@ -44,15 +44,17 @@ async def backtest_stats(
         limit=limit,
         strategy=strategy,
     )
-    stats.setdefault("avg_rr_net", 0.0)
+    stats.setdefault("avg_rr_net", None)
     stats.setdefault("trend_correct", 0)
     stats.setdefault("trend_wrong", 0)
     stats.setdefault("trend_accuracy", 0.0)
-    stats.setdefault("tp_hit_rate", 0.0)
-    stats.setdefault("avg_tp_level", 0.0)
-    stats.setdefault("profit_factor", 0.0)
-    stats.setdefault("avg_rr", 0.0)
-    stats.setdefault("expectancy", 0.0)
+    # These metrics are not computed by the signal-hit backtest. Return null,
+    # not a fabricated zero that could be mistaken for a measured result.
+    stats.setdefault("tp_hit_rate", None)
+    stats.setdefault("avg_tp_level", None)
+    stats.setdefault("profit_factor", None)
+    stats.setdefault("avg_rr", None)
+    stats.setdefault("expectancy", None)
     return BacktestResponse(stats=BacktestStats(**stats), items=[])
 
 
@@ -113,6 +115,7 @@ async def backtest_history(
                 "expired_pnl_pct": r.expired_pnl_pct,
                 "expired_bias": r.expired_bias,
                 "tp_hit_level": r.tp_hit_level,
+                "timeout_planned_min": r.timeout_planned_min,
                 "exit_reason": r.exit_reason,
             }
             for r in rows
@@ -123,11 +126,11 @@ async def backtest_history(
 @router.post("/run", dependencies=[Depends(require_access)])
 async def backtest_run():
     try:
-        result = await run_in_threadpool(backtest_all, 300)
+        result = await run_in_threadpool(backtest_all, 500)
         return {"ok": True, **result}
     except Exception as e:
         logger.exception("[Backtest/manual] خطا")
-        return {"ok": False, "error": str(e), "checked": 0, "updated": 0, "errors": 1}
+        return {"ok": False, "error": "خطا در اجرای بک‌تست", "checked": 0, "updated": 0, "errors": 1}
 
 
 def _require_reset_admin(request: Request) -> None:

@@ -21,6 +21,7 @@ from api.models import (
 from api.schemas import PaymentRequestCreate
 from api.config import settings
 from services.sms import send_subscription_activated_sms
+from services.payment_locking import lock_zibal_payment
 from services.payment_zibal import (
     create_payment_request as zibal_create_request,
     verify_payment as zibal_verify_payment,
@@ -37,6 +38,13 @@ SUBSCRIPTION_SALES_DEFAULTS = {
     "new_customer_purchases_enabled": "true",
     "bot_addon_sales_enabled": "true",
 }
+
+
+PAYMENT_METHOD_DISABLE_KEYS = {
+    "gateway_temporarily_disabled": "false",
+    "card_to_card_temporarily_disabled": "false",
+}
+PLAN_DISABLE_PREFIX = "plan_temporarily_disabled:"
 
 
 def _read_subscription_sales_settings(session: Session) -> dict[str, bool]:
@@ -57,6 +65,48 @@ def _read_subscription_sales_settings(session: Session) -> dict[str, bool]:
     }
 
 
+def _parse_bool_setting(raw: str | None, default: bool = False) -> bool:
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"true", "1", "on", "yes"}
+
+
+def _read_payment_control_settings(session: Session) -> dict:
+    payment_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(PAYMENT_METHOD_DISABLE_KEYS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in payment_rows}
+    plan_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.startswith(PLAN_DISABLE_PREFIX))
+    ).all()
+    disabled_plan_ids = sorted(
+        row.key[len(PLAN_DISABLE_PREFIX):]
+        for row in plan_rows
+        if _parse_bool_setting(row.value, default=False)
+    )
+    return {
+        "gateway_temporarily_disabled": _parse_bool_setting(
+            stored.get("gateway_temporarily_disabled"), default=False
+        ),
+        "card_to_card_temporarily_disabled": _parse_bool_setting(
+            stored.get("card_to_card_temporarily_disabled"), default=False
+        ),
+        "disabled_plan_ids": disabled_plan_ids,
+    }
+
+
+def _is_plan_temporarily_disabled(session: Session, plan: str) -> bool:
+    controls = _read_payment_control_settings(session)
+    disabled = set(controls["disabled_plan_ids"])
+    if plan in disabled:
+        return True
+    if plan in BOT_BUNDLE_PLAN_MAP:
+        base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
+        if base_plan_id in disabled or BOT_ADDON_PLAN_ID in disabled:
+            return True
+    return False
+
+
 def _has_paid_subscription_history(session: Session, user_id: int) -> bool:
     previous = session.exec(
         select(Subscription.id)
@@ -67,7 +117,28 @@ def _has_paid_subscription_history(session: Session, user_id: int) -> bool:
     return previous is not None
 
 
-def _ensure_public_purchase_allowed(session: Session, user: User, plan: str) -> None:
+def _ensure_public_purchase_allowed(
+    session: Session,
+    user: User,
+    plan: str,
+    payment_method: str | None = None,
+) -> None:
+    controls = _read_payment_control_settings(session)
+    if plan != "free" and _is_plan_temporarily_disabled(session, plan):
+        raise HTTPException(
+            status_code=403,
+            detail="این پلن موقتاً غیرفعال است و امکان خرید یا تمدید آن وجود ندارد.",
+        )
+    if payment_method == "zibal" and controls["gateway_temporarily_disabled"]:
+        raise HTTPException(
+            status_code=403,
+            detail="پرداخت از طریق درگاه بانکی موقتاً غیرفعال است.",
+        )
+    if payment_method == "card" and controls["card_to_card_temporarily_disabled"]:
+        raise HTTPException(
+            status_code=403,
+            detail="پرداخت از طریق کارت به کارت موقتاً غیرفعال است.",
+        )
     if user.is_admin or plan == "free":
         return
     sales = _read_subscription_sales_settings(session)
@@ -96,7 +167,7 @@ def _ensure_bot_sales_enabled(session: Session, plan: str, user_id: int) -> None
 @router.get("/sales-status")
 def get_public_subscription_sales_status(session: Session = Depends(get_session)):
     """Public checkout availability; does not expose account or payment information."""
-    return {"ok": True, **_read_subscription_sales_settings(session)}
+    return {"ok": True, **_read_subscription_sales_settings(session), **_read_payment_control_settings(session)}
 
 
 def _get_server_price(session: Session, plan: str) -> int:
@@ -490,7 +561,7 @@ async def pay_with_zibal(
     if sync_subscription_status(session, user.id):
         session.commit()
 
-    _ensure_public_purchase_allowed(session, user, req.plan)
+    _ensure_public_purchase_allowed(session, user, req.plan, payment_method="zibal")
     server_price = _get_server_price(session, req.plan)
     if server_price == 0:
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
@@ -598,9 +669,8 @@ async def verify_zibal_payment(
     session: Session = Depends(get_session),
 ):
     """کال‌بک زیبال: بعد از پرداخت کاربر برمی‌گردد."""
-    pr = session.exec(
-        select(PaymentRequest).where(PaymentRequest.zibal_track_id == trackId)
-    ).first()
+    # Serialize callbacks for the same payment; only one request may activate it.
+    pr = lock_zibal_payment(session, trackId)
 
     if not pr:
         return RedirectResponse(
@@ -611,6 +681,14 @@ async def verify_zibal_payment(
     if pr.status == "approved":
         return RedirectResponse(
             url=f"{FRONTEND_URL}/payment-result?status=success&ref={pr.zibal_ref_id or trackId}"
+        )
+    if pr.status == "needs_review":
+        return RedirectResponse(
+            url=f"{FRONTEND_URL}/payment-result?status=review&reason=manual_review"
+        )
+    if pr.status != "pending":
+        return RedirectResponse(
+            url=f"{FRONTEND_URL}/payment-result?status=failed&reason=already_processed"
         )
 
     # بررسی وضعیت پرداخت
@@ -626,9 +704,16 @@ async def verify_zibal_payment(
     # تایید پرداخت از زیبال
     result = zibal_verify_payment(trackId)
 
-    if not result["ok"]:
+    if not result.get("ok"):
+        if result.get("transient"):
+            pr.admin_note = "خطای موقت هنگام تأیید درگاه؛ پرداخت در وضعیت انتظار باقی ماند و قابل تلاش مجدد است."
+            session.add(pr)
+            session.commit()
+            return RedirectResponse(
+                url=f"{FRONTEND_URL}/payment-result?status=pending&reason=verify_retry"
+            )
         pr.status = "rejected"
-        pr.admin_note = f"خطای تایید: {result['error']}"
+        pr.admin_note = f"خطای قطعی تایید: {result.get('error', 'unknown')}"
         session.add(pr)
         session.commit()
         return RedirectResponse(
@@ -637,29 +722,28 @@ async def verify_zibal_payment(
 
     # 🔒 مبلغ پرداخت‌شده باید با مبلغ ثبت‌شده در سرور یکی باشد (ریال = تومان × ۱۰)
     paid_rial = result.get("amount")
-    if paid_rial is None:
-        pr.status = "rejected"
+    try:
+        expected_rial = int(pr.amount or 0) * 10
+        paid_rial_value = int(paid_rial) if paid_rial is not None else 0
+    except (TypeError, ValueError, OverflowError):
+        expected_rial = 0
+        paid_rial_value = 0
+
+    if expected_rial <= 0 or paid_rial_value <= 0 or paid_rial_value != expected_rial:
+        pr.status = "needs_review"
         pr.admin_note = (
-            "⚠️ زیبال مبلغ پرداخت‌شده را در پاسخ verify نفرستاد؛ تطبیق مبلغ ممکن نبود. "
-            f"نیاز به بررسی دستی در پنل زیبال. trackId={trackId}"
+            "مبلغ پرداخت از پاسخ درگاه قابل تطبیق نیست؛ "
+            f"مبلغ مورد انتظار={expected_rial} ریال، مبلغ درگاه={paid_rial!r} ریال. "
+            f"trackId={trackId}"
         )
         session.add(pr)
         session.commit()
-        logger.error(f"[Zibal] amount missing in verify response trackId={trackId}")
-        return RedirectResponse(
-            url=f"{FRONTEND_URL}/payment-result?status=failed&reason=amount_unverified"
+        logger.error(
+            "[Zibal] payment amount requires manual review trackId=%s paid=%r expected=%s",
+            trackId, paid_rial, expected_rial,
         )
-    elif int(paid_rial) != int(pr.amount or 0) * 10:
-        pr.status = "rejected"
-        pr.admin_note = (
-            f"⚠️ مبلغ پرداختی ({paid_rial} ریال) با مبلغ مورد انتظار "
-            f"({int(pr.amount or 0) * 10} ریال) یکی نیست. نیاز به بررسی دستی."
-        )
-        session.add(pr)
-        session.commit()
-        logger.error(f"[Zibal] amount mismatch trackId={trackId} paid={paid_rial}")
         return RedirectResponse(
-            url=f"{FRONTEND_URL}/payment-result?status=failed&reason=amount_mismatch"
+            url=f"{FRONTEND_URL}/payment-result?status=review&reason=amount_unverified"
         )
 
     # 🔴 ثبت کد پیگیری
@@ -676,10 +760,10 @@ async def verify_zibal_payment(
 
     if not activation["ok"]:
         # 🔴 پرداخت موفق ولی فعال‌سازی ناموفق!
-        pr.status = "rejected"
+        pr.status = "needs_review"
         pr.admin_note = (
-            f"⚠️ پرداخت موفق ولی فعال‌سازی ناموفق: {activation['error']}. "
-            f"نیاز به بررسی و عودت وجه دارد. Ref: {ref_id}"
+            f"پرداخت موفق بود اما فعال‌سازی اشتراک ناموفق شد: {activation['error']}. "
+            f"نیازمند بررسی دستی است. Ref: {ref_id}"
         )
         session.add(pr)
         session.commit()
@@ -745,7 +829,7 @@ async def create_manual_payment_request(
     if sync_subscription_status(session, user.id):
         session.commit()
 
-    _ensure_public_purchase_allowed(session, user, req.plan)
+    _ensure_public_purchase_allowed(session, user, req.plan, payment_method="card")
     server_price = _get_server_price(session, req.plan)
     if server_price == 0:
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")

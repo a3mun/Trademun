@@ -56,13 +56,14 @@ def verify_payment(track_id: str):
                 "ref_id": data.get("refNumber") or track_id,  # 🔴 fallback
                 "amount": data.get("amount"),
                 "message": "پرداخت با موفقیت تایید شد",
+                "duplicate": data.get("result") == 201,
             }
 
         error_msg = data.get("message", "پرداخت ناموفق یا قبلاً تایید شده")
         logger.error(
             f"[Zibal] Verify failed: result={data.get('result')}, message={error_msg}"
         )
-        return {"ok": False, "error": error_msg}
+        return {"ok": False,  "transient": False,"error": error_msg, "result_code": data.get("result")}
     except Exception as e:
         logger.error(f"[Zibal] Verify error: {e!r}")
-        return {"ok": False, "error": "خطا در تایید پرداخت"}
+        return {"ok": False,"transient": True,  "error": "خطا در تایید پرداخت"}

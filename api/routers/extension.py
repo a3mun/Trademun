@@ -21,6 +21,37 @@ from api.models import ExtensionDownloadLog, ExtensionToken, Subscription, User
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/extension", tags=["Extension"])
 
+def _get_active_paid_extension_subscription(session: Session, user_id: int, now: datetime):
+    """Return any paid subscription that is active now, not merely the newest row."""
+    rows = session.exec(
+        select(Subscription)
+        .where(Subscription.user_id == user_id)
+        .where(Subscription.status.in_(["active", "expired"]))
+    ).all()
+    eligible = []
+    for sub in rows:
+        if sub.plan == "free":
+            continue
+        start = sub.start_date
+        end = sub.end_date
+        if start is not None:
+            start = start.replace(tzinfo=timezone.utc) if start.tzinfo is None else start.astimezone(timezone.utc)
+        if end is not None:
+            end = end.replace(tzinfo=timezone.utc) if end.tzinfo is None else end.astimezone(timezone.utc)
+        if (start is None or start <= now) and (end is None or end > now):
+            eligible.append(sub)
+    def sort_key(item):
+        end = item.end_date
+        if end is None:
+            end = datetime.max.replace(tzinfo=timezone.utc)
+        elif end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        else:
+            end = end.astimezone(timezone.utc)
+        return end, item.id or 0
+
+    return max(eligible, key=sort_key, default=None)
+
 
 @router.get("/download")
 async def download_extension(
@@ -28,23 +59,15 @@ async def download_extension(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    # 🔴 چک کردن پلن (ادمین‌ها همیشه دسترسی دارن)
-    if not user.is_admin:
-        sub = session.exec(
-            select(Subscription)
-            .where(Subscription.user_id == user.id)
-            .order_by(Subscription.created_at.desc())
-        ).first()
-
-        now = datetime.now(timezone.utc)
-        is_valid = (
-            sub and sub.plan != "free" and (sub.end_date is None or sub.end_date > now)
+    # Any currently active paid subscription grants extension download access.
+    now = datetime.now(timezone.utc)
+    if not user.is_admin and not _get_active_paid_extension_subscription(
+        session, user.id, now
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="برای دانلود افزونه، به اشتراک فعال نیاز دارید.",
         )
-        if not is_valid:
-            raise HTTPException(
-                status_code=403,
-                detail="برای دانلود افزونه، به اشتراک حرفه‌ای (Pro) نیاز دارید.",
-            )
 
     # 🔴 ثبت لاگ
     ip = request.client.host if request.client else "نامشخص"
@@ -110,19 +133,13 @@ async def verify_extension_token_endpoint(
     if not user or not user.is_active:
         return {"ok": True, "valid": False, "reason": "حساب کاربری غیرفعال است"}
 
-    sub = session.exec(
-        select(Subscription)
-        .where(Subscription.user_id == user_id)
-        .order_by(Subscription.created_at.desc())
-    ).first()
-
     now = datetime.now(timezone.utc)
-    plan = sub.plan if sub else "free"
-    expires_at = sub.end_date.isoformat() if sub and sub.end_date else None
-    is_valid = plan != "free" and (sub.end_date is None or sub.end_date > now)
+    sub = _get_active_paid_extension_subscription(session, user_id, now)
+    if not sub:
+        return {"ok": True, "valid": False, "reason": "اشتراک فعال نیست"}
 
-    if not is_valid:
-        return {"ok": True, "valid": False, "reason": "اشتراک حرفه‌ای فعال نیست"}
+    plan = sub.plan
+    expires_at = sub.end_date.isoformat() if sub.end_date else None
 
     return {
         "ok": True,

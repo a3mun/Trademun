@@ -13,7 +13,7 @@ api/models.py
 from datetime import datetime, timezone, date
 from typing import Optional
 from sqlmodel import Field, SQLModel
-from sqlalchemy import UniqueConstraint, event
+from sqlalchemy import DateTime, UniqueConstraint, event
 from datetime import datetime, timezone
 
 
@@ -103,9 +103,9 @@ class User(SQLModel, table=True):
     is_admin: bool = Field(default=False)
     created_at: datetime = Field(default_factory=_utcnow)
     last_login: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
     last_ip: Optional[str] = None
     last_user_agent: Optional[str] = None
-    last_seen_at: Optional[datetime] = None  # 🔴 فیلد جدید برای آنلاین بودن
 
  
 class TradingBotCredential(SQLModel, table=True):
@@ -129,30 +129,62 @@ class TradingBotCredential(SQLModel, table=True):
     revoked_at: Optional[datetime] = None
 
 
-class TradingBotWalletTransfer(SQLModel, table=True):
-    """Idempotent audit ledger for user-confirmed spot/margin transfers only."""
-    __tablename__ = "trading_bot_wallet_transfers"
+class TradingBotMainSettings(SQLModel, table=True):
+    """User-owned live-account settings, isolated from paper session config."""
+    __tablename__ = "trading_bot_main_settings"
     __table_args__ = (
-        UniqueConstraint("user_id", "event_key", name="uq_bot_wallet_transfer_user_key"),
+        UniqueConstraint("user_id", name="uq_bot_main_settings_user"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
-    event_key: str = Field(max_length=128)
-    currency: str = Field(max_length=16)
-    amount: str = Field(max_length=48)
-    source_wallet: str = Field(max_length=16)
-    destination_wallet: str = Field(max_length=16)
-    status: str = Field(default="pending", max_length=32, index=True)
-    error_code: Optional[str] = Field(default=None, max_length=96)
-    exchange_transfer_id: Optional[str] = Field(default=None, max_length=96)
-    source_balance_before: Optional[str] = Field(default=None, max_length=48)
-    source_balance_after: Optional[str] = Field(default=None, max_length=48)
-    destination_balance_before: Optional[str] = Field(default=None, max_length=48)
-    destination_balance_after: Optional[str] = Field(default=None, max_length=48)
-    reconciled: bool = Field(default=False, index=True)
+    settings_json: str = Field(default="{}")
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class TradingBotMainOrder(SQLModel, table=True):
+    """Durable, user-scoped lifecycle for one explicitly confirmed main order."""
+
+    __tablename__ = "trading_bot_main_orders"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_bot_main_order_user_idempotency"),
+        UniqueConstraint("user_id", "client_reference", name="uq_bot_main_order_user_reference"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    idempotency_key: str = Field(max_length=128)
+    client_reference: str = Field(max_length=64)
+    market_symbol: str = Field(max_length=24, index=True)
+    timeframe: str = Field(max_length=32)
+    direction: str = Field(max_length=8)
+    leverage: str = Field(max_length=16)
+    state: str = Field(default="awaiting_confirmation", max_length=32, index=True)
+    request_json: str = Field(default="{}")
+    response_json: Optional[str] = None
+    confirmation_hash: Optional[str] = Field(default=None, max_length=128)
+    confirmation_expires_at: Optional[datetime] = None
+    entry_order_id: Optional[int] = Field(default=None, index=True)
+    position_id: Optional[int] = Field(default=None, index=True)
+    exit_orders_json: str = Field(default="[]")
+    last_error_code: Optional[str] = Field(default=None, max_length=96)
+    submitted_at: Optional[datetime] = None
+    last_reconciled_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=_utcnow, index=True)
     updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class TradingBotMainOrderEvent(SQLModel, table=True):
+    """Append-only audit events for main-account order and protection lifecycle."""
+
+    __tablename__ = "trading_bot_main_order_events"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="trading_bot_main_orders.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    event_type: str = Field(max_length=64, index=True)
+    payload_json: str = Field(default="{}")
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
 
 
 class TradingBotEquitySnapshot(SQLModel, table=True):
@@ -185,8 +217,22 @@ class SiteTrafficDaily(SQLModel, table=True):
     __tablename__ = "site_traffic_daily"
     visit_date: date = Field(primary_key=True)
     page_views: int = Field(default=0)
-
-
+class SiteTrafficVisitorDaily(SQLModel, table=True):
+    """Daily unique visitor counter per Tehran day using salted non-reversible hashes."""
+    __tablename__ = "site_traffic_visitor_daily"
+    visit_date: date = Field(primary_key=True)
+    visitor_hash: str = Field(primary_key=True, max_length=64)
+    is_member: bool = Field(default=False, index=True)
+    first_seen_at: datetime = Field(default_factory=_utcnow)
+    
+class SiteTrafficSourceDaily(SQLModel, table=True):
+    """Daily aggregated traffic source/referrer counts per Tehran day."""
+    __tablename__ = "site_traffic_source_daily"
+    visit_date: date = Field(primary_key=True)
+    source_category: str = Field(primary_key=True, max_length=16)
+    source_host: str = Field(primary_key=True, max_length=64)
+    visits: int = Field(default=0)
+    
 class OTPCode(SQLModel, table=True):
     __tablename__ = "otp_codes"
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -194,6 +240,7 @@ class OTPCode(SQLModel, table=True):
     code: str
     expires_at: datetime
     used: bool = Field(default=False)
+    attempts: int = Field(default=0)
     created_at: datetime = Field(default_factory=_utcnow)
 
 
@@ -437,6 +484,20 @@ class TradingBotPaperEvent(SQLModel, table=True):
 
 
 
+class SharedAnalysisLeaseLock(SQLModel, table=True):
+    """Cross-process single-flight lease; computation never runs in a DB transaction."""
+    __tablename__ = "shared_analysis_lease_locks"
+    __table_args__ = (
+        UniqueConstraint("cache_key", name="uq_shared_analysis_lease_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    cache_key: str = Field(max_length=64)
+    lock_token: str = Field(max_length=64)
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True), index=True)
+    updated_at: datetime = Field(default_factory=_utcnow, sa_type=DateTime(timezone=True))
+
+
 class TradingBotPaperCostEvent(SQLModel, table=True):
     """Append-only evidence/verified-charge ledger; never mutates paper PnL by itself."""
     __tablename__ = "trading_bot_paper_cost_events"
@@ -472,3 +533,15 @@ def _reject_paper_cost_event_update(mapper, connection, target):
 @event.listens_for(TradingBotPaperCostEvent, "before_delete")
 def _reject_paper_cost_event_delete(mapper, connection, target):
     raise ValueError("paper_cost_events_are_immutable")
+
+
+
+class SharedAnalysisCacheEntry(SQLModel, table=True):
+    """Short-lived cross-process cache for public market analysis results."""
+
+    __tablename__ = "shared_analysis_cache_entries"
+
+    cache_key: str = Field(primary_key=True, max_length=64)
+    payload_json: str
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True), index=True)
+    updated_at: datetime = Field(default_factory=_utcnow, sa_type=DateTime(timezone=True), index=True)

@@ -21,7 +21,27 @@ const TradingBotPanel = dynamic(
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type GateState = "loading" | "guest" | "base_required" | "addon_required" | "bot_reserved" | "ready" | "error";
 
-function isActiveSubscription(subscription: any): boolean {
+interface SubscriptionAccessRecord {
+  plan: string;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+interface TradingBotSubscriptionAccessRecord {
+  active: boolean;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+interface SubscriptionStatusResponse {
+  is_admin: boolean;
+  subscription: SubscriptionAccessRecord;
+  trading_bot_subscription: TradingBotSubscriptionAccessRecord;
+}
+
+function isActiveSubscription(subscription: SubscriptionAccessRecord | null | undefined): boolean {
   if (!subscription || subscription.status !== "active" || subscription.plan === "free") return false;
   const now = Date.now();
   const start = subscription.start_date ? new Date(subscription.start_date).getTime() : 0;
@@ -64,7 +84,7 @@ export function TradingBotAccessGate({ onReadyChange, returnPath = "/trading-bot
       }
       if (!response.ok) throw new Error("subscription_status_unavailable");
 
-      const payload = await response.json();
+      const payload = (await response.json()) as SubscriptionStatusResponse;
       const isAdmin = payload?.is_admin === true;
       const base = isAdmin || isActiveSubscription(payload?.subscription);
       const bot = payload?.trading_bot_subscription;
@@ -131,7 +151,7 @@ export function TradingBotAccessGate({ onReadyChange, returnPath = "/trading-bot
     : state === "error" ? "دریافت وضعیت حساب با مشکل روبه‌رو شد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
     : state === "bot_reserved" ? "تمدید ربات قبلاً ثبت شده است و امکان ثبت سفارش تکراری وجود ندارد. دسترسی رزروشده از " + (reservedStart ? new Date(reservedStart).toLocaleDateString("fa-IR-u-nu-latn") : "تاریخ شروع ثبت‌شده") + " فعال می‌شود."
     : state === "base_required" ? "برای خرید یا تمدید ربات، باید اشتراک حرفه‌ای فعال داشته باشید. دسترسی ربات مستقل از مدت پلن حرفه‌ای، هر بار 30 روز فعال می‌شود."
-    : "اشتراک حرفه‌ای شما فعال است. برای خرید یا تمدید ربات، دسترسی 30 روزه را جداگانه فعال کنید. حساب دمو و حساب اصلی مستقل‌اند؛ فعلاً فقط حساب دمو در دسترس است.";
+    : "اشتراک حرفه‌ای شما فعال است. برای خرید یا تمدید ربات، دسترسی 30 روزه را جداگانه فعال کنید. حساب دمو و تنظیمات حساب اصلی مستقل‌اند؛ حساب اصلی فعلاً فقط برای مشاهده اطلاعات و آماده‌سازی تنظیمات است و اجرای سفارش واقعی غیرفعال می‌ماند.";
 
   return (
     <section className="mx-auto max-w-3xl rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-5 text-center sm:p-8" dir="rtl" aria-live="polite">

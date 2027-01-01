@@ -30,6 +30,17 @@ else:
     engine = create_engine(
         settings.DATABASE_URL,
         pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=5,
+        pool_timeout=10,
+        pool_recycle=1800,
+        connect_args={
+            "options": (
+                "-c idle_in_transaction_session_timeout=30000 "
+                "-c statement_timeout=30000 "
+                "-c lock_timeout=10000"
+            )
+        },
         echo=False,
     )
 
@@ -38,6 +49,25 @@ def get_session():
     """FastAPI dependency — session per request."""
     with Session(engine) as session:
         yield session
+
+
+def get_pool_metrics() -> dict[str, int]:
+    """Return bounded SQLAlchemy pool counters for periodic operational diagnostics."""
+    pool = engine.pool
+
+    def read_counter(name: str) -> int:
+        value = getattr(pool, name, 0)
+        try:
+            return int(value() if callable(value) else value)
+        except (TypeError, ValueError):
+            return 0
+
+    return {
+        "size": read_counter("size"),
+        "checked_in": read_counter("checkedin"),
+        "checked_out": read_counter("checkedout"),
+        "overflow": read_counter("overflow"),
+    }
 
 
 def init_db():
@@ -89,8 +119,23 @@ except Exception as e:
 
 
 def _add_missing_columns_sqlite(inspector, conn):
-    """migration برای SQLite — ستون‌های جدید signallog."""
-    if "signals_log" not in inspector.get_table_names():
+    """migration برای SQLite — ستون‌های کاربران و signallog."""
+    existing_tables = set(inspector.get_table_names())
+    if "otp_codes" in existing_tables:
+        otp_columns = {col["name"] for col in inspector.get_columns("otp_codes")}
+        if "attempts" not in otp_columns:
+            conn.execute(
+                text("ALTER TABLE otp_codes ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+            )
+            logger.info("  + ستون otp_codes.attempts اضافه شد")
+
+    if "users" in existing_tables:
+        user_columns = {col["name"] for col in inspector.get_columns("users")}
+        if "last_seen_at" not in user_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_at DATETIME"))
+            logger.info("  + ستون users.last_seen_at اضافه شد")
+
+    if "signals_log" not in existing_tables:
         return
 
     existing_cols = {col["name"] for col in inspector.get_columns("signals_log")}
@@ -128,22 +173,6 @@ def _add_missing_columns_sqlite(inspector, conn):
         ("tp_hit_level", "INTEGER"),
         ("timeout_planned_min", "INTEGER"),
     ]
-
-    # 🔴 فاز ۱۶.۵ — ستون‌های جدول users در SQLite
-    if "users" in inspector.get_table_names():
-        existing_user_cols = {col["name"] for col in inspector.get_columns("users")}
-        user_new_columns = [
-            ("last_seen_at", "TIMESTAMP"),
-        ]
-        for col_name, col_type in user_new_columns:
-            if col_name not in existing_user_cols:
-                try:
-                    conn.execute(
-                        text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
-                    )
-                    logger.info(f"  + ستون users.{col_name} اضافه شد")
-                except Exception as e:
-                    logger.debug(f"  - ستون users.{col_name}: {e}")
 
     # 🔴 فاز ۱۶.۶ — ستون‌های جدول payment_requests در SQLite
     if "payment_requests" in inspector.get_table_names():
@@ -200,7 +229,21 @@ def _add_missing_columns_sqlite(inspector, conn):
 
 def _add_missing_columns_postgres(inspector, conn):
     """migration برای PostgreSQL"""
+    try:
+        conn.execute(text("SET LOCAL lock_timeout = '5000ms'"))
+    except Exception as exc:
+        logger.warning("postgres_migration_step_failed: %s", exc)
     existing_tables = set(inspector.get_table_names())
+
+    if "otp_codes" in existing_tables:
+        otp_columns = {col["name"] for col in inspector.get_columns("otp_codes")}
+        if "attempts" not in otp_columns:
+            conn.execute(
+                text(
+                    "ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS "
+                    "attempts INTEGER NOT NULL DEFAULT 0"
+                )
+            )
 
     if "signals_log" in existing_tables:
         cols = {col["name"] for col in inspector.get_columns("signals_log")}
@@ -246,15 +289,15 @@ def _add_missing_columns_postgres(inspector, conn):
                             f"ALTER TABLE signals_log ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("postgres_migration_step_failed: %s", exc)
 
     if "users" in existing_tables:
         cols = {col["name"] for col in inspector.get_columns("users")}
         for col_name, col_type in [
             ("email", "VARCHAR"),
             ("hashed_password", "VARCHAR"),
-            ("last_seen_at", "TIMESTAMP"),
+            ("last_seen_at", "TIMESTAMP WITH TIME ZONE"),
         ]:
             if col_name not in cols:
                 try:
@@ -263,8 +306,8 @@ def _add_missing_columns_postgres(inspector, conn):
                             f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("postgres_migration_step_failed: %s", exc)
 
     if "payment_requests" in existing_tables:
         cols = {col["name"] for col in inspector.get_columns("payment_requests")}
@@ -284,8 +327,8 @@ def _add_missing_columns_postgres(inspector, conn):
                             f"ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("postgres_migration_step_failed: %s", exc)
 
     # 🔴 فاز ۱۶.۷ — ستون is_hidden در جدول site_stats_overrides (PostgreSQL)
     if "site_stats_overrides" in existing_tables:

@@ -115,6 +115,35 @@ def test_background_scanner_requires_explicit_session_opt_in(scanner_db, monkeyp
     assert stats["scanned"] == 0
 
 
+def test_background_scanner_pauses_when_main_workspace_is_selected(scanner_db, monkeypatch):
+    import services.trading_bot_background_scanner as scanner
+
+    row = _session(771)
+    config = json.loads(row.config_json)
+    config["selected_account_mode"] = "main"
+    row.config_json = json.dumps(config)
+    scanner_db.add(row)
+    scanner_db.commit()
+    monkeypatch.setattr(
+        scanner, "fetch_public_margin_market_catalog",
+        lambda **kwargs: pytest.fail("main mode must not run demo opportunity scans"),
+    )
+
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["sessions_seen"] == 1
+    assert stats["enabled"] == 0
+    assert stats["scanned"] == 0
+    assert scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+            TradingBotPaperEvent.user_id == 771,
+        )
+    ).first() is None
+
+
 def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner_db, monkeypatch):
     _mock_analysis(monkeypatch)
     scanner_db.add(_session(771))
@@ -141,11 +170,12 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     assert sum(event.event_type == "opportunity_scan" for event in events) == 2
     latest_scan = max((event for event in events if event.event_type == "opportunity_scan"), key=lambda event: event.id or 0)
     latest_payload = json.loads(latest_scan.payload_json)
-    assert latest_payload["scan_cache_version"] == 8
+    assert latest_payload["scan_cache_version"] == 9
     assert latest_payload["scan_source"] == "background"
     assert latest_payload["scan_at"] == (first_time + timedelta(minutes=10)).isoformat()
     assert latest_payload["historical_sample_size"] == 0
     assert latest_payload["historical_requested_sample_size"] == 500
+    assert latest_payload["ranked_direction_counts"] == {"long": 1, "short": 0, "other": 0}
     assert sum(event.event_type == "opportunity_detected" for event in events) == 1
     assert all(
         json.loads(event.payload_json).get("execution_authorized") is False
@@ -154,6 +184,40 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     )
     assert all(event.position_id is None for event in events)
 
+
+
+def test_background_scanner_counts_long_and_short_candidates_separately(scanner_db, monkeypatch):
+    _mock_analysis(monkeypatch)
+    import services.trading_bot_background_scanner as scanner
+
+    short_candidate = {**_candidate(), "direction": "short", "analysis_fingerprint": "stable-btc-15m-short"}
+    monkeypatch.setattr(scanner, "available_nobitex_margin_symbols", lambda _: [{
+        "symbol": "BTCUSDT", "ticker": "BTC-USD", "buy_enabled": False,
+        "sell_enabled": True, "max_leverage": "5",
+    }])
+    monkeypatch.setattr(scanner, "analyze_bot_symbol", lambda *args, **kwargs: {
+        "candidates": [_candidate(), short_candidate],
+        "rejected": [],
+        "execution_authorized": False,
+    })
+    scanner_db.add(_session(771))
+    scanner_db.commit()
+
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["candidates"] == 2
+    scan = scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == 771,
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+        )
+    ).one()
+    payload = json.loads(scan.payload_json)
+    assert payload["ranked_direction_counts"] == {"long": 1, "short": 1, "other": 0}
+    assert payload["market_side_blocked_count"] == 1
+    assert payload["market_side_blocked_direction_counts"] == {"long": 1, "short": 0}
 
 def test_background_scanner_is_tenant_scoped_and_batch_bounded(scanner_db, monkeypatch):
     _mock_analysis(monkeypatch)

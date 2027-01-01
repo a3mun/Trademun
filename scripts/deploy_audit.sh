@@ -35,18 +35,44 @@ if [[ -f compose.yaml || -f compose.yml || -f docker-compose.yml ]]; then pass "
 section "GIT STATE"
 BRANCH="$(git branch --show-current 2>/dev/null || true)"
 HEAD="$(git rev-parse HEAD 2>/dev/null || true)"
-[[ -n "$BRANCH" ]] && info "Branch: $BRANCH" || fail "Cannot determine Git branch"
-[[ -n "$HEAD" ]] && info "Commit: $HEAD" || fail "Cannot determine Git HEAD"
+
+if [[ -n "$HEAD" ]]; then
+  info "Commit: $HEAD"
+else
+  fail "Cannot determine Git HEAD"
+fi
+
 if [[ -n "$EXPECTED_COMMIT" ]]; then
-  [[ "$HEAD" == "$EXPECTED_COMMIT" ]] && pass "HEAD matches expected commit" || fail "HEAD differs from TRADEMUN_EXPECTED_COMMIT"
+  if [[ "$HEAD" == "$EXPECTED_COMMIT" ]]; then
+    pass "HEAD matches expected commit"
+  else
+    fail "HEAD differs from TRADEMUN_EXPECTED_COMMIT"
+  fi
 else
   info "Expected commit not supplied; verify displayed SHA against approved release"
 fi
-case "$BRANCH" in
-  deploy/*|feature/*|release/*|main|master) pass "Branch name is a recognized deployment/source pattern" ;;
-  *) warn "Unusual branch name; verify target. Branch-name mismatch alone is not a failure." ;;
-esac
-if git diff --quiet && git diff --cached --quiet; then pass "No tracked-file modifications"; else fail "Tracked files have local modifications"; fi
+
+if [[ -n "$BRANCH" ]]; then
+  info "Branch: $BRANCH"
+  case "$BRANCH" in
+    deploy/*|feature/*|release/*|main|master)
+      pass "Branch name is a recognized deployment/source pattern"
+      ;;
+    *)
+      warn "Unusual branch name; verify target."
+      ;;
+  esac
+elif [[ -n "$EXPECTED_COMMIT" && "$HEAD" == "$EXPECTED_COMMIT" ]]; then
+  info "Detached HEAD accepted: exact expected commit verified"
+else
+  fail "Cannot determine Git branch and no matching expected commit was verified"
+fi
+
+if git diff --quiet && git diff --cached --quiet; then
+  pass "No tracked-file modifications"
+else
+  fail "Tracked files have local modifications"
+fi
 
 UNTRACKED="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
 if [[ -z "$UNTRACKED" ]]; then
@@ -91,7 +117,11 @@ if [[ -n "$API_CID" && -n "$SCHED_CID" ]]; then
   SCHED_IMAGE="$(docker inspect --format '{{.Image}}' "$SCHED_CID" 2>/dev/null)"
   info "API image: $API_IMAGE"
   info "Scheduler image: $SCHED_IMAGE"
-  [[ -n "$API_IMAGE" && "$API_IMAGE" == "$SCHED_IMAGE" ]] && pass "API and Scheduler image IDs match exactly" || fail "API and Scheduler image IDs differ"
+  if [[ -n "$API_IMAGE" && "$API_IMAGE" == "$SCHED_IMAGE" ]]; then
+    pass "API and Scheduler image IDs match exactly"
+  else
+    fail "API and Scheduler image IDs differ"
+  fi
 else
   fail "Cannot inspect API/Scheduler image IDs"
 fi
@@ -116,7 +146,11 @@ if [[ -n "$DB_CID" ]]; then
   dup_sql="SELECT COUNT(*) FROM (SELECT dedup_key FROM signals_log WHERE result IS NULL AND expired = false AND dedup_key IS NOT NULL GROUP BY dedup_key HAVING COUNT(*) > 1) d;"
   duplicates="$(docker exec "$DB_CID" psql -U "$DB_USER" -d "$DB_NAME" -Atc "$dup_sql" 2>/dev/null || true)"
   if [[ "$duplicates" =~ ^[0-9]+$ ]]; then
-    [[ "$duplicates" == "0" ]] && pass "No duplicate open-signal dedup_key groups" || fail "Duplicate open-signal groups: $duplicates"
+    if [[ "$duplicates" == "0" ]]; then
+      pass "No duplicate open-signal dedup_key groups"
+    else
+      fail "Duplicate open-signal groups: $duplicates"
+    fi
   else
     warn "Open-signal duplicate check unavailable; inspect schema/columns"
   fi

@@ -194,7 +194,7 @@ def test_transient_analysis_errors_are_shared_briefly_then_retried():
                 TradingBotPaperEvent.event_type == "opportunity_shared_cache"
             )
         ).one()
-        row.created_at = datetime.now(timezone.utc) - timedelta(seconds=6)
+        row.created_at = datetime.now(timezone.utc) - timedelta(seconds=61)
         db.add(row)
         db.commit()
 
@@ -267,3 +267,106 @@ def test_simultaneous_users_share_one_inflight_analysis(tmp_path):
     assert sum(1 for _payload, cached in results if cached) == 3
     assert all(payload["candidates"][0]["market_symbol"] == "BTCUSDT" for payload, _ in results)
     engine.dispose()
+
+
+
+def test_shared_analysis_compute_runs_without_an_open_db_transaction():
+    engine = make_db()
+    with Session(engine) as db:
+        user = User(phone="09120000991")
+        db.add(user)
+        db.commit()
+        paper = TradingBotPaperSession(
+            user_id=user.id, initial_equity="100", current_equity="100"
+        )
+        db.add(paper)
+        db.commit()
+        key = shared_analysis_cache_key(
+            provider="nobitex",
+            market_type="futures",
+            symbols=["BTCUSDT"],
+            timeframes=["۱ ساعت"],
+            risk_profile="aggressive",
+            strategy="swing",
+        )
+
+        def compute():
+            assert not db.in_transaction()
+            return {"candidates": []}
+
+        payload, cached = get_or_compute_shared_analysis(
+            db,
+            user_id=user.id,
+            session_id=paper.id,
+            cache_key=key,
+            compute=compute,
+        )
+
+        assert cached is False
+        assert payload == {"candidates": []}
+        assert not db.in_transaction()
+    engine.dispose()
+
+
+def test_postgres_shared_lock_lease_retries_and_releases(monkeypatch):
+    from services import shared_analysis_lock as lock_mod
+
+    class _Dialect:
+        name = "postgresql"
+
+    class _Bind:
+        dialect = _Dialect()
+
+    class _FakeSession:
+        def get_bind(self):
+            return _Bind()
+
+    attempts = []
+    released = []
+    def acquire(_session, cache_key, token, now):
+        attempts.append((cache_key, token))
+        return len(attempts) == 2
+    def release(_session, cache_key, token):
+        released.append((cache_key, token))
+
+    monkeypatch.setattr(lock_mod, "_try_acquire_postgres_lease", acquire)
+    monkeypatch.setattr(lock_mod, "_release_postgres_lease", release)
+    monkeypatch.setattr(lock_mod.time, "sleep", lambda _seconds: None)
+
+    with lock_mod.shared_analysis_lock(_FakeSession(), "cache-key"):
+        assert len(attempts) == 2
+
+    assert len(released) == 1
+    assert released[0] == attempts[-1]
+    assert lock_mod._SHARED_LOCK_LEASE_SECONDS == 600
+
+
+def test_postgres_shared_lock_lease_timeout(monkeypatch):
+    import pytest
+    from services import shared_analysis_lock as lock_mod
+
+    class _Dialect:
+        name = "postgresql"
+
+    class _Bind:
+        dialect = _Dialect()
+
+    class _FakeSession:
+        def get_bind(self):
+            return _Bind()
+
+    monkeypatch.setattr(lock_mod, "_try_acquire_postgres_lease", lambda *_args: False)
+    monkeypatch.setattr(lock_mod.time, "sleep", lambda _seconds: None)
+    ticks = iter([0.0, 16.0])
+    monkeypatch.setattr(lock_mod.time, "monotonic", lambda: next(ticks))
+
+    with pytest.raises(TimeoutError, match="shared_analysis_lock_timeout"):
+        with lock_mod.shared_analysis_lock(_FakeSession(), "cache-key"):
+            pass
+
+
+def test_transient_error_cache_ttl_remains_bounded():
+    from services import trading_bot_shared_analysis_cache as cache_mod
+
+    assert cache_mod._TRANSIENT_ERROR_CACHE_TTL_SECONDS == 5
+    assert cache_mod._SHARED_LOCK_WAIT_TIMEOUT_SECONDS == 15.0

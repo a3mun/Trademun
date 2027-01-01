@@ -8,22 +8,24 @@ from __future__ import annotations
 
 import hashlib
 import json
-import threading
+import logging
+import time
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import delete, text
 from sqlmodel import Session, select
 
 from api.models import TradingBotPaperEvent
+from services.shared_analysis_lock import shared_analysis_lock
+
+logger = logging.getLogger(__name__)
 
 _CACHE_EVENT_TYPE = "opportunity_shared_cache"
 _CACHE_EVENT_PREFIX = "shared-opportunity-analysis:"
-_CACHE_VERSION = 1
+_CACHE_VERSION = 2
 _TRANSIENT_ERROR_CACHE_TTL_SECONDS = 5
-_LOCAL_LOCKS: dict[str, threading.Lock] = {}
-_LOCAL_LOCKS_GUARD = threading.Lock()
+_SHARED_LOCK_WAIT_TIMEOUT_SECONDS = 15.0
 
 
 def shared_analysis_cache_key(
@@ -49,21 +51,13 @@ def shared_analysis_cache_key(
     return hashlib.sha256(encoded).hexdigest()
 
 
+_SHARED_LOCK_WAIT_TIMEOUT_SECONDS = 15.0
+
+
 @contextmanager
 def _shared_lock(session: Session, cache_key: str) -> Iterator[None]:
-    """PostgreSQL advisory transaction lock; thread lock is SQLite test fallback."""
-    bind = session.get_bind()
-    if bind.dialect.name == "postgresql":
-        lock_id = int.from_bytes(hashlib.sha256(cache_key.encode("ascii")).digest()[:8], "big", signed=True)
-        session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
+    with shared_analysis_lock(session, "trading-bot:" + cache_key):
         yield
-        return
-
-    with _LOCAL_LOCKS_GUARD:
-        lock = _LOCAL_LOCKS.setdefault(cache_key, threading.Lock())
-    with lock:
-        yield
-
 
 def get_or_compute_shared_analysis(
     session: Session,
@@ -77,16 +71,23 @@ def get_or_compute_shared_analysis(
     """Return shared market analysis; only one concurrent process computes a key."""
     if not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= 300:
         raise ValueError("invalid_shared_analysis_cache_ttl")
-    event_key = _CACHE_EVENT_PREFIX + cache_key
+    from api.cache_metrics import record_shared_cache_access
 
-    with _shared_lock(session, cache_key):
-        try:
+    event_key = _CACHE_EVENT_PREFIX + cache_key
+    lock_started = time.perf_counter()
+    metrics_recorded = False
+    try:
+        with _shared_lock(session, cache_key):
+            lock_wait_ms = (time.perf_counter() - lock_started) * 1000
+            lookup_started = time.perf_counter()
             row = session.exec(
                 select(TradingBotPaperEvent).where(
                     TradingBotPaperEvent.event_type == _CACHE_EVENT_TYPE,
                     TradingBotPaperEvent.event_key == event_key,
                 ).order_by(TradingBotPaperEvent.id.desc()).limit(1)
             ).first()
+            lookup_ms = (time.perf_counter() - lookup_started) * 1000
+            payload_bytes = len((row.payload_json or "").encode("utf-8")) if row is not None else 0
             now = datetime.now(timezone.utc)
             if row is not None:
                 try:
@@ -94,12 +95,16 @@ def get_or_compute_shared_analysis(
                     if created_at.tzinfo is None:
                         created_at = created_at.replace(tzinfo=timezone.utc)
                     age = (now - created_at).total_seconds()
+                    if age < 0:
+                        logger.debug(
+                            "shared_analysis_cache_negative_age cache_key=%s age=%.3f",
+                            cache_key,
+                            age,
+                        )
                     envelope = json.loads(row.payload_json or "{}")
                     payload = envelope.get("payload") if isinstance(envelope, dict) else None
                     entry_ttl = ttl_seconds
                     if isinstance(payload, dict) and payload.get("analysis_errors"):
-                        # Share transient failures briefly to prevent a retry storm,
-                        # but never suppress a recovered analyzer for the full TTL.
                         entry_ttl = min(ttl_seconds, _TRANSIENT_ERROR_CACHE_TTL_SECONDS)
                     if (
                         0 <= age < entry_ttl
@@ -108,16 +113,27 @@ def get_or_compute_shared_analysis(
                         and envelope.get("cache_key") == cache_key
                         and isinstance(payload, dict)
                     ):
-                        # Release the PostgreSQL advisory lock before caller-specific
-                        # ranking and audit persistence.
                         session.commit()
+                        record_shared_cache_access(
+                            "bot_opportunity", outcome="hit",
+                            lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
+                            payload_bytes=payload_bytes,
+                        )
+                        metrics_recorded = True
                         return payload, True
                 except (TypeError, ValueError, json.JSONDecodeError):
                     pass
 
+            # End the cache lookup transaction before invoking market-data or
+            # CPU-heavy analysis. The lease row keeps single-flight ownership.
+            session.commit()
+            compute_started = time.perf_counter()
             payload = compute()
+            compute_ms = (time.perf_counter() - compute_started) * 1000
             if not isinstance(payload, dict):
                 raise ValueError("shared_analysis_payload_invalid")
+            # Cache TTL starts after analysis finishes, not before a slow compute.
+            now = datetime.now(timezone.utc)
             envelope = json.dumps(
                 {"cache_version": _CACHE_VERSION, "cache_key": cache_key, "payload": payload},
                 separators=(",", ":"),
@@ -137,17 +153,19 @@ def get_or_compute_shared_analysis(
                 row.payload_json = envelope
                 row.created_at = now
             session.add(row)
-            # Keep this cache-only event subtype bounded; user-visible audit events
-            # and paper-position history are never pruned here.
-            session.execute(
-                delete(TradingBotPaperEvent).where(
-                    TradingBotPaperEvent.event_type == _CACHE_EVENT_TYPE,
-                    TradingBotPaperEvent.created_at < now - timedelta(days=1),
-                    TradingBotPaperEvent.event_key != event_key,
-                )
-            )
+            write_started = time.perf_counter()
             session.commit()
+            write_ms = (time.perf_counter() - write_started) * 1000
+            record_shared_cache_access(
+                "bot_opportunity", outcome="miss",
+                lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
+                compute_ms=compute_ms, write_ms=write_ms,
+                payload_bytes=len(envelope.encode("utf-8")),
+            )
+            metrics_recorded = True
             return payload, False
-        except BaseException:
-            session.rollback()
-            raise
+    except BaseException:
+        if not metrics_recorded:
+            record_shared_cache_access("bot_opportunity", outcome="error")
+        session.rollback()
+        raise

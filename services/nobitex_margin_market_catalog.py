@@ -1,8 +1,9 @@
 """Read-only Nobitex margin-market discovery.
 
-Account-specific market capabilities use the user READ-scoped API client;
-paper-only market discovery may use an explicit public transport. No order,
-transfer, edit, or cancellation endpoint is exposed. Unknown fields fail closed.
+Public market and liquidity-pool metadata are fetched without user-token auth.
+Account-specific delegation limits are queried separately through the user's
+READ-scoped API client. No order, transfer, edit, or cancellation endpoint is
+exposed. Unknown fields fail closed.
 """
 from __future__ import annotations
 
@@ -338,7 +339,7 @@ def evaluate_user_delegation(
 
 RISK_PROFILE_LEVERAGE_RANGES = {
     "conservative": (Decimal("1"), Decimal("3")),
-    "aggressive": (Decimal("3"), Decimal("5")),
+    "aggressive": (Decimal("3"), Decimal("5.5")),
     "high_leverage": (Decimal("6"), Decimal("10")),
 }
 
@@ -349,8 +350,14 @@ def validate_margin_leverage(
     side: str,
     leverage: Any,
     risk_profile: str,
+    allow_below_profile_min: bool = False,
 ) -> dict[str, Any]:
-    """Validate requested leverage against profile and live user delegation limits."""
+    """Validate leverage against market/account limits and a configured maximum.
+
+    Paper entry may use a lower leverage than the user's configured profile
+    maximum when a specific market has a lower cap; this never raises the
+    configured maximum or bypasses account delegation limits.
+    """
     normalized_side = str(side or "").strip().lower()
     requested = _decimal(leverage)
     limits = market.get("delegation_limits", {})
@@ -378,6 +385,9 @@ def validate_margin_leverage(
     if requested > MAX_NOBITEX_MARGIN_LEVERAGE:
         result["reason"] = "exceeds_nobitex_max_leverage"
         return result
+    if requested * Decimal("2") != (requested * Decimal("2")).to_integral_value():
+        result["reason"] = "leverage_half_step_required"
+        return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
         return result
@@ -399,6 +409,8 @@ def validate_margin_leverage(
         return result
 
     profile_min, profile_max = RISK_PROFILE_LEVERAGE_RANGES[risk_profile]
+    if allow_below_profile_min:
+        profile_min = Decimal("1")
     if requested < profile_min or requested > profile_max:
         result["reason"] = "outside_risk_profile_leverage_range"
         return result

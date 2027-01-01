@@ -14,7 +14,8 @@ import sys
 import re
 import gc
 import json
-from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
+from decimal import Decimal, InvalidOperation
+from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily, SiteTrafficSourceDaily, SiteTrafficVisitorDaily
 from fastapi import Body
 from datetime import datetime, timezone
 from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
@@ -27,9 +28,10 @@ from services.subscription_service import (
     activate_or_reserve_subscription,
     sync_subscription_status,
 )
+from typing import Optional
 from pydantic import BaseModel
 from sqlalchemy import text
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlmodel import Session, select
 
@@ -44,6 +46,11 @@ from api.models import (
     User,
     Subscription,
     PaymentRequest,
+    TradingBotPaperSession,
+    TradingBotPaperPosition,
+    TradingBotPaperEvent,
+    TradingBotPaperFill,
+    TradingBotPaperCostEvent,
     Ticket,
     TicketMessage,
     RefundRequest,
@@ -52,6 +59,7 @@ from api.models import (
 )
 from api.plans import PLANS
 from services.sms import send_subscription_activated_sms
+from services.backup import is_valid_backup_filename, resolve_backup_file
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -536,31 +544,39 @@ async def restore_backup(
 # ═══════════════════════════════════════════════════════════
 @router.get("/backups")
 async def list_backups(admin: User = Depends(require_admin)):
+    _require_main_admin(admin)
     backup_dir = BASE_DIR / "data" / "backups"
     files = []
-    if backup_dir.exists():
-        for f in backup_dir.glob("Trademun_Backup_*.gz"):
+    if backup_dir.is_dir():
+        for item in backup_dir.iterdir():
+            if not is_valid_backup_filename(item.name) or item.is_symlink():
+                continue
+            try:
+                resolved = resolve_backup_file(backup_dir, item.name)
+                stat_result = resolved.stat()
+            except (OSError, ValueError):
+                continue
             files.append(
                 {
-                    "name": f.name,
-                    "size": f.stat().st_size,
-                    "created_at": datetime.fromtimestamp(f.stat().st_mtime).isoformat(),
+                    "name": item.name,
+                    "size": stat_result.st_size,
+                    "created_at": datetime.fromtimestamp(stat_result.st_mtime).isoformat(),
                 }
             )
     files.sort(key=lambda x: x["created_at"], reverse=True)
     return {"ok": True, "items": files}
 
 
-# ⬅️ endpoint امن دانلود بک‌آپ (فقط ادمین)
 @router.get("/backups/{name}/download")
 async def download_backup(name: str, admin: User = Depends(require_admin)):
-    # جلوگیری از path traversal
     _require_main_admin(admin)
-    if ".." in name or "/" in name or "\\" in name:
-        raise HTTPException(status_code=400, detail="نام فایل نامعتبر")
-    file_path = BASE_DIR / "data" / "backups" / name
-    if not file_path.exists() or not file_path.is_file():
+    backup_dir = BASE_DIR / "data" / "backups"
+    try:
+        file_path = resolve_backup_file(backup_dir, name)
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="فایل یافت نشد")
+    except (OSError, ValueError):
+        raise HTTPException(status_code=400, detail="نام یا مسیر فایل بک‌آپ نامعتبر است")
     return FileResponse(
         path=file_path,
         filename=name,
@@ -578,12 +594,27 @@ async def delete_backups(
 ):
     _require_main_admin(admin)
     backup_dir = BASE_DIR / "data" / "backups"
+    if not req.names:
+        return {"ok": True, "message": "هیچ بک‌آپی انتخاب نشده است", "deleted": []}
+    if len(req.names) > 100:
+        raise HTTPException(status_code=400, detail="حداکثر ۱۰۰ فایل در هر درخواست مجاز است")
+
+    # Validate every requested file before deleting anything (all-or-nothing).
+    if len(set(req.names)) != len(req.names):
+        raise HTTPException(status_code=400, detail="نام فایل تکراری است")
+    try:
+        files_to_delete = [
+            (name, resolve_backup_file(backup_dir, name)) for name in req.names
+        ]
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="یکی از فایل‌های بک‌آپ یافت نشد")
+    except (OSError, ValueError):
+        raise HTTPException(status_code=400, detail="نام یا مسیر فایل بک‌آپ نامعتبر است")
+
     deleted = []
-    for name in req.names:
-        file_path = backup_dir / name
-        if file_path.exists() and file_path.is_file():
-            file_path.unlink()
-            deleted.append(name)
+    for name, file_path in files_to_delete:
+        file_path.unlink()
+        deleted.append(name)
     return {"ok": True, "message": f"{len(deleted)} بک‌آپ حذف شد", "deleted": deleted}
 
 
@@ -777,7 +808,15 @@ async def list_users(
 
     result = []
     now = datetime.now(timezone.utc)
+    tehran_today = now.astimezone(ZoneInfo("Asia/Tehran")).date()
     for u in users:
+        last_seen = u.last_seen_at
+        if last_seen is not None and last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        online_today = (
+            last_seen is not None
+            and last_seen.astimezone(ZoneInfo("Asia/Tehran")).date() == tehran_today
+        )
         user_subscriptions = subscriptions_by_user.get(u.id, [])
         bot_active = any(
             row.plan == BOT_ADDON_PLAN_ID
@@ -801,6 +840,8 @@ async def list_users(
                 "is_admin": u.is_admin,
                 "created_at": u.created_at.isoformat() if u.created_at else None,
                 "last_login": u.last_login.isoformat() if u.last_login else None,
+                "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
+                "online_today": online_today,
                 "last_ip": u.last_ip or "نامشخص",
                 "last_user_agent": u.last_user_agent or "نامشخص",
                 "plan": (
@@ -818,7 +859,6 @@ async def list_users(
                 "extension_downloaded": has_downloaded,
                 "trading_bot_active": bool(u.is_admin or bot_active),
                 "is_active": u.is_active,
-                "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
             }
         )
 
@@ -912,12 +952,10 @@ async def get_user_details(
             "full_name": user.full_name,
             "created_at": user.created_at.isoformat(),
             "last_login": user.last_login.isoformat() if user.last_login else None,
+            "last_seen_at": user.last_seen_at.isoformat() if user.last_seen_at else None,
             "last_ip": user.last_ip,
             "last_user_agent": user.last_user_agent,
             "is_active": user.is_active,
-            "last_seen_at": (
-                user.last_seen_at.isoformat() if user.last_seen_at else None
-            ),
         },
         "subscriptions": subs_list,
         "payments": pay_list,
@@ -1351,7 +1389,7 @@ async def list_payments(
 ):
     payments = session.exec(
         select(PaymentRequest)
-        .where(PaymentRequest.status == "pending")
+        .where(PaymentRequest.status.in_(["pending", "needs_review"]))
         .order_by(PaymentRequest.created_at.desc())
     ).all()
     payment_user_ids = list({p.user_id for p in payments if p.user_id is not None})
@@ -1380,6 +1418,9 @@ async def list_payments(
                 ),
                 "plan": p.plan,
                 "amount": p.amount or 0,
+                "status": p.status,
+                "admin_note": p.admin_note,
+                "zibal_track_id": p.zibal_track_id,
                 "payment_method": p.payment_method or "card",
                 "receipt_note": p.receipt_note,
                 "created_at": p.created_at.isoformat(),
@@ -2137,17 +2178,6 @@ async def get_traffic_stats(
     session: Session = Depends(get_session),
 ):
     """Return coarse site traffic totals; no visitor-level records are exposed."""
-    now = datetime.now(timezone.utc)
-    online_cutoff = now - timedelta(minutes=5)
-    online_users = (
-        session.exec(
-            select(func.count(User.id))
-            .where(User.is_active == True)
-            .where(User.last_seen_at >= online_cutoff)
-        ).one()
-        or 0
-    )
-
     tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
     tehran_yesterday = tehran_today - timedelta(days=1)
     today_row = session.get(SiteTrafficDaily, tehran_today)
@@ -2172,15 +2202,155 @@ async def get_traffic_stats(
 
     return {
         "ok": True,
-        "online_users": int(online_users),
         "page_views_today": int(today_row.page_views if today_row else 0),
         "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
         "date": tehran_today.isoformat(),
-        "online_window_minutes": 5,
         "daily": daily,
         "page_views_last_7_days": sum(day["page_views"] for day in daily),
     }
 
+
+def _pct_delta(current: int, previous: int):
+    if previous <= 0:
+        return None
+    return round(((current - previous) / previous) * 100.0, 1)
+
+
+@router.get("/analytics")
+async def get_admin_analytics(
+    days: int = Query(default=7, ge=7, le=30),
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Lightweight privacy-safe admin analytics with period-over-period comparison."""
+    tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
+    tehran_yesterday = tehran_today - timedelta(days=1)
+    curr_start = tehran_today - timedelta(days=days - 1)
+    prev_end = curr_start - timedelta(days=1)
+    prev_start = prev_end - timedelta(days=days - 1)
+
+    today_row = session.get(SiteTrafficDaily, tehran_today)
+    yesterday_row = session.get(SiteTrafficDaily, tehran_yesterday)
+
+    pv_rows = session.exec(
+        select(SiteTrafficDaily)
+        .where(SiteTrafficDaily.visit_date >= prev_start)
+        .where(SiteTrafficDaily.visit_date <= tehran_today)
+    ).all()
+    pv_by_date = {row.visit_date: int(row.page_views or 0) for row in pv_rows}
+
+    vis_by_date: dict = {}
+    has_visitor_tracking_data = False
+    try:
+        vis_rows = session.exec(
+            select(SiteTrafficVisitorDaily)
+            .where(SiteTrafficVisitorDaily.visit_date >= prev_start)
+            .where(SiteTrafficVisitorDaily.visit_date <= tehran_today)
+        ).all()
+        has_visitor_tracking_data = len(vis_rows) > 0
+        for row in vis_rows:
+            bucket = vis_by_date.setdefault(row.visit_date, {"member": 0, "guest": 0})
+            if row.is_member:
+                bucket["member"] += 1
+            else:
+                bucket["guest"] += 1
+    except Exception:
+        vis_by_date = {}
+
+    def _build_series(start_date):
+        series = []
+        for offset in range(days):
+            d = start_date + timedelta(days=offset)
+            vb = vis_by_date.get(d, {"member": 0, "guest": 0})
+            member_c = int(vb["member"])
+            guest_c = int(vb["guest"])
+            series.append(
+                {
+                    "date": d.isoformat(),
+                    "page_views": int(pv_by_date.get(d, 0)),
+                    "unique_visitors": member_c + guest_c,
+                    "member_visitors": member_c,
+                    "guest_visitors": guest_c,
+                }
+            )
+        return series
+
+    daily = _build_series(curr_start)
+    previous_daily = _build_series(prev_start)
+
+    def _sum_period(series, start_date, end_date):
+        return {
+            "start": start_date.isoformat(),
+            "end": end_date.isoformat(),
+            "page_views": sum(item["page_views"] for item in series),
+            "unique_visitors": sum(item["unique_visitors"] for item in series),
+            "member_visitors": sum(item["member_visitors"] for item in series),
+            "guest_visitors": sum(item["guest_visitors"] for item in series),
+        }
+
+    current_period = _sum_period(daily, curr_start, tehran_today)
+    previous_period = _sum_period(previous_daily, prev_start, prev_end)
+
+    source_totals = {"direct": 0, "google": 0, "search": 0, "social": 0, "referral": 0}
+    sources_map: dict = {}
+    has_source_tracking_data = False
+    try:
+        src_rows = session.exec(
+            select(SiteTrafficSourceDaily)
+            .where(SiteTrafficSourceDaily.visit_date >= curr_start)
+            .where(SiteTrafficSourceDaily.visit_date <= tehran_today)
+        ).all()
+        has_source_tracking_data = len(src_rows) > 0
+        for row in src_rows:
+            cat = str(row.source_category or "referral").lower()
+            host = str(row.source_host or "direct").lower()
+            cnt = int(row.visits or 0)
+            if cat not in source_totals:
+                source_totals[cat] = 0
+            source_totals[cat] += cnt
+            key = (cat, host)
+            sources_map[key] = sources_map.get(key, 0) + cnt
+    except Exception:
+        sources_map = {}
+
+    sources = sorted(
+        (
+            {"category": cat, "host": host, "visits": visits}
+            for (cat, host), visits in sources_map.items()
+        ),
+        key=lambda item: item["visits"],
+        reverse=True,
+    )[:20]
+
+    today_vb = vis_by_date.get(tehran_today, {"member": 0, "guest": 0})
+    total_registered_users = int(session.exec(select(func.count()).select_from(User)).one() or 0)
+
+    return {
+        "ok": True,
+        "days": days,
+        "date": tehran_today.isoformat(),
+        "has_visitor_tracking_data": has_visitor_tracking_data,
+        "has_source_tracking_data": has_source_tracking_data,
+        "summary": {
+            "page_views_today": int(today_row.page_views if today_row else 0),
+            "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
+            "unique_visitors_today": int(today_vb["member"] + today_vb["guest"]),
+            "member_visitors_today": int(today_vb["member"]),
+            "guest_visitors_today": int(today_vb["guest"]),
+            "total_registered_users": total_registered_users,
+        },
+        "current_period": current_period,
+        "previous_period": previous_period,
+        "deltas": {
+            "page_views_pct": _pct_delta(current_period["page_views"], previous_period["page_views"]),
+            "unique_visitors_pct": _pct_delta(current_period["unique_visitors"], previous_period["unique_visitors"]),
+            "member_visitors_pct": _pct_delta(current_period["member_visitors"], previous_period["member_visitors"]),
+        },
+        "daily": daily,
+        "previous_daily": previous_daily,
+        "source_totals": source_totals,
+        "sources": sources,
+    }
 
 @router.get("/dashboard-stats")
 async def get_dashboard_stats(
@@ -2360,8 +2530,10 @@ SUBSCRIPTION_SALES_DEFAULTS = {
 
 
 class SubscriptionSalesSettingsUpdate(BaseModel):
-    new_customer_purchases_enabled: bool
-    bot_addon_sales_enabled: bool
+    new_customer_purchases_enabled: Optional[bool] = None
+    bot_addon_sales_enabled: Optional[bool] = None
+    gateway_temporarily_disabled: Optional[bool] = None
+    card_to_card_temporarily_disabled: Optional[bool] = None
 
 
 @router.get("/subscription-sales")
@@ -2379,9 +2551,34 @@ async def get_subscription_sales_settings(
         ).first()
         if legacy is not None:
             stored["bot_addon_sales_enabled"] = legacy.value
+    payment_rows = session.exec(
+        select(SiteSetting).where(
+            SiteSetting.key.in_(["gateway_temporarily_disabled", "card_to_card_temporarily_disabled"])
+        )
+    ).all()
+    payment_stored = {row.key: row.value for row in payment_rows}
+    plan_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.startswith("plan_temporarily_disabled:"))
+    ).all()
+    disabled_plan_ids = sorted(
+        row.key[len("plan_temporarily_disabled:"):]
+        for row in plan_rows
+        if row.value is not None and row.value.strip().lower() in {"true", "1", "on", "yes"}
+    )
     return {
-        key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
-        for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+        **{
+            key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
+            for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+        },
+        "gateway_temporarily_disabled": (
+            payment_stored.get("gateway_temporarily_disabled", "false").strip().lower()
+            in {"true", "1", "on", "yes"}
+        ),
+        "card_to_card_temporarily_disabled": (
+            payment_stored.get("card_to_card_temporarily_disabled", "false").strip().lower()
+            in {"true", "1", "on", "yes"}
+        ),
+        "disabled_plan_ids": disabled_plan_ids,
     }
 
 
@@ -2391,10 +2588,15 @@ async def update_subscription_sales_settings(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    values = {
-        "new_customer_purchases_enabled": "true" if req.new_customer_purchases_enabled else "false",
-        "bot_addon_sales_enabled": "true" if req.bot_addon_sales_enabled else "false",
-    }
+    values = {}
+    if req.new_customer_purchases_enabled is not None:
+        values["new_customer_purchases_enabled"] = "true" if req.new_customer_purchases_enabled else "false"
+    if req.bot_addon_sales_enabled is not None:
+        values["bot_addon_sales_enabled"] = "true" if req.bot_addon_sales_enabled else "false"
+    if req.gateway_temporarily_disabled is not None:
+        values["gateway_temporarily_disabled"] = "true" if req.gateway_temporarily_disabled else "false"
+    if req.card_to_card_temporarily_disabled is not None:
+        values["card_to_card_temporarily_disabled"] = "true" if req.card_to_card_temporarily_disabled else "false"
     now = datetime.now(timezone.utc)
     for key, value in values.items():
         row = session.exec(select(SiteSetting).where(SiteSetting.key == key)).first()
@@ -2409,13 +2611,11 @@ async def update_subscription_sales_settings(
         user_id=admin.id,
         admin_phone=admin.phone,
         action_type="subscription_sales_settings",
-        description=(
-            f"new_customer_purchases_enabled={values['new_customer_purchases_enabled']}; "
-            f"bot_addon_sales_enabled={values['bot_addon_sales_enabled']}"
-        ),
+        description="; ".join(f"{key}={value}" for key, value in values.items()) or "no_changes",
     ))
     session.commit()
-    return {"ok": True, **{key: value == "true" for key, value in values.items()}}
+    updated = await get_subscription_sales_settings(admin=admin, session=session)
+    return {"ok": True, **updated}
 
 
 @router.get("/pricing")
@@ -2423,6 +2623,15 @@ async def get_pricing_settings(session: Session = Depends(get_session)):
     """Public catalog; product metadata comes from PLANS and prices from admin settings."""
     settings_rows = session.exec(select(PricingSettings)).all()
     saved = {row.plan_id: row for row in settings_rows}
+    disabled_rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.startswith("plan_temporarily_disabled:"))
+    ).all()
+    disabled_plans = {
+        row.key[len("plan_temporarily_disabled:"):]: (
+            row.value is not None and row.value.strip().lower() in {"true", "1", "on", "yes"}
+        )
+        for row in disabled_rows
+    }
     result = {}
     for plan_id, plan in PLANS.items():
         if plan_id == "free" or plan.get("is_bundle"):
@@ -2443,6 +2652,7 @@ async def get_pricing_settings(session: Session = Depends(get_session)):
             "popular": bool(row.popular) if row is not None else False,
             "requires_base_subscription": bool(plan.get("requires_base_subscription", False)),
             "is_addon": bool(plan.get("is_addon", False)),
+            "temporarily_disabled": bool(disabled_plans.get(plan_id, False)),
         }
     return result
 
@@ -2454,6 +2664,7 @@ class PricingUpdateItem(BaseModel):
     old_price: int
     discount: int
     popular: bool
+    temporarily_disabled: bool = False
 
 
 @router.post("/pricing/update")
@@ -2495,6 +2706,25 @@ async def update_pricing_settings(
                     popular=item.popular,
                 )
             )
+        disable_key = f"plan_temporarily_disabled:{item.plan_id}"
+        disable_val = "true" if item.temporarily_disabled else "false"
+        disable_row = session.exec(
+            select(SiteSetting).where(SiteSetting.key == disable_key)
+        ).first()
+        if disable_row is None:
+            session.add(
+                SiteSetting(
+                    key=disable_key,
+                    value=disable_val,
+                    updated_by=admin.phone,
+                    updated_at=datetime.now(timezone.utc),
+                )
+            )
+        else:
+            disable_row.value = disable_val
+            disable_row.updated_by = admin.phone
+            disable_row.updated_at = datetime.now(timezone.utc)
+            session.add(disable_row)
     session.commit()
     return {"ok": True, "message": "قیمت‌ها با موفقیت به‌روزرسانی شدند"}
 
@@ -2525,6 +2755,468 @@ async def update_trading_bot_sales_status(
     session.add(row)
     session.commit()
     return {"ok": True, "enabled": body.enabled}
+
+
+
+
+def _safe_bot_diagnostic_value(value, *, depth: int = 0):
+    """Bound and redact event payloads before exposing admin diagnostic exports."""
+    if depth > 5:
+        return "[depth-limited]"
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in list(value.items())[:80]:
+            name = str(key)
+            lowered = name.lower()
+            if any(part in lowered for part in ("secret", "token", "password", "private_key", "credential", "api_key", "user_id")):
+                continue
+            cleaned[name[:80]] = _safe_bot_diagnostic_value(item, depth=depth + 1)
+        return cleaned
+    if isinstance(value, list):
+        return [_safe_bot_diagnostic_value(item, depth=depth + 1) for item in value[:100]]
+    if isinstance(value, str):
+        return value[:1000]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return str(value)[:300]
+
+
+def _paper_position_diagnostic_state(raw_state: str) -> dict:
+    """Expose only the deterministic paper-position fields needed for debugging."""
+    try:
+        state = json.loads(raw_state or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {"state_parse_error": True}
+    if not isinstance(state, dict):
+        return {"state_parse_error": True}
+    allowed = (
+        "side", "entry_price", "quantity", "remaining_quantity", "stop_loss",
+        "take_profits", "entry_fee_remaining", "realized_gross_pnl",
+        "realized_fees", "renewal_fees", "executed_take_profits",
+        "margin_usdt", "initial_margin_usdt", "leverage", "risk_profile",
+        "move_stop_to_breakeven_after_tp1", "breakeven_activated",
+        "cost_profile_snapshot", "last_candle_closed_at",
+    )
+    return {
+        key: _safe_bot_diagnostic_value(state[key])
+        for key in allowed if key in state
+    }
+
+
+def _diagnostic_decimal(value) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return Decimal("0")
+    return number if number.is_finite() else Decimal("0")
+
+
+_PAPER_WORKER_DIAGNOSTIC_JOBS = {
+    "trading_bot_paper_position_manager": ("مدیریت موقعیت‌های باز", 180),
+    "trading_bot_paper_quote_exit_manager": ("پایش لحظه‌ای حد سود و ضرر", 30),
+    "trading_bot_paper_auto_entry": ("ورود خودکار دمو", 900),
+    "trading_bot_opportunity_scanner": ("بررسی فرصت‌ها", 1800),
+}
+
+
+def _paper_worker_runtime_status(now: datetime) -> dict:
+    """Read the shared Scheduler heartbeat and per-job completion timestamps."""
+    status_path = BASE_DIR / "data" / "scheduler_status.json"
+    try:
+        payload = json.loads(status_path.read_text(encoding="utf-8"))
+        heartbeat = datetime.fromisoformat(payload["heartbeat_at"])
+        if heartbeat.tzinfo is None:
+            heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+        heartbeat_age = max(0, int((now - heartbeat.astimezone(timezone.utc)).total_seconds()))
+        scheduler_status = {"status": "healthy" if heartbeat_age <= 180 else "stale", "heartbeat_at": heartbeat.isoformat(), "age_seconds": heartbeat_age}
+        scheduled_ids = {str(item.get("id")) for item in payload.get("jobs", []) if isinstance(item, dict) and item.get("id")}
+        recorded_workers = payload.get("worker_jobs")
+        if not isinstance(recorded_workers, dict):
+            recorded_workers = {}
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        scheduler_status = {"status": "unknown", "heartbeat_at": None, "age_seconds": None}
+        scheduled_ids = set()
+        recorded_workers = {}
+
+    workers = {}
+    for job_id, (label, stale_after_seconds) in _PAPER_WORKER_DIAGNOSTIC_JOBS.items():
+        recorded = recorded_workers.get(job_id)
+        if not isinstance(recorded, dict):
+            recorded = {}
+        enabled = job_id in scheduled_ids and recorded.get("enabled") is not False
+        last_completed_at = recorded.get("last_completed_at")
+        last_age_seconds = None
+        if isinstance(last_completed_at, str):
+            try:
+                completed = datetime.fromisoformat(last_completed_at)
+                if completed.tzinfo is None:
+                    completed = completed.replace(tzinfo=timezone.utc)
+                last_age_seconds = max(0, int((now - completed.astimezone(timezone.utc)).total_seconds()))
+            except ValueError:
+                last_age_seconds = None
+        if scheduler_status["status"] == "unknown":
+            status = "unknown"
+        elif not enabled:
+            status = "disabled"
+        elif last_age_seconds is None:
+            status = "waiting"
+        elif recorded.get("last_status") == "error":
+            status = "error"
+        elif last_age_seconds > stale_after_seconds:
+            status = "stale"
+        else:
+            status = "healthy"
+        raw_cycle_stats = recorded.get("last_cycle_stats")
+        cycle_stats = None
+        if isinstance(raw_cycle_stats, dict):
+            cycle_stats = {}
+            for key in (
+                "sessions_seen", "positions_seen", "processed", "skipped",
+                "skip_no_new_closed_candles", "duplicates", "expired_positions",
+                "positions_closed", "take_profit_fills", "blocked_cost_profile",
+                "daily_baseline_errors", "errors", "ambiguous_intrabar",
+                "fills", "closed_positions", "partial_stops", "partial_take_profits",
+                "stale_quotes", "stale_trades", "ambiguous", "blocked_depth",
+                "stop_latches", "active_symbols", "subscribed_symbols",
+                "symbol_universe_overflow",
+            ):
+                try:
+                    cycle_stats[key] = max(0, min(1_000_000, int(raw_cycle_stats.get(key) or 0)))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+        workers[job_id] = {
+            "label": label, "enabled": enabled, "status": status,
+            "last_completed_at": last_completed_at, "age_seconds": last_age_seconds,
+            "interval_seconds": recorded.get("interval_seconds"),
+            "last_error": recorded.get("last_error"),
+            "last_cycle_at": recorded.get("last_cycle_at"),
+            "last_cycle_status": recorded.get("last_cycle_status"),
+            "last_cycle_stats": cycle_stats,
+        }
+    return {"scheduler": scheduler_status, "workers": workers}
+
+@router.get("/trading-bot/diagnostics")
+def get_trading_bot_diagnostics(
+    hours: int = 24,
+    limit: int = 200,
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Return a bounded, secret-redacted, AI-friendly operational report for paper bot."""
+    hours = max(1, min(int(hours), 168))
+    limit = max(10, min(int(limit), 500))
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(hours=hours)
+
+    sessions = session.exec(
+        select(TradingBotPaperSession)
+        .where(
+            (TradingBotPaperSession.status == "active")
+            | (TradingBotPaperSession.updated_at >= since)
+        )
+        .order_by(TradingBotPaperSession.updated_at.desc())
+        .limit(limit)
+    ).all()
+    user_ids = sorted({row.user_id for row in sessions})
+    events = session.exec(
+        select(TradingBotPaperEvent)
+        .where(TradingBotPaperEvent.created_at >= since)
+        .order_by(TradingBotPaperEvent.created_at.desc())
+        .limit(limit)
+    ).all()
+    positions = session.exec(
+        select(TradingBotPaperPosition)
+        .where(TradingBotPaperPosition.status == "open")
+        .order_by(TradingBotPaperPosition.updated_at.desc())
+        .limit(limit)
+    ).all()
+    closed_positions = session.exec(
+        select(TradingBotPaperPosition)
+        .where(
+            TradingBotPaperPosition.status == "closed",
+            TradingBotPaperPosition.closed_at >= since,
+        )
+        .order_by(TradingBotPaperPosition.closed_at.desc())
+        .limit(limit)
+    ).all()
+    fills = session.exec(
+        select(TradingBotPaperFill)
+        .where(TradingBotPaperFill.created_at >= since)
+        .order_by(TradingBotPaperFill.created_at.desc())
+        .limit(limit)
+    ).all()
+
+    event_counts = session.exec(
+        select(TradingBotPaperEvent.event_type, func.count(TradingBotPaperEvent.id))
+        .where(TradingBotPaperEvent.created_at >= since)
+        .group_by(TradingBotPaperEvent.event_type)
+    ).all()
+    user_event_counts = session.exec(
+        select(
+            TradingBotPaperEvent.user_id,
+            TradingBotPaperEvent.event_type,
+            func.count(TradingBotPaperEvent.id),
+        )
+        .where(TradingBotPaperEvent.created_at >= since)
+        .group_by(TradingBotPaperEvent.user_id, TradingBotPaperEvent.event_type)
+    ).all()
+    user_open_counts = session.exec(
+        select(TradingBotPaperPosition.user_id, func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "open")
+        .group_by(TradingBotPaperPosition.user_id)
+    ).all()
+    user_active_session_counts = session.exec(
+        select(TradingBotPaperSession.user_id, func.count(TradingBotPaperSession.id))
+        .where(TradingBotPaperSession.status == "active")
+        .group_by(TradingBotPaperSession.user_id)
+    ).all()
+    user_closed_counts = session.exec(
+        select(TradingBotPaperPosition.user_id, func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "closed", TradingBotPaperPosition.closed_at >= since)
+        .group_by(TradingBotPaperPosition.user_id)
+    ).all()
+    user_fill_counts = session.exec(
+        select(TradingBotPaperFill.user_id, func.count(TradingBotPaperFill.id))
+        .where(TradingBotPaperFill.created_at >= since)
+        .group_by(TradingBotPaperFill.user_id)
+    ).all()
+    fill_count = session.exec(
+        select(func.count(TradingBotPaperFill.id))
+        .where(TradingBotPaperFill.created_at >= since)
+    ).one()
+    cost_event_count = session.exec(
+        select(func.count(TradingBotPaperCostEvent.id))
+        .where(TradingBotPaperCostEvent.created_at >= since)
+    ).one()
+
+    active_session_count = session.exec(
+        select(func.count(TradingBotPaperSession.id))
+        .where(TradingBotPaperSession.status == "active")
+    ).one()
+    open_position_count = session.exec(
+        select(func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "open")
+    ).one()
+    closed_position_count = session.exec(
+        select(func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "closed", TradingBotPaperPosition.closed_at >= since)
+    ).one()
+
+    per_user = {}
+    for user_id, event_type, count in user_event_counts:
+        item = per_user.setdefault(int(user_id), {
+            "user_id": int(user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        item["events"] += int(count)
+        if event_type == "worker_error":
+            item["worker_errors"] += int(count)
+        elif event_type == "worker_blocked":
+            item["worker_blocked"] += int(count)
+        elif event_type == "paper_entry_rejected":
+            item["entry_rejections"] += int(count)
+        elif event_type == "opportunity_scan":
+            item["opportunity_scans"] += int(count)
+    for user_id, count in user_open_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["open_positions"] = int(count)
+    for user_id, count in user_active_session_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["active_sessions"] = int(count)
+    for user_id, count in user_closed_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["closed_positions"] = int(count)
+    for user_id, count in user_fill_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["fills"] = int(count)
+    for row in sessions:
+        item = per_user.setdefault(int(row.user_id), {
+            "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        item["realized_pnl_usdt"] = item.get("realized_pnl_usdt", Decimal("0")) + _diagnostic_decimal(row.realized_pnl)
+        item["unrealized_pnl_usdt"] = item.get("unrealized_pnl_usdt", Decimal("0")) + _diagnostic_decimal(row.unrealized_pnl)
+
+    gross_realized_pnl_total = Decimal("0")
+    net_realized_pnl_total = Decimal("0")
+    for row in [*positions, *closed_positions]:
+        item = per_user.setdefault(int(row.user_id), {
+            "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        state = _paper_position_diagnostic_state(row.state_json)
+        gross_realized = _diagnostic_decimal(state.get("realized_gross_pnl"))
+        net_realized = _diagnostic_decimal(row.realized_pnl)
+        gross_realized_pnl_total += gross_realized
+        net_realized_pnl_total += net_realized
+        item["gross_realized_pnl_usdt"] = item.get("gross_realized_pnl_usdt", Decimal("0")) + gross_realized
+        item["net_realized_pnl_usdt"] = item.get("net_realized_pnl_usdt", Decimal("0")) + net_realized
+
+    simulated_fill_fees_total = Decimal("0")
+    simulated_fill_slippage_total = Decimal("0")
+    for row in fills:
+        item = per_user.setdefault(int(row.user_id), {
+            "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        fee = _diagnostic_decimal(row.fee)
+        slippage = _diagnostic_decimal(row.slippage)
+        simulated_fill_fees_total += fee
+        simulated_fill_slippage_total += slippage
+        item["simulated_fill_fees_usdt"] = item.get("simulated_fill_fees_usdt", Decimal("0")) + fee
+        item["simulated_fill_slippage_usdt"] = item.get("simulated_fill_slippage_usdt", Decimal("0")) + slippage
+
+    for item in per_user.values():
+        item.setdefault("open_positions", 0)
+        item.setdefault("active_sessions", 0)
+        item.setdefault("closed_positions", 0)
+        item.setdefault("fills", 0)
+        item.setdefault("opportunity_scans", 0)
+        item.setdefault("gross_realized_pnl_usdt", Decimal("0"))
+        item.setdefault("net_realized_pnl_usdt", Decimal("0"))
+        item.setdefault("simulated_fill_fees_usdt", Decimal("0"))
+        item.setdefault("simulated_fill_slippage_usdt", Decimal("0"))
+        item["realized_pnl_usdt"] = format(item.get("realized_pnl_usdt", Decimal("0")), "f")
+        item["unrealized_pnl_usdt"] = format(item.get("unrealized_pnl_usdt", Decimal("0")), "f")
+        item["gross_realized_pnl_usdt"] = format(item["gross_realized_pnl_usdt"], "f")
+        item["net_realized_pnl_usdt"] = format(item["net_realized_pnl_usdt"], "f")
+        item["simulated_fill_fees_usdt"] = format(item["simulated_fill_fees_usdt"], "f")
+        item["simulated_fill_slippage_usdt"] = format(item["simulated_fill_slippage_usdt"], "f")
+    diagnostic_user_ids = sorted(per_user)
+    diagnostic_users = session.exec(
+        select(User).where(User.id.in_(diagnostic_user_ids))
+    ).all() if diagnostic_user_ids else []
+    user_number_by_id = {
+        int(row.id): str(row.phone or "").strip() or "ثبت‌نشده"
+        for row in diagnostic_users
+    }
+    for user_id, item in per_user.items():
+        item["user_number"] = user_number_by_id.get(int(user_id), "ثبت‌نشده")
+    user_summaries = sorted(({key: value for key, value in item.items() if key != "user_id"} for item in per_user.values()), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
+
+    event_rows = []
+    for row in events:
+        try:
+            payload = json.loads(row.payload_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {"payload_parse_error": True}
+        event_rows.append({
+            "event_id": row.id,
+            "event_key": row.event_key,
+            "event_type": row.event_type,
+            "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
+            "session_id": row.session_id,
+            "position_id": row.position_id,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "payload": _safe_bot_diagnostic_value(payload),
+        })
+
+    session_rows = []
+    for row in sessions:
+        try:
+            config = json.loads(row.config_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            config = {}
+        safe_config = {}
+        if isinstance(config, dict):
+            for key in ("risk_settings", "opportunity_preferences", "paper_execution_costs", "paper_auto_entry_enabled", "mode", "selected_account_mode"):
+                if key in config:
+                    safe_config[key] = _safe_bot_diagnostic_value(config[key])
+        session_rows.append({
+            "session_id": row.id,
+            "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
+            "provider": row.provider,
+            "status": row.status,
+            "initial_equity": row.initial_equity,
+            "current_equity": row.current_equity,
+            "realized_pnl": row.realized_pnl,
+            "unrealized_pnl": row.unrealized_pnl,
+            "started_at": row.started_at.isoformat() if row.started_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "config": safe_config,
+        })
+
+    closed_position_rows = [{
+        "position_id": row.id,
+        "session_id": row.session_id,
+        "symbol": row.symbol,
+        "timeframe": row.timeframe,
+        "side": row.side,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "net_equity_pnl": row.net_equity_pnl,
+        "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+        "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "state": _paper_position_diagnostic_state(row.state_json),
+    } for row in closed_positions]
+
+    fill_rows = [{
+        "fill_id": row.id,
+        "session_id": row.session_id,
+        "position_id": row.position_id,
+        "reason": row.reason,
+        "price": row.price,
+        "quantity": row.quantity,
+        "fee": row.fee,
+        "slippage": row.slippage,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    } for row in fills]
+
+    position_rows = [{
+        "position_id": row.id,
+        "session_id": row.session_id,
+        "symbol": row.symbol,
+        "timeframe": row.timeframe,
+        "side": row.side,
+        "status": row.status,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "net_equity_pnl": row.net_equity_pnl,
+        "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "state": _paper_position_diagnostic_state(row.state_json),
+    } for row in positions]
+
+    return {
+        "ok": True,
+        "diagnostic_schema_version": 1,
+        "generated_at": now.isoformat(),
+        "window_hours": hours,
+        "worker_status": _paper_worker_runtime_status(now),
+        "truncated": any(len(rows) >= limit for rows in (events, sessions, positions, closed_positions, fills)),
+        "summary": {
+            "active_sessions": int(active_session_count or 0),
+            "open_positions": int(open_position_count or 0),
+            "closed_positions_in_window": int(closed_position_count or 0),
+            "users_in_recent_sessions": len(user_ids),
+            "events_in_window_returned": len(event_rows),
+            "fills_in_window": int(fill_count or 0),
+            "cost_events_in_window": int(cost_event_count or 0),
+            "worker_errors": sum(int(count) for event_type, count in event_counts if event_type == "worker_error"),
+            "worker_blocked": sum(int(count) for event_type, count in event_counts if event_type == "worker_blocked"),
+            "opportunity_scans": sum(int(count) for event_type, count in event_counts if event_type == "opportunity_scan"),
+            "entry_rejections": sum(int(count) for event_type, count in event_counts if event_type == "paper_entry_rejected"),
+            "gross_realized_pnl_usdt": format(gross_realized_pnl_total, "f"),
+            "session_realized_pnl_usdt": format(sum((_diagnostic_decimal(row.realized_pnl) for row in sessions), Decimal("0")), "f"),
+            "net_realized_pnl_usdt": format(net_realized_pnl_total, "f"),
+            "session_unrealized_pnl_usdt": format(sum((_diagnostic_decimal(row.unrealized_pnl) for row in sessions), Decimal("0")), "f"),
+            "net_unrealized_pnl_usdt": format(sum((_diagnostic_decimal(row.unrealized_pnl) for row in sessions), Decimal("0")), "f"),
+            "simulated_fill_fees_usdt": format(simulated_fill_fees_total, "f"),
+            "simulated_fill_slippage_usdt": format(simulated_fill_slippage_total, "f"),
+            "events_by_type": {str(event_type): int(count) for event_type, count in event_counts},
+        },
+        "sessions": session_rows,
+        "user_summaries": user_summaries,
+        "open_positions": position_rows,
+        "recent_closed_positions": closed_position_rows,
+        "fills": fill_rows,
+        "events": event_rows,
+        "security": {
+            "live_orders_enabled": False,
+            "withdrawals_enabled": False,
+            "credentials_included": False,
+            "personal_contact_data_included": True,
+            "user_numbers_included": True,
+            "internal_user_ids_exposed": False,
+            "payloads_redacted": True,
+        },
+    }
 
 
 @router.delete("/site-stats/override/{key}")

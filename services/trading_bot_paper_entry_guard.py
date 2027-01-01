@@ -52,6 +52,8 @@ def evaluate_paper_entry_guard(
     market_data_fresh: bool,
     market_enabled: bool,
     kill_switch_active: bool = False,
+    max_allowed_concurrent_positions: int = 5,
+    max_allowed_daily_trades: int = 20,
 ) -> dict[str, Any]:
     """Evaluate every known pre-entry limit; missing daily baseline blocks safely."""
     if not isinstance(settings, dict):
@@ -61,13 +63,14 @@ def evaluate_paper_entry_guard(
     allocation = _number(settings.get("allocation_usdt"), "allocation_usdt", positive=True)
     margin_cap = _number(settings.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
     daily_limit = _number(settings.get("max_daily_loss_pct"), "max_daily_loss_pct", positive=True)
+    risk_per_trade_pct = _number(settings.get("risk_per_trade_pct", "1"), "risk_per_trade_pct", positive=True)
     requested = _number(requested_margin, "requested_margin", positive=True)
     committed = _number(committed_margin, "committed_margin")
     leverage = _number(requested_leverage, "requested_leverage", positive=True)
     max_leverage = _number(settings.get("max_leverage"), "max_leverage", positive=True)
 
-    max_positions = _strict_count(settings.get("max_concurrent_positions"), "max_concurrent_positions", minimum=1, maximum=5)
-    max_trades = _strict_count(settings.get("max_daily_trades"), "max_daily_trades", minimum=1, maximum=20)
+    max_positions = _strict_count(settings.get("max_concurrent_positions"), "max_concurrent_positions", minimum=1, maximum=max(1, min(int(max_allowed_concurrent_positions), 10)))
+    max_trades = _strict_count(settings.get("max_daily_trades"), "max_daily_trades", minimum=1, maximum=max(1, min(int(max_allowed_daily_trades), 20)))
     positions = _strict_count(open_positions, "open_positions", minimum=0, maximum=1000000)
     trades = _strict_count(trades_today, "trades_today", minimum=0, maximum=1000000)
     if committed < ZERO:
@@ -78,13 +81,15 @@ def evaluate_paper_entry_guard(
         margin_cap > allocation
         or daily_limit < Decimal("0.5")
         or daily_limit > Decimal("10")
-        or max_leverage != max_leverage.to_integral_value()
+        or max_leverage * Decimal("2") != (max_leverage * Decimal("2")).to_integral_value()
         or max_leverage > Decimal("10")
+        or not Decimal("0.1") <= risk_per_trade_pct <= Decimal("2")
+        or risk_per_trade_pct * Decimal(max_positions) > daily_limit
     ):
         raise PaperEntryGuardError("invalid_risk_settings")
-    if leverage != leverage.to_integral_value() or leverage > Decimal("10"):
+    if leverage * Decimal("2") != (leverage * Decimal("2")).to_integral_value() or not Decimal("1") <= leverage <= Decimal("10"):
         raise PaperEntryGuardError("invalid_requested_leverage")
-    if leverage > Decimal("5") and (
+    if leverage > Decimal("5.5") and (
         settings.get("risk_profile") != "high_leverage"
         or settings.get("risk_acknowledged") is not True
     ):
@@ -113,7 +118,17 @@ def evaluate_paper_entry_guard(
     else:
         daily_start = _number(daily_start_equity, "daily_start_equity", positive=True)
         daily_loss_pct = max(ZERO, (daily_start - current) / daily_start * Decimal("100"))
-        add("daily_loss_limit", daily_loss_pct < daily_limit, "daily_loss_limit_reached")
+        # Reserve one full per-trade risk budget for every currently open
+        # position plus the proposed entry. This intentionally conservative
+        # projection prevents realized/intraday drawdown from consuming the
+        # same daily-loss budget already reserved for open exposure.
+        projected_open_risk_pct = risk_per_trade_pct * Decimal(positions + 1)
+        projected_daily_risk_pct = daily_loss_pct + projected_open_risk_pct
+        add(
+            "daily_loss_limit",
+            daily_loss_pct < daily_limit and projected_daily_risk_pct <= daily_limit,
+            "daily_loss_limit_reached",
+        )
 
     blocked = [item["reason"] for item in checks if not item["passed"]]
     return {

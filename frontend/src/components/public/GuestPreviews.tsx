@@ -14,23 +14,46 @@ const accessMessage = (label: string) =>
 
 export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const { ticker, tickerName, source, timeframe, marketType, riskProfile } = useAppStore();
-  const { quote, status } = useWebSocket();
+  const { quote } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
-  const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
-  const previousPriceRef = useRef<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [priceFlash, setPriceFlash] = useState<{ key: string; direction: "up" | "down" } | null>(null);
+  const previousPriceRef = useRef<{ key: string; price: number } | null>(null);
+  const quoteKey = `${source}:${ticker}`;
 
   useEffect(() => {
-    const nextPrice = currentQuote?.price;
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const quoteAgeMs = typeof currentQuote?.updated_at === "number"
+    ? now - currentQuote.updated_at * 1000
+    : Number.POSITIVE_INFINITY;
+  const quoteIsFresh =
+    currentQuote !== null &&
+    currentQuote.is_stale !== true &&
+    quoteAgeMs >= -5_000 &&
+    quoteAgeMs <= 10_000;
+  const quoteCanBeDisplayed =
+    currentQuote !== null &&
+    Number.isFinite(currentQuote.price) &&
+    currentQuote.price > 0 &&
+    quoteAgeMs >= -5_000 &&
+    quoteAgeMs <= 60_000;
+  const displayQuotePrice = quoteCanBeDisplayed ? currentQuote.price : null;
+
+  useEffect(() => {
+    const nextPrice = quoteIsFresh ? currentQuote?.price : null;
     if (typeof nextPrice !== "number" || !Number.isFinite(nextPrice) || nextPrice <= 0) return;
 
-    const previousPrice = previousPriceRef.current;
-    previousPriceRef.current = nextPrice;
-    if (previousPrice == null || previousPrice === nextPrice) return;
+    const previous = previousPriceRef.current;
+    previousPriceRef.current = { key: quoteKey, price: nextPrice };
+    if (!previous || previous.key !== quoteKey || previous.price === nextPrice) return;
 
-    setPriceFlash(nextPrice > previousPrice ? "up" : "down");
+    setPriceFlash({ key: quoteKey, direction: nextPrice > previous.price ? "up" : "down" });
     const timeout = window.setTimeout(() => setPriceFlash(null), 400);
     return () => window.clearTimeout(timeout);
-  }, [currentQuote?.price]);
+  }, [currentQuote?.price, quoteIsFresh, quoteKey]);
 
   return (
     <section className="relative z-10 flex min-h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl sm:min-h-[400px]">
@@ -39,7 +62,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
           <CryptoIcon ticker={ticker} size="sm" />
           <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight text-white sm:text-sm">{tickerName || ticker}</p>
         </div>
-        <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">قیمت زنده</span>
+        <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">{quoteIsFresh ? "قیمت زنده" : displayQuotePrice ? "آخرین قیمت" : "قیمت ناموجود"}</span>
       </div>
 
       <div className="mt-0.5 flex shrink-0 flex-wrap items-center gap-1.5 px-2 text-[10px] text-slate-500">
@@ -54,11 +77,11 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
         <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 py-2">
           <div className="flex min-w-0 items-center justify-between gap-1.5">
             <div className="w-[54px] min-w-0 shrink-0 sm:w-auto sm:min-w-[58px]">
-              <span className="block text-[9px] text-slate-500">قیمت زنده</span>
-              <span className="mt-1 block text-[9px] text-slate-600">بازار آنلاین</span>
+              <span className="block text-[9px] text-slate-500">{quoteIsFresh ? "قیمت زنده" : displayQuotePrice ? "آخرین قیمت" : "قیمت ناموجود"}</span>
+              <span className="mt-1 block text-[9px] text-slate-600">{quoteIsFresh ? "بازار آنلاین" : "به‌روزرسانی موقتاً متوقف است"}</span>
             </div>
-            <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
-              {currentQuote ? formatNumber(currentQuote.price) : "—"}
+            <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash?.key === quoteKey && priceFlash.direction === "up" ? "text-green-500" : priceFlash?.key === quoteKey && priceFlash.direction === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
+              {displayQuotePrice ? formatNumber(displayQuotePrice) : "—"}
             </p>
             <div className="w-[62px] min-w-0 shrink-0 text-center sm:w-auto sm:min-w-[66px]">
               <span className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-500">

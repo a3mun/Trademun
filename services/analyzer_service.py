@@ -10,6 +10,8 @@ services/analyzer_service.py
 """
 
 import logging
+
+from sqlalchemy.exc import SQLAlchemyError
 import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
@@ -23,8 +25,9 @@ from core.analyzer import (
     build_analysis_paragraph,
     build_checklist_weighted,
     compute_fear_greed,
+    _confidence_tier,
 )
-from core.contracts import TF_NAMES, get_signal_timeout
+from core.contracts import Signal as SigEnum, TF_NAMES, get_signal_timeout
 
 from services.cache import (
     analysis_cache,
@@ -34,7 +37,6 @@ from services.cache import (
 )
 from services.data_service import fetch_ohlcv, fetch_quote
 from core.data_fetcher import get_data_source
-from core.strategies import get_strategy  # 🔴 فاز ۱۴.۷.۳ — TF filter
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +70,7 @@ def _apply_tabdeal_signal_guard(
         # Tabdeal's own live quote is fetched by /analyze/quote; never
         # substitute the fallback exchange's candle close as Tabdeal price.
         "price": 0.0,
+        "signal_entry_price": None,
         "close_series": [],
         "orderbook": None,
         "signal": "",
@@ -160,6 +163,16 @@ def _is_iranian(ticker: str) -> bool:
     return not ticker[0].isascii()
 
 
+def _has_fresh_tsetmc_trade(live: Optional[dict]) -> bool:
+    """Only inject an actual, recent TSETMC trade into analysis/live-price fields."""
+    return (
+        isinstance(live, dict)
+        and bool(live.get("price"))
+        and live.get("is_stale") is not True
+        and live.get("price_type", "last_trade") == "last_trade"
+    )
+
+
 def _resolve_live_price(ticker: str, source: str, fallback: float) -> float:
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
     if not (source == "tsetmc" or is_iranian_stock):
@@ -168,7 +181,7 @@ def _resolve_live_price(ticker: str, source: str, fallback: float) -> float:
         from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
         live = fetch_tsetmc_live_quote(ticker)
-        if live and live.get("price"):
+        if _has_fresh_tsetmc_trade(live):
             return float(live["price"])
     except Exception:
         pass
@@ -212,10 +225,10 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
     fallback_min = int(fallback_td.total_seconds() / 60)
 
     try:
-        price = float(result.get("price") or 0)
+        price = float(result.get("signal_entry_price") or result.get("price") or 0)
         atr = float(result.get("atr") or 0)
         sl_tp = result.get("sl_tp") or {}
-        tp = float(sl_tp.get("tp") or 0)
+        tp = float(sl_tp.get("tp") or result.get("tp") or 0)
 
         if price <= 0 or atr <= 0 or tp <= 0:
             return fallback_min
@@ -248,6 +261,7 @@ def _refresh_live_fields(
     df,
     live_quote: Optional[dict] = None,
     live_quote_checked: bool = False,
+    include_extras: bool = True,
 ) -> dict:
     try:
         if df is None or df.empty:
@@ -265,7 +279,7 @@ def _refresh_live_fields(
                     from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
                     live = fetch_tsetmc_live_quote(ticker_for_quote)
-                if live and live.get("price"):
+                if _has_fresh_tsetmc_trade(live):
                     fresh_price = float(live["price"])
                 else:
                     fresh_price = float(df["close"].iloc[-1])
@@ -284,43 +298,43 @@ def _refresh_live_fields(
     except Exception as e:
         logger.warning(f"[Analyzer] _refresh: {e!r}")
 
-    try:
-        from core.contracts import get_fee_rate as _gfr
+    if include_extras:
+        try:
+            from core.contracts import get_fee_rate as _gfr
 
-        _fee = cached.get("fee_pct")
-        if _fee is None:
-            _mt = cached.get("market_type", "spot")
-            _fee = (
-                _gfr(
-                    cached.get("source_used") or cached.get("source") or "nobitex",
-                    market_type=_mt,
-                    ticker=cached.get("ticker", ""),
+            _fee = cached.get("fee_pct")
+            if _fee is None:
+                _mt = cached.get("market_type", "spot")
+                _fee = (
+                    _gfr(
+                        cached.get("source_used") or cached.get("source") or "nobitex",
+                        market_type=_mt,
+                        ticker=cached.get("ticker", ""),
+                    )
+                    * 100
                 )
-                * 100
+            out["fundamental_lines"] = _build_fundamental_context(
+                df=df,
+                r_main=cached,
+                ticker=cached.get("ticker", ""),
+                is_iranian=_is_iranian(cached.get("ticker", "")),
+                unit="تومان",
+                fee_pct=_fee,
             )
-        out["fundamental_lines"] = _build_fundamental_context(
-            df=df,
-            r_main=cached,
-            ticker=cached.get("ticker", ""),
-            is_iranian=_is_iranian(cached.get("ticker", "")),
-            unit="تومان",
-            fee_pct=_fee,
-        )
-    except Exception as e:
-        logger.warning(f"[Analyzer] _refresh fundamental: {e!r}")
+        except Exception as e:
+            logger.warning("[Analyzer] _refresh fundamental: %s", type(e).__name__)
 
-    try:
-        out["ai_export"] = _build_ai_export(
-            ticker=cached.get("ticker", ""),
-            name=cached.get("name", ""),
-            tf_name=cached.get("timeframe", "۵ دقیقه"),
-            analysis=out,
-            tfs_data=None,
-            df=df,
-        )
-    except Exception as e:
-        logger.warning(f"[Analyzer] _refresh ai_export: {e!r}")
-
+        try:
+            out["ai_export"] = _build_ai_export(
+                ticker=cached.get("ticker", ""),
+                name=cached.get("name", ""),
+                tf_name=cached.get("timeframe", "۵ دقیقه"),
+                analysis=out,
+                tfs_data=None,
+                df=df,
+            )
+        except Exception as e:
+            logger.warning("[Analyzer] _refresh ai_export: %s", type(e).__name__)
     return out
 
 
@@ -368,11 +382,23 @@ def _record_signal_safe(
             market_type=market_type,
         )
 
+        execution_cost_metadata = output.get("execution_cost")
+        execution_cost_metadata = (
+            dict(execution_cost_metadata)
+            if isinstance(execution_cost_metadata, dict)
+            else {}
+        )
+        execution_cost_metadata["entry_price_basis"] = "analysis_reference"
+
         record_signal(
             ticker=ticker,
             name=ticker_name or ticker,
             signal=output.get("signal", ""),
-            price=output.get("price", 0),
+            price=(
+                output.get("signal_entry_price")
+                if output.get("signal_entry_price") is not None
+                else output.get("price", 0)
+            ),
             tf_name=tf_name,
             source=source,
             market_type=market_type,
@@ -396,7 +422,7 @@ def _record_signal_safe(
             is_worthwhile=output.get("is_worthwhile"),
             timeframe_viable=output.get("timeframe_viable"),
             rr_decay_pct=output.get("rr_decay_pct"),
-            execution_cost=output.get("execution_cost"),
+            execution_cost=execution_cost_metadata,
             orderbook_available=bool(output.get("orderbook")),
             trade_side_irt=_is_irt,
             trend_predicted_at_entry=output.get("trend_predicted_at_entry", "flat"),
@@ -496,7 +522,7 @@ def _analyze_impl(
             from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
             live_quote = fetch_tsetmc_live_quote(ticker)
-            if live_quote and live_quote.get("price"):
+            if _has_fresh_tsetmc_trade(live_quote):
                 live_price = float(live_quote["price"])
                 if not df.empty:
                     df.iloc[-1, df.columns.get_loc("close")] = live_price
@@ -513,7 +539,7 @@ def _analyze_impl(
     fingerprint = _make_versioned_fingerprint(df, tf_name) if use_cache else ""
     cache_key = _make_cache_key(
         ticker, source, tf_name, market_type, risk_profile, strategy
-    )
+    ) + f":extras:{int(bool(include_extras))}"
     fp_key = f"{cache_key}:fp"
 
     if use_cache:
@@ -535,6 +561,7 @@ def _analyze_impl(
                 df,
                 live_quote=live_quote,
                 live_quote_checked=live_quote_checked,
+                include_extras=include_extras,
             )
             out["source_used"] = data_source
             out["is_fallback"] = data_source != source
@@ -625,6 +652,10 @@ def _analyze_impl(
         "market_type": market_type,
         "risk_profile": risk_profile,
         "strategy": strategy,
+        # SL/TP and R:R are calculated from result["price"]. Keep that
+        # reference separate from the refreshed live display quote so signal
+        # history never records a different entry basis than its trade plan.
+        "signal_entry_price": result.get("price"),
         "price": _resolve_live_price(ticker, data_source, result.get("price", 0.0)),
         "signal": result.get("signal", "خنثی"),
         "direction": result.get("direction", "neutral"),
@@ -645,7 +676,10 @@ def _analyze_impl(
         "tp_levels": result.get("tp_levels"),
         "rr_gross": sl_tp.get("rr_gross"),
         "rr_net": sl_tp.get("rr_net"),
+        # fee_pct is retained for compatibility; it may include modeled
+        # spread/slippage in addition to the round-trip exchange fee.
         "fee_pct": sl_tp.get("fee_pct"),
+        "round_trip_cost_pct": sl_tp.get("round_trip_cost_pct", sl_tp.get("fee_pct")),
         "fee_ratio": sl_tp.get("fee_ratio"),
         "breakeven_pct": sl_tp.get("breakeven_pct"),
         "is_worthwhile": sl_tp.get("is_worthwhile"),
@@ -682,6 +716,8 @@ def _analyze_impl(
         "fundamental_lines": result.get("fundamental_lines") or [],
         "multi_tf_info": result.get("multi_tf_info", ""),
         "multi_tf_ok": result.get("multi_tf_ok", True),
+        "allow_short": result.get("allow_short", True),
+        "is_boring_market": result.get("is_boring_market", False),
         "neutral_explain": result.get("neutral_explain", {}),
         "deep_analysis": "",
         "checklist": {},
@@ -764,8 +800,7 @@ def _analyze_impl(
 
     if use_cache:
         ttl = get_ttl(tf_name)
-        if include_extras:
-            analysis_cache.set(cache_key, guarded, ttl)
+        analysis_cache.set(cache_key, guarded, ttl)
         analysis_cache.set(fp_key, fingerprint, ttl)
 
     return guarded
@@ -807,7 +842,7 @@ def prewarm_cache():
         logger.warning(f"[Prewarm] خطا: {e!r}")
 
 
-_MAX_TF_WORKERS = 4
+_MAX_TF_WORKERS = 2
 
 
 import time as _time
@@ -816,7 +851,7 @@ from threading import Lock as _Lock
 # 🔴 فاز ۱۴.۹.۵ — cache سراسری برای /analyze/multi (TTL=60s)
 _multi_cache: dict = {}
 _multi_cache_lock = _Lock()
-_MULTI_CACHE_TTL = 60  # seconds
+_MULTI_CACHE_TTL = 10  # short-lived response deduplication only
 
 
 def _make_multi_cache_key(
@@ -826,11 +861,22 @@ def _make_multi_cache_key(
     risk_profile: str,
     strategy: str,
     tf_list: list[str] | None,
+    ticker_name: str = "",
+    main_tf: str | None = None,
 ) -> str:
-    # Explicit timeframe requests must never share cached results with a
-    # different timeframe set (or with the analyzer's default timeframe set).
-    timeframe_key = "default" if tf_list is None else ",".join(str(tf) for tf in tf_list)
-    return f"{ticker}|{source}|{market_type}|{risk_profile}|{strategy}|tf={timeframe_key}"
+    # Order and duplicate timeframe selections do not change analysis semantics.
+    # Keep default and explicit requests separate because strategy filtering applies
+    # only to the default list.
+    timeframe_key = (
+        "default"
+        if tf_list is None
+        else ",".join(sorted({str(tf).strip() for tf in tf_list if str(tf).strip()}))
+    )
+    return (
+        f"analyzer={ANALYZER_VERSION}|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
+        f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
+        f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}"
+    )
 
 
 def analyze_multi_tf(
@@ -841,16 +887,27 @@ def analyze_multi_tf(
     risk_profile: str = "aggressive",
     ticker_name: str = "",
     strategy: str = "swing",
+    main_tf: str | None = None,
 ) -> dict:
-    # 🔴 فاز ۱۴.۹.۵ — cache سراسری (TTL=60s)
-    _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy, tf_list)
+    # Shared, short-lived response cache (TTL=10s).
+    _key = _make_multi_cache_key(
+        ticker, source, market_type, risk_profile, strategy, tf_list,
+        ticker_name=ticker_name,
+        main_tf=main_tf,
+    )
     _now = _time.time()
 
-    # 🔴 فاز ۱۶.۵.۱ — single-flight: سریع cache HIT چک کن
+    # Opportunistically purge expired entries while preserving live results.
     with _multi_cache_lock:
+        expired_keys = [
+            key for key, entry in _multi_cache.items()
+            if _now - entry["at"] >= _MULTI_CACHE_TTL
+        ]
+        for expired_key in expired_keys:
+            _multi_cache.pop(expired_key, None)
         _entry = _multi_cache.get(_key)
-        if _entry and (_now - _entry["at"]) < _MULTI_CACHE_TTL:
-            logger.debug(f"[AnalyzeMulti] cache HIT: {_key}")
+        if _entry is not None:
+            logger.debug("[AnalyzeMulti] cache HIT")
             return _entry["data"]
 
     # 🔴 فاز ۱۶.۵.۱ — single-flight: اگه cache miss، فقط یک نفر محاسبه کنه
@@ -861,19 +918,55 @@ def analyze_multi_tf(
         with _multi_cache_lock:
             _entry = _multi_cache.get(_key)
             if _entry and (_now2 - _entry["at"]) < _MULTI_CACHE_TTL:
-                logger.debug(f"[AnalyzeMulti] cache HIT after lock: {_key}")
+                logger.debug("[AnalyzeMulti] cache HIT after lock")
                 return _entry["data"]
 
-        # محاسبه واقعی
-        result = _compute_multi_tf(
-            ticker=ticker,
-            source=source,
-            tf_list=tf_list,
-            market_type=market_type,
-            risk_profile=risk_profile,
-            ticker_name=ticker_name,
-            strategy=strategy,
+        # Share market-only multi-timeframe results across API and Scheduler
+        # processes in production. SQLite/local development keeps the bounded L1 cache.
+        normalized_timeframes = (
+            None
+            if tf_list is None
+            else list(dict.fromkeys(
+                str(value).strip() for value in tf_list if str(value).strip()
+            ))
         )
+        compute_kwargs = {
+            "ticker": str(ticker).strip().upper(),
+            "source": str(source).strip().lower(),
+            "tf_list": normalized_timeframes,
+            "market_type": str(market_type).strip().lower(),
+            "risk_profile": str(risk_profile).strip().lower(),
+            "ticker_name": ticker_name,
+            "strategy": str(strategy).strip().lower(),
+            "main_tf": main_tf,
+        }
+        def _compute_raw():
+            return _compute_multi_tf(**compute_kwargs)
+
+        try:
+            from api.database import engine, is_sqlite
+            if is_sqlite:
+                result = _compute_raw()
+            else:
+                from sqlmodel import Session
+                from services.shared_analysis_cache import get_or_compute_analysis_result
+
+                with Session(engine) as db:
+                    result, shared_hit = get_or_compute_analysis_result(
+                        db,
+                        cache_key=_key,
+                        compute=_compute_raw,
+                        ttl_seconds=_MULTI_CACHE_TTL,
+                    )
+                if shared_hit:
+                    logger.debug("[AnalyzeMulti] shared PostgreSQL cache hit")
+        except SQLAlchemyError as exc:
+            # Cache availability must never become analyzer availability.
+            logger.debug(
+                "[AnalyzeMulti] shared cache fallback error=%s",
+                type(exc).__name__,
+            )
+            result = _compute_raw()
 
         # ذخیره در cache
         with _multi_cache_lock:
@@ -893,37 +986,26 @@ def _compute_multi_tf(
     risk_profile: str = "aggressive",
     ticker_name: str = "",
     strategy: str = "swing",
+    main_tf: str | None = None,
 ) -> dict:
     """
     محاسبه‌ی واقعی analyze_multi_tf — فقط از طریق analyze_multi_tf صدا زده می‌شه.
     """
-    # 🔴 فاز ۱۴.۷.۳ — تشخیص: tf_list صریح یا پیش‌فرض؟
-    _is_explicit_tf_list = tf_list is not None
-
+    # Default analysis is scoped to the strategy's declared timeframe universe.
+    # Explicit tf_list values remain caller-controlled but are still validated
+    # against the canonical engine timeframe names.
     if tf_list is None:
-        tf_list = list(TF_NAMES)
+        from core.strategies import get_strategy
+        recommended = get_strategy(strategy).get("recommended_tfs", TF_NAMES)
+        tf_list = [tf for tf in TF_NAMES if tf in recommended]
+    else:
+        tf_list = [tf for tf in tf_list if tf in TF_NAMES]
+
+    if main_tf in tf_list:
+        tf_list = [main_tf] + [tf for tf in tf_list if tf != main_tf]
 
     if not ticker or not tf_list:
         return {}
-
-    # فیلتر TF بر اساس recommended_tfs استراتژی
-    if not _is_explicit_tf_list:
-        _strategy_cfg = get_strategy(strategy)
-        _recommended = _strategy_cfg.get("recommended_tfs", [])
-        if _recommended:
-            _original_count = len(tf_list)
-            tf_list = [tf for tf in tf_list if tf in _recommended]
-            if len(tf_list) < _original_count:
-                logger.info(
-                    f"[AnalyzeMulti] strategy={strategy} → "
-                    f"filtered {_original_count} → {len(tf_list)} TF: {tf_list}"
-                )
-            if not tf_list:
-                logger.warning(
-                    f"[AnalyzeMulti] strategy={strategy} — هیچ TF مجازی نیست "
-                    f"(recommended={_recommended})"
-                )
-                return {}
 
     if len(tf_list) == 1:
         tf = tf_list[0]
@@ -937,6 +1019,7 @@ def _compute_multi_tf(
                 strategy=strategy,
                 ticker_name=ticker_name,
                 include_extras=False,
+                skip_record=str(strategy or "").strip().lower() == "swing",
             )
             return {tf: r} if r else {}
         except Exception as exc:
@@ -959,6 +1042,7 @@ def _compute_multi_tf(
                 strategy=strategy,
                 ticker_name=ticker_name,
                 include_extras=False,
+                skip_record=str(strategy or "").strip().lower() == "swing",
             )
         except Exception as exc:
             logger.warning(
@@ -1032,7 +1116,6 @@ def checklist(tfs, main_tf="۵ دقیقه", strategy="swing"):
             "final_color": "yellow",
         }
 
-
 def fear_greed(ticker, source="nobitex"):
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
     tf_name = "روزانه" if (source == "tsetmc" or is_iranian_stock) else "۱ ساعت"
@@ -1098,7 +1181,7 @@ def sparkline(
                 from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
                 live = fetch_tsetmc_live_quote(ticker)
-                if live and live.get("price"):
+                if _has_fresh_tsetmc_trade(live):
                     price = float(live["price"])
             except Exception:
                 pass

@@ -17,6 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppStore } from "@/store/useAppStore";
 import { useSignalData } from "@/hooks/useSignalData";
+import { getSignalStatus } from "@/lib/thresholds";
 
 const TRAP_LABELS: Record<string, string> = {
   bull_trap: "تله صعودی",
@@ -57,16 +58,15 @@ function buildNarrative(data: any): {
   const strategyMeta =
     STRATEGY_LABELS[strategy] || STRATEGY_LABELS.swing;
 
-  // ابتدا وضعیت‌های خاص را تشخیص می‌دهیم تا direction خنثی
-  // باعث اشتباه در تشخیص «در حال تشکیل» یا «دور» نشود.
-  const isForming = signal.includes("در حال تشکیل");
-  const isFar = signal.includes("دور");
+  const signalStatus = getSignalStatus(signal, data.direction);
+  const isForming = signalStatus === "forming";
+  const isFar = signalStatus === "far";
 
-  const isLong = !isForming && !isFar && (
+  const isLong = signalStatus === "active" && (
     data.direction === "long" || signal.includes("LONG")
   );
 
-  const isShort = !isForming && !isFar && (
+  const isShort = signalStatus === "active" && (
     data.direction === "short" || signal.includes("SHORT")
   );
 
@@ -119,7 +119,7 @@ function buildNarrative(data: any): {
         .map((s: string) => `• ${s}`)
         .join("\n")}`;
     } else {
-      why = `جهت تحلیل فعلی ${dirFa} است، اما توضیح مشخصی از دلایل این جهت در داده‌های تحلیل دریافت نشده است.\n• اطمینان فعلی: ${conf}٪`;
+      why = `جهت تحلیل فعلی ${dirFa} است، اما توضیح مشخصی از دلایل این جهت در داده‌های تحلیل دریافت نشده است.\n• امتیاز تحلیل: ${conf}/100`;
     }
 
     // هشدارهای موجود در دلایل تحلیل را از کاربر پنهان نمی‌کنیم.
@@ -140,7 +140,7 @@ function buildNarrative(data: any): {
         .join("\n")}`;
     }
   } else if (isForming) {
-    why = `شرایط داره آماده می‌شه، ولی هنوز به آستانه‌ی سیگنال معامله‌ای نرسیده.\n• اطمینان فعلی: ${conf}٪\n• استراتژی ${strategyMeta.fa} نیاز به اطمینان و تأیید متناسب با خودش داره\n• کمی صبر کن و دوباره شرایط رو بررسی کن.`;
+    why = `شرایط داره آماده می‌شه، ولی هنوز به آستانه‌ی سیگنال معامله‌ای نرسیده.\n• امتیاز تحلیل: ${conf}/100\n• استراتژی ${strategyMeta.fa} نیاز به اطمینان و تأیید متناسب با خودش داره\n• کمی صبر کن و دوباره شرایط رو بررسی کن.`;
   } else if (isFar) {
     why = `جهت بازار ممکنه در حال شکل‌گیری باشه، اما قیمت هنوز در محدوده مناسبی برای ورود نیست.\n• ورود در این نقطه می‌تونه نسبت ریسک به بازده رو نامناسب کنه\n• بهتره منتظر نزدیک شدن قیمت به محدوده مناسب باشی\n• از تعقیب قیمت بعد از حرکت شدید خودداری کن.`;
   } else {

@@ -14,7 +14,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 from api.config import settings
-from services.backtest_service import backtest_all
+from services.backtest_service import BACKTEST_MAX_SIGNALS, backtest_all
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def check_pending_signals(trigger: str = "scheduler") -> dict:
         logger.debug(f"[Backtest/{trigger}] بررسی سیگنال‌ها...")
         try:
             # 🔴 فاز ۱۵: only_due=True برای بررسی فقط سیگنال‌های تایم‌آوت‌شده
-            result = backtest_all(max_checks=300, only_due=True)
+            result = backtest_all(max_checks=BACKTEST_MAX_SIGNALS, only_due=True)
             updated = result.get("updated", 0)
             errors = result.get("errors", 0)
             skipped = result.get("skipped", 0)

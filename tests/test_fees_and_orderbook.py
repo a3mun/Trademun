@@ -188,26 +188,33 @@ class TestNetRR:
 # ۳. عمق بازار
 # ═══════════════════════════════════════════════════════════
 class TestOrderBookNormalization:
-    def test_bid_ask_swap_detected_and_fixed(self):
+    def test_crossed_nobitex_book_is_rejected_not_side_swapped(self):
         """
-        🔴 رگرسیون: نوبیتکس bids/asks را جابه‌جا می‌دهد.
-        نرمال‌سازی باید تشخیص و اصلاح کند.
+        مستند رسمی نوبیتکس bids را خرید و asks را فروش تعریف می‌کند.
+        دفتر متقاطع باید رد شود؛ جابه‌جایی حدسی سمت‌ها ممنوع است.
         """
         from core.orderbook import normalize_orderbook
 
-        # ─── داده‌ی برعکس: bids بالاتر از asks ───
         raw = {
-            "bids": [[84836.0, 1.0], [84830.0, 2.0]],  # ← در واقع asks
-            "asks": [[84530.0, 1.5], [84520.0, 2.5]],  # ← در واقع bids
+            "bids": [[84836.0, 1.0], [84830.0, 2.0]],
+            "asks": [[84530.0, 1.5], [84520.0, 2.5]],
+        }
+        assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
+
+    def test_official_nobitex_bid_ask_sides_are_preserved(self):
+        from core.orderbook import normalize_orderbook
+
+        raw = {
+            "bids": [[100.0, 2.0], [99.0, 3.0]],
+            "asks": [[101.0, 4.0], [102.0, 5.0]],
         }
         ob = normalize_orderbook("BTC-USD", "nobitex", raw)
 
-        assert ob is not None, "باید اصلاح شود، نه رد"
-        assert (
-            ob["best_bid"] < ob["best_ask"]
-        ), f"bid={ob['best_bid']} ask={ob['best_ask']}"
-        assert ob["spread"] > 0
-        assert 0 <= ob["imbalance"] <= 1
+        assert ob is not None
+        assert ob["best_bid"] == pytest.approx(100.0)
+        assert ob["best_ask"] == pytest.approx(101.0)
+        assert ob["bids"][0]["price"] == pytest.approx(100.0)
+        assert ob["asks"][0]["price"] == pytest.approx(101.0)
 
     def test_normal_data_unchanged(self):
         """داده‌ی درست نباید دست بخورد"""
@@ -421,3 +428,42 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+
+def test_compute_net_rr_exposes_modeled_round_trip_cost_with_clear_name():
+    result = compute_net_rr(100, 95, 110, 0.003)
+    assert result["fee_pct"] == pytest.approx(0.3)
+    assert result["round_trip_cost_pct"] == pytest.approx(0.3)
+
+
+def test_crossed_orderbook_is_rejected_when_swapping_cannot_restore_spread():
+    from core.orderbook import normalize_orderbook
+
+    raw = {
+        "bids": [[101.0, 1.0], [100.5, 2.0]],
+        "asks": [[100.8, 1.5], [100.7, 2.5]],
+    }
+    assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
+
+
+def test_crossed_non_nobitex_orderbook_is_never_side_swapped():
+    from core.orderbook import normalize_orderbook
+
+    raw = {
+        "bids": [[101.0, 1.0], [100.5, 2.0]],
+        "asks": [[100.8, 1.5], [100.7, 2.5]],
+    }
+    assert normalize_orderbook("BTC-USD", "bitpin", raw) is None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"bids": [[float("inf"), 1]], "asks": [[101.0, 1]]},
+        {"bids": [[100.0, float("inf")]], "asks": [[101.0, 1]]},
+    ],
+)
+def test_non_finite_orderbook_levels_are_rejected(raw):
+    from core.orderbook import normalize_orderbook
+
+    assert normalize_orderbook("BTC-USD", "nobitex", raw) is None

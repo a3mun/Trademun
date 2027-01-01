@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Settings,
@@ -206,7 +207,7 @@ export function BottomNav() {
     mobileSheet === "settings" ||
     mobileSheet === "help";
 
-  const isBottomSheet = mobileSheet === "account";
+  const isBottomSheet = mobileSheet === "account"; const isHome = pathname === "/" || pathname === "";
 
 
   // باز و بسته کردن پنل‌ها
@@ -216,30 +217,6 @@ export function BottomNav() {
 
   const close = () => {
     setMobileSheet(null);
-  };
-
-  // رفتن به صفحه اصلی
-  const handleGoHome = () => {
-    close();
-    router.push("/");
-  };
-
-  // رفتن به داشبورد
-  const handleGoToDashboard = () => {
-    close();
-    router.push("/dashboard");
-  };
-
-  // رفتن به پنل مدیریت
-  const handleGoToAdmin = () => {
-    close();
-    router.push("/admin");
-  };
-
-  // ورود
-  const handleLogin = () => {
-    close();
-    router.push("/login");
   };
 
   // خروج
@@ -268,7 +245,7 @@ export function BottomNav() {
     <>
       {/* پس‌زمینه تار هنگام باز بودن پنل */}
       <AnimatePresence>
-        {mobileSheet && (isLoggedIn || isBottomSheet) && (
+        {mobileSheet && (isLoggedIn || isBottomSheet || (isHome && isSideSheet)) && (
           <motion.div
             key="mobile-backdrop"
             initial={{ opacity: 0 }}
@@ -284,7 +261,7 @@ export function BottomNav() {
 
       {/* پنل تنظیمات و راهنما */}
       <AnimatePresence mode="wait">
-        {isLoggedIn && isSideSheet && (
+        {(isLoggedIn || isHome) && isSideSheet && (
           <motion.div
             key={mobileSheet}
             variants={sidePanelVariants}
@@ -432,41 +409,42 @@ export function BottomNav() {
 
                   {/* دکمه‌های حساب */}
                   <div className="space-y-2.5">
-                    <Button
-                      onClick={handleGoToDashboard}
-                      className="h-12 w-full justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-[0_5px_20px_rgba(214,173,96,0.16)] transition-all hover:brightness-110 active:scale-[0.98]"
+                    <Link
+                      href="/dashboard"
+                      onClick={close}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-[0_5px_20px_rgba(214,173,96,0.16)] transition-all hover:brightness-110 active:scale-[0.98]"
                     >
                       <LayoutDashboard className="h-5 w-5" />
                       رفتن به داشبورد
-                    </Button>
+                    </Link>
 
-                    <Button
-                      onClick={() => { close(); router.push("/trading-bot"); }}
-                      variant="outline"
-                      className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                    <Link
+                      href="/trading-bot"
+                      onClick={close}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                     >
                       <Bot className="h-5 w-5" />
                       مرکز ربات معامله‌گر
-                    </Button>
+                    </Link>
 
-                    <Button
-                      onClick={handleGoHome}
-                      variant="outline"
-                      className="h-12 w-full justify-center gap-2 rounded-xl border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
+                    <Link
+                      href="/"
+                      onClick={close}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
                     >
                       <Home className="h-5 w-5" />
                       صفحه اصلی
-                    </Button>
+                    </Link>
 
                     {user.is_admin && (
-                      <Button
-                        onClick={handleGoToAdmin}
-                        variant="outline"
-                        className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/5 text-sm font-bold text-[#e4c17d] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                      <Link
+                        href="/admin"
+                        onClick={close}
+                        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/5 text-sm font-bold text-[#e4c17d] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                       >
                         <ShieldCheck className="h-5 w-5" />
                         پنل مدیریت
-                      </Button>
+                      </Link>
                     )}
 
                     <Button
@@ -495,22 +473,32 @@ export function BottomNav() {
                     </p>
                   </div>
 
-                  <Button
-                    onClick={handleLogin}
-                    className="h-12 w-full gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
+                  <Link
+                    href="/login"
+                    onClick={close}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
                   >
                     <LogIn className="h-5 w-5" />
-                    ورود / ثبت‌نام
-                  </Button>
+                    ورود به سایت
+                  </Link>
 
-                  <Button
-                    onClick={() => { close(); router.push("/trading-bot"); }}
-                    variant="outline"
-                    className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                  <Link
+                    href="/trading-bot"
+                    onClick={close}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
                   >
                     <Bot className="h-5 w-5" />
-                    معرفی ربات معامله‌گر
-                  </Button>
+                    ربات معامله‌گر
+                  </Link>
+
+                  <Link
+                    href="/"
+                    onClick={close}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
+                  >
+                    <Home className="h-5 w-5" />
+                    صفحه اصلی
+                  </Link>
                 </div>
               )}
             </div>
@@ -519,10 +507,10 @@ export function BottomNav() {
       </AnimatePresence>
 
       {/* کاربران واردشده سه گزینه؛ مهمان فقط صفحه اصلی */}
-      {isLoggedIn ? (
+      {isLoggedIn && user ? (
       <>
           <nav
-            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            className="tm-bottom-nav fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
             {/* تنظیمات */}
@@ -652,19 +640,43 @@ export function BottomNav() {
       ) : (
         <>
           <nav
-            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            className="tm-bottom-nav fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
-            <motion.button
+            {isHome && (
+              <button
+                type="button"
+                onClick={() => open("settings")}
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${mobileSheet === "settings" ? "text-[#e5c47f]" : "text-gray-400 hover:text-gray-200"}`}
+                aria-pressed={mobileSheet === "settings"}
+                aria-label="تنظیمات"
+              >
+                <Settings className="h-[21px] w-[21px]" />
+                <span className="text-[10px] font-medium">تنظیمات</span>
+              </button>
+            )}
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={handleGoHome}
-              className="flex min-w-[5rem] flex-col items-center justify-center gap-1 py-1 text-[#e5c47f]"
-              aria-label="صفحه اصلی"
+              onClick={() => open("account")}
+              className={`relative flex min-w-[5rem] flex-col items-center justify-center gap-1 py-1 transition-colors ${isHome ? "flex-1" : ""} ${mobileSheet === "account" ? "text-[#e5c47f]" : "text-[#d6ad60] hover:text-[#e5c47f]"}`}
+              aria-pressed={mobileSheet === "account"}
+              aria-label="حساب کاربری"
             >
-              <Home className="h-[22px] w-[22px]" />
-              <span className="text-[10px] font-bold">صفحه اصلی</span>
-            </motion.button>
+              <User className="h-[22px] w-[22px]" />
+              <span className="text-[10px] font-bold">حساب کاربری</span>
+            </button>
+            {isHome && (
+              <button
+                type="button"
+                onClick={() => open("help")}
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${mobileSheet === "help" ? "text-[#e5c47f]" : "text-gray-400 hover:text-gray-200"}`}
+                aria-pressed={mobileSheet === "help"}
+                aria-label="راهنما"
+              >
+                <BookOpen className="h-[21px] w-[21px]" />
+                <span className="text-[10px] font-medium">راهنما</span>
+              </button>
+            )}
           </nav>
           <div
             className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"

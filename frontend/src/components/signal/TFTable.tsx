@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -10,19 +10,9 @@ import { SOURCE_BY_KEY } from "@/lib/sources";
 import { MiniSparkline } from "@/components/ui/sparkline";
 import type { AnalyzeResponse, Timeframe } from "@/lib/types";
 import {
-  getConfidenceLevel, isSignalActive, CONF_BAR_COLOR, type ConfidenceLevel,
+  getConfidenceLevel, getSignalStatus, getSignalStatusLabel, CONF_BAR_COLOR, STRATEGY_TIMEFRAMES, type ConfidenceLevel,
 } from "@/lib/thresholds";
 import { Lock } from "lucide-react";
-
-const TIMEFRAMES: Timeframe[] = [
-  "۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه",
-];
-
-const TF_ALLOWED_BY_STRATEGY: Record<string, Timeframe[]> = {
-  scalp: ["۱ دقیقه", "۵ دقیقه"],
-  swing: TIMEFRAMES,
-  position: ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
-};
 
 function translateSignal(signal: string) {
   return signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش");
@@ -88,43 +78,33 @@ export function TFTable() {
     setTimeframe, getTfData, tfDataCache,
   } = useAppStore();
 
-  const [showDisabledHint, setShowDisabledHint] = useState<string | null>(null);
+  const strategyTimeframes = STRATEGY_TIMEFRAMES[strategy as keyof typeof STRATEGY_TIMEFRAMES] ?? STRATEGY_TIMEFRAMES.swing;
+  const visibleTimeframes = source === "wallex"
+    ? strategyTimeframes.filter((tf) => tf === "۱ ساعت" || tf === "روزانه")
+    : strategyTimeframes;
 
-  const isTsetmc = Boolean(ticker) && ticker.charCodeAt(0) > 127;
-
-  const allowedTfs = useMemo(() => {
-    if (isTsetmc) return ["روزانه"] as Timeframe[];
-    return TF_ALLOWED_BY_STRATEGY[strategy] || TIMEFRAMES;
-  }, [strategy, isTsetmc]);
-  
   const data = useMemo(() => {
     const cachedData: Record<string, AnalyzeResponse> = {};
-    for (const tf of TIMEFRAMES) {
+    for (const tf of visibleTimeframes) {
       const c = getTfData(tf);
       if (c) cachedData[tf] = c;
     }
     return cachedData;
-  }, [tfDataCache, ticker, source, timeframe, riskProfile, strategy, getTfData]);
+  }, [tfDataCache, ticker, source, timeframe, riskProfile, strategy, visibleTimeframes, getTfData]);
   
   const handleRowClick = (tf: string) => {
-    if (!allowedTfs.includes(tf as Timeframe)) {
-      setShowDisabledHint(tf);
-      setTimeout(() => setShowDisabledHint(null), 3000);
-      return;
-    }
     setTimeframe(tf as Timeframe);
   };
 
   const sourceMeta = SOURCE_BY_KEY[source];
   const isTabdealSource = source === "tabdeal" || sourceMeta?.label === "تبدیل";
-  const isWallexSource = source === "wallex" || sourceMeta?.label === "والکس";
 
   return (
     <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col gap-1 h-[360px] overflow-hidden sm:h-[408px]">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
         <div>
           <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
-          {!isTabdealSource && !isWallexSource && (
+          {!isTabdealSource && (
             <p className="text-[9px] text-gray-500">
               روی هر ردیف بزن تا تحلیل همان تایم‌فریم باز شود
             </p>
@@ -156,13 +136,15 @@ export function TFTable() {
           </TableHeader>
 
           <TableBody>
-            {TIMEFRAMES.map((tf) => {
+            {visibleTimeframes.length === 0 ? (
+              <TableRow className={ROW_HEIGHT}>
+                <TableCell colSpan={4} className="py-4 text-center text-[10px] text-amber-200">
+                  تایم‌فریم‌های والکس با استراتژی اسکالپ هم‌پوشانی ندارند؛ برای تحلیل معتبر، استراتژی پوزیشن یا سوئینگ را انتخاب کنید.
+                </TableCell>
+              </TableRow>
+            ) : visibleTimeframes.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
-              const isWallexUnsupported = isWallexSource && !["۱ ساعت", "روزانه"].includes(tf);
-              const isAllowed = allowedTfs.includes(tf) && !isWallexUnsupported;
-              const isHinting = showDisabledHint === tf;
-
               if (isTabdealSource) {
                 return (
                   <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
@@ -170,33 +152,6 @@ export function TFTable() {
                     <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-300 py-0">
                       فقط قیمت و عمق بازار؛ تحلیل و سیگنال ارائه نمی‌شود
                     </TableCell>
-                  </TableRow>
-                );
-              }
-
-              if (isWallexUnsupported) {
-                return (
-                  <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
-                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-300 py-0">
-                      تحلیل ندارد؛ والکس فقط ۱ ساعت و روزانه
-                    </TableCell>
-                  </TableRow>
-                );
-              }
-
-              if (!isAllowed) {
-                return (
-                  <TableRow key={tf} onClick={() => handleRowClick(tf)} className={`${ROW_HEIGHT} cursor-not-allowed opacity-40 hover:bg-transparent border-white/10`}>
-                    <TableCell className="py-0 text-right text-[10px] font-medium text-muted-foreground sm:text-[11px]">
-                      <span className="inline-flex items-center justify-end gap-1"><Lock className="h-2.5 w-2.5 shrink-0" />{tf}</span>
-                    </TableCell>
-                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                    {isHinting 
-                      ? (isTsetmc ? "بورس تهران فقط روزانه" : "برای این استراتژی غیرفعال است")
-                      : (isTsetmc ? "غیرفعال برای بورس تهران" : "غیرفعال")
-                    }
-                  </TableCell>
                   </TableRow>
                 );
               }
@@ -220,10 +175,10 @@ export function TFTable() {
 
               if (row.analysis_available === false) {
                 return (
-                  <TableRow key={tf} className={`cursor-not-allowed ${ROW_HEIGHT} border-white/10 bg-white/[0.015]`}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
+                  <TableRow key={tf} onClick={() => handleRowClick(tf)} className={`cursor-pointer ${ROW_HEIGHT} border-white/10 bg-white/[0.015]`}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-400 py-0">
-                      برای این تایم‌فریم تحلیل ارائه نمی‌شود
+                      داده تحلیلی این بازه از منبع انتخابی یا منابع جایگزین در دسترس نیست
                     </TableCell>
                   </TableRow>
                 );
@@ -231,7 +186,8 @@ export function TFTable() {
 
               const conf = row.confidence || 0;
               const dirFromBackend: Direction = row.direction === "long" ? "long" : row.direction === "short" ? "short" : "neutral";
-              const isActiveSignal = isSignalActive(conf, row.direction || "neutral", row.signal || "", strategy, riskProfile);
+              const signalStatus = getSignalStatus(row.signal, row.direction);
+              const isActiveSignal = signalStatus === "active";
               const isDirectional = dirFromBackend === "long" || dirFromBackend === "short";
               const confLevel = getConfidenceLevel(conf, isDirectional);
 
@@ -245,23 +201,9 @@ export function TFTable() {
                 effectiveDirection = "short";
               }
 
-              // 🔴 تعیین نوع نمایش سیگنال
-              let displaySignal = "خنثی";
-              let statusText = "";
-
-              if (isActiveSignal) {
-                displaySignal = translateSignal(rawSignal);
-                statusText = "فعال";
-              } else if (rawSignal.includes("در حال تشکیل") || conf >= 25) {
-                displaySignal = "در حال تشکیل";
-                statusText = "در حال تشکیل";
-              } else if (rawSignal.includes("دور") || conf >= 10) {
-                displaySignal = "دور";
-                statusText = "دور";
-              } else {
-                displaySignal = "خنثی";
-                statusText = "خنثی";
-              }
+              // The backend signal label is the single source for status.
+              const statusText = getSignalStatusLabel(signalStatus);
+              const displaySignal = isActiveSignal ? translateSignal(rawSignal) : statusText;
 
               // 🔴 تعیین استایل سیگنال
               const sigClass = getSignalStyle(effectiveDirection, confLevel, isActiveSignal, statusText);

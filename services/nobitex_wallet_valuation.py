@@ -88,8 +88,10 @@ def value_wallet_snapshot(
     visible: list[dict[str, Any]] = []
     totals = {"spot": Decimal("0"), "margin": Decimal("0")}
     active_totals = {"spot": Decimal("0"), "margin": Decimal("0")}
+    blocked_totals = {"spot": Decimal("0"), "margin": Decimal("0")}
     totals_usdt = {"spot": Decimal("0"), "margin": Decimal("0")}
     active_totals_usdt = {"spot": Decimal("0"), "margin": Decimal("0")}
+    blocked_totals_usdt = {"spot": Decimal("0"), "margin": Decimal("0")}
     usdt_toman = _market_price_toman("usdt")
     unknown_value_exists = False
     unknown_value_by_wallet = {"spot": False, "margin": False}
@@ -117,9 +119,11 @@ def value_wallet_snapshot(
         blocked_value = (blocked or Decimal("0")) * rate
         totals[wallet_type] += total_value
         active_totals[wallet_type] += active_value
+        blocked_totals[wallet_type] += blocked_value
         if usdt_toman is not None and usdt_toman > 0:
             totals_usdt[wallet_type] += total_value / usdt_toman
             active_totals_usdt[wallet_type] += active_value / usdt_toman
+            blocked_totals_usdt[wallet_type] += blocked_value / usdt_toman
         if total_value < minimum_visible_value_toman:
             continue
 
@@ -145,12 +149,18 @@ def value_wallet_snapshot(
         "spot_active": format(active_totals["spot"], "f"),
         "margin_active": format(active_totals["margin"], "f"),
         "total_active": format(active_totals["spot"] + active_totals["margin"], "f"),
+        "spot_blocked": format(blocked_totals["spot"], "f"),
+        "margin_blocked": format(blocked_totals["margin"], "f"),
+        "total_blocked": format(blocked_totals["spot"] + blocked_totals["margin"], "f"),
         "spot_usdt": format(totals_usdt["spot"], "f") if usdt_toman else None,
         "margin_usdt": format(totals_usdt["margin"], "f") if usdt_toman else None,
         "total_usdt": format(totals_usdt["spot"] + totals_usdt["margin"], "f") if usdt_toman else None,
         "spot_active_usdt": format(active_totals_usdt["spot"], "f") if usdt_toman else None,
         "margin_active_usdt": format(active_totals_usdt["margin"], "f") if usdt_toman else None,
         "total_active_usdt": format(active_totals_usdt["spot"] + active_totals_usdt["margin"], "f") if usdt_toman else None,
+        "spot_blocked_usdt": format(blocked_totals_usdt["spot"], "f") if usdt_toman else None,
+        "margin_blocked_usdt": format(blocked_totals_usdt["margin"], "f") if usdt_toman else None,
+        "total_blocked_usdt": format(blocked_totals_usdt["spot"] + blocked_totals_usdt["margin"], "f") if usdt_toman else None,
         "margin_usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_by_wallet["margin"] else "true",
         "spot_usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_by_wallet["spot"] else "true",
         "usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_exists else "true",

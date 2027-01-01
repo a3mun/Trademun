@@ -89,9 +89,16 @@ export function PriceAlertMonitor() {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(alerts));
     } catch {
-      setNotice("ذخیره هشدارهای قیمت در این مرورگر امکان‌پذیر نیست.");
+      window.dispatchEvent(new Event("trademun-price-alert-storage-error"));
     }
   }, [alerts, loaded, storageKey]);
+
+  useEffect(() => {
+    const handleStorageError = () =>
+      setNotice("ذخیره هشدارهای قیمت در این مرورگر امکان‌پذیر نیست.");
+    window.addEventListener("trademun-price-alert-storage-error", handleStorageError);
+    return () => window.removeEventListener("trademun-price-alert-storage-error", handleStorageError);
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -123,7 +130,8 @@ export function PriceAlertMonitor() {
           });
           for (const item of response.data?.items || []) {
             const price = Number(item?.price);
-            if (Number.isFinite(price) && price > 0) {
+            // Closing/stale quotes must never trigger a live price alert.
+            if (item?.is_stale !== true && Number.isFinite(price) && price > 0) {
               quoteMap.set(`${String(item.ticker).toUpperCase()}|${item.source}`, price);
             }
           }

@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
+import AdminAnalyticsPanel from "@/components/admin/AdminAnalyticsPanel";
+import { BLOG_POSTS } from "@/lib/blogPosts";
 import { 
   User as UserIcon, Wallet as WalletIcon, ShieldCheck, Lock as LockIcon, 
   Clock as ClockIcon, History as HistoryIcon, Receipt as ReceiptIcon, Activity, Server,
-  Download as DownloadIcon, X as XIcon, ShieldAlert, Trash2, DollarSign, UserCheck 
+  Download as DownloadIcon, X as XIcon, ShieldAlert, Trash2, DollarSign, UserCheck , BookOpen, Copy, Check, ExternalLink
 } from "lucide-react";
 import {  DialogClose } from "@/components/ui/dialog";
 
@@ -52,6 +54,7 @@ import {
   Save,
   RotateCcw,
   CheckCircle,
+  BarChart3,
 } from "lucide-react";
 import {
   Dialog,
@@ -65,6 +68,7 @@ import { RestoreGuide } from "@/components/admin/RestoreGuide";
 // 🔴 فاز ۱۴.۹.۱۲ — راستی‌آزمایی
 import { BacktestStats } from "@/components/backtest/BacktestStats";
 import { NotificationBroadcastPanel } from "@/components/admin/NotificationBroadcastPanel";
+import { TradingBotDiagnosticsPanel } from "@/components/admin/TradingBotDiagnosticsPanel";
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
@@ -149,6 +153,11 @@ const paymentStatusBadge = (s: string) => {
         text: "در حال بررسی",
         color: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30",
       };
+    case "needs_review":
+      return {
+        text: "نیازمند بررسی دستی",
+        color: "text-orange-300 bg-orange-500/10 border-orange-500/30",
+      };
     case "rejected":
       return {
         text: "رد شده",
@@ -192,11 +201,14 @@ type TabKey =
   | "payments"
   | "transactions"
   | "tools"
+  | "analytics"
   | "zibal"
   | "refunds"
   | "verification"
   | "pricing"
-  | "broadcasts";
+  | "broadcasts"
+  | "trading_bot"
+| "blog";
 
 
 // 🔴 تابع تشخیص دستگاه و مرورگر
@@ -221,14 +233,6 @@ const parseUserAgent = (ua: string) => {
   return { device, browser: `${browser} (${os})` };
 };
 
-// 🔴 تابع تشخیص آنلاین بودن (کمتر از ۵ دقیقه)
-const isUserOnline = (lastSeen: string | null) => {
-  if (!lastSeen) return false;
-  const last = new Date(lastSeen).getTime();
-  const now = new Date().getTime();
-  return (now - last) < 5 * 60 * 1000;
-};
-
 const formatBytes = (bytes: number | null | undefined) => {
   if (bytes == null || !Number.isFinite(Number(bytes))) return "نامشخص";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -249,6 +253,7 @@ export default function AdminPage() {
   const router = useRouter();
   const [user, setUserData] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("users");
+  const [copiedBlogSlug, setCopiedBlogSlug] = useState<string | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [refunds, setRefunds] = useState<any[]>([]);
@@ -314,6 +319,8 @@ export default function AdminPage() {
   const [subscriptionSalesSettings, setSubscriptionSalesSettings] = useState({
     new_customer_purchases_enabled: true,
     bot_addon_sales_enabled: true,
+    gateway_temporarily_disabled: false,
+    card_to_card_temporarily_disabled: false,
   });
   const [subscriptionSalesLoading, setSubscriptionSalesLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
@@ -552,6 +559,7 @@ const fetchPricing = async () => {
         discount: v.discount,
         days: id === "1_month" || id === "trading_bot_1_month" ? 30 : id === "3_months" ? 90 : id === "6_months" ? 180 : 365,
         popular: v.popular,
+        temporarilyDisabled: Boolean(v.temporarily_disabled),
         isAddon: Boolean(v.is_addon),
       }));
       setPricingPlans(formatted);
@@ -601,6 +609,8 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
       setSubscriptionSalesSettings({
         new_customer_purchases_enabled: payload.new_customer_purchases_enabled !== false,
         bot_addon_sales_enabled: payload.bot_addon_sales_enabled !== false,
+        gateway_temporarily_disabled: payload?.gateway_temporarily_disabled === true,
+        card_to_card_temporarily_disabled: payload?.card_to_card_temporarily_disabled === true,
       });
     } catch (error) {
       alert(error instanceof Error ? error.message : "دریافت تنظیمات فروش ناموفق بود.");
@@ -608,22 +618,23 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
   };
 
   const updateSubscriptionSalesSetting = async (
-    key: "new_customer_purchases_enabled" | "bot_addon_sales_enabled",
+    key: "gateway_temporarily_disabled" | "card_to_card_temporarily_disabled" | "new_customer_purchases_enabled" | "bot_addon_sales_enabled",
     value: boolean,
   ) => {
-    const next = { ...subscriptionSalesSettings, [key]: value };
     setSubscriptionSalesLoading(true);
     try {
       const response = await fetch(`${apiUrl}/admin/subscription-sales`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(next),
+        body: JSON.stringify({ [key]: value }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "ذخیره تنظیمات فروش ناموفق بود.");
       setSubscriptionSalesSettings({
         new_customer_purchases_enabled: payload.new_customer_purchases_enabled === true,
         bot_addon_sales_enabled: payload.bot_addon_sales_enabled === true,
+        gateway_temporarily_disabled: payload?.gateway_temporarily_disabled === true,
+        card_to_card_temporarily_disabled: payload?.card_to_card_temporarily_disabled === true,
       });
     } catch (error) {
       alert(error instanceof Error ? error.message : "ذخیره تنظیمات فروش ناموفق بود.");
@@ -647,6 +658,7 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
             old_price: p.oldPrice,
             discount: p.discount,
             popular: p.popular,
+            temporarily_disabled: Boolean(p.temporarilyDisabled),
           }))
         ),
       });
@@ -1721,7 +1733,7 @@ const handleDeleteSub = async (subId: number) => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8 }}
             onClick={() => setActiveTab("refunds")}
-            className="flex cursor-pointer items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-950/20 p-3 text-right shadow-sm transition hover:border-purple-400/60 sm:gap-4 sm:p-4"
+            className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-right shadow-sm transition hover:border-amber-400/50 sm:gap-4 sm:p-4"
           >
             <div className="rounded-xl bg-yellow-500/10 p-2 text-yellow-400 sm:p-3">
               <Hourglass className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -1750,19 +1762,19 @@ const handleDeleteSub = async (subId: number) => {
             const swipe = offset.x;
             if (swipe < -50) {
               // سوایپ به چپ
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot", "blog"];
               const idx = tabs.indexOf(activeTab);
               if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
             } else if (swipe > 50) {
               // سوایپ به راست
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot", "blog"];
               const idx = tabs.indexOf(activeTab);
               if (idx > 0) setActiveTab(tabs[idx - 1]);
             }
           }}
         ></motion.div>
 
-          <div className="flex w-full gap-1 overflow-x-auto md:w-auto">
+          <div className="flex w-full gap-1 overflow-x-auto whitespace-nowrap scroll-smooth px-2 pb-1 [scrollbar-width:none] md:w-auto">
             <Button
               variant={activeTab === "users" ? "default" : "ghost"}
               onClick={() => setActiveTab("users")}
@@ -1822,7 +1834,7 @@ const handleDeleteSub = async (subId: number) => {
               onClick={() => { setTransactionsPage(1); setActiveTab("zibal"); }}
               className={`shrink-0 gap-2 ${
                 activeTab === "zibal"
-                  ? "bg-[#d6ad60] text-[#101827]"
+                  ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90"
                   : "text-gray-400 hover:bg-white/5 hover:text-white"
               }`}
             >
@@ -1830,16 +1842,13 @@ const handleDeleteSub = async (subId: number) => {
               <span className="hidden sm:inline">زیبال</span>
             </Button>
 
-            <Link href="/admin/tickets">
-              <Button
-                variant="ghost"
-                className="shrink-0 gap-2 text-gray-400 hover:bg-[#0b151f] hover:text-white"
-              >
+     <Link href="/admin/tickets">
+       <Button
+        variant="ghost" className="shrink-0 gap-2 text-gray-400 hover:bg-[#0b151f] hover:text-white">
                 <MessageSquare className="h-4 w-4" />
                 <span className="hidden sm:inline">تیکت‌ها</span>
-              </Button>
+            </Button>
             </Link>
-
 
             <Button
               variant={activeTab === "tools" ? "default" : "ghost"}
@@ -1852,6 +1861,14 @@ const handleDeleteSub = async (subId: number) => {
             >
               <Wrench className="h-4 w-4" />
               <span className="hidden sm:inline">ابزارها</span>
+            </Button>
+            <Button
+              variant={activeTab === "analytics" ? "default" : "ghost"}
+              onClick={() => setActiveTab("analytics")}
+              className={"shrink-0 gap-2 " + (activeTab === "analytics" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white")}
+            >
+              <BarChart3 className="h-4 w-4" />
+              <span className="hidden sm:inline">آمار</span>
             </Button>
             <Button
               variant={activeTab === "broadcasts" ? "default" : "ghost"}
@@ -1888,9 +1905,19 @@ const handleDeleteSub = async (subId: number) => {
               <DollarSign className="h-4 w-4" />
               <span className="hidden sm:inline">مدیریت قیمت‌ها</span>
             </Button>
-
+            <Button
+              variant={activeTab === "trading_bot" ? "default" : "ghost"}
+              onClick={() => setActiveTab("trading_bot")}
+              className={`shrink-0 gap-2 ${activeTab === "trading_bot" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}
+            >
+              <Bot className="h-4 w-4" />
+              <span className="hidden sm:inline">پایش ربات</span>
+            </Button>
+            <Button variant={activeTab === "blog" ? "default" : "ghost"} onClick={() => setActiveTab("blog")} className={`shrink-0 gap-2 ${activeTab === "blog" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}><BookOpen className="h-4 w-4" /><span className="hidden sm:inline">بلاگ</span></Button>
 
           </div>
+
+        {activeTab === "trading_bot" && <TradingBotDiagnosticsPanel />}
 
         {/* ═══ تب users ═══ */}
         {activeTab === "users" && (
@@ -1989,10 +2016,10 @@ const handleDeleteSub = async (subId: number) => {
                       </th>
                       <th
                         className="cursor-pointer px-3 py-3 font-medium hover:text-[#d6ad60]"
-                        onClick={() => requestSort("last_login")}
+                        onClick={() => requestSort("last_seen_at")}
                       >
-                        آخرین ورود{" "}
-                        {sortConfig?.key === "last_login" && (
+                        آخرین حضور{" "}
+                        {sortConfig?.key === "last_seen_at" && (
                           <ArrowUpDown className="inline h-3 w-3" />
                         )}
                       </th>
@@ -2026,12 +2053,6 @@ const handleDeleteSub = async (subId: number) => {
                         >
                           <td className="px-3 py-3">
                             <div className="flex items-center gap-2">
-                              <span
-                                className={`h-2 w-2 rounded-full ${
-                                  isUserOnline(u.last_seen_at) ? "bg-green-500" : "bg-gray-500"
-                                }`}
-                                title={isUserOnline(u.last_seen_at) ? "آنلاین" : "آفلاین"}
-                              />
                               <span className="dir-ltr font-mono text-xs font-bold text-white">
                                 {u.phone}
                               </span>
@@ -2072,7 +2093,11 @@ const handleDeleteSub = async (subId: number) => {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-[10px] text-gray-400">
-                            {formatFaDateTime(u.last_login)}
+                            {u.last_seen_at ? (
+                              u.online_today ? (
+                                <span className="font-semibold text-emerald-300">امروز · {formatFaDateTime(u.last_seen_at)}</span>
+                              ) : formatFaDateTime(u.last_seen_at)
+                            ) : "—"}
                           </td>
                           <td className="px-3 py-3 text-[10px] text-gray-400">
                             {formatFaDate(u.created_at)}
@@ -2138,6 +2163,11 @@ const handleDeleteSub = async (subId: number) => {
                       <span className="rounded-full bg-[#d6ad60]/10 px-3 py-1 text-xs font-bold text-[#d6ad60]">
                         {getPlanNameFa(p.plan)}
                       </span>
+                      {p.status === "needs_review" && (
+                        <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-1 text-[10px] font-bold text-orange-300">
+                          نیازمند بررسی دستی
+                        </span>
+                      )}
                       <span className="flex items-center gap-1 text-xs text-gray-400">
                         <Clock className="h-3 w-3" />{" "}
                         {new Date(p.created_at).toLocaleString("fa-IR")}
@@ -2168,30 +2198,41 @@ const handleDeleteSub = async (subId: number) => {
                         <strong>توضیحات کاربر:</strong> {p.receipt_note}
                       </div>
                     )}
+                    {p.status === "needs_review" && p.admin_note && (
+                      <div className="rounded-lg border border-orange-500/20 bg-orange-500/10 p-2 text-xs leading-5 text-orange-200">
+                        <strong>علت بررسی دستی:</strong> {p.admin_note}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex w-full shrink-0 gap-2 border-t border-white/10 pt-2 md:w-auto md:border-r md:border-t-0 md:pl-4 md:pt-0">
-                    <Button
-                      size="sm"
-                      className="flex-1 gap-1 bg-green-600 text-white hover:bg-green-700 md:flex-none"
-                      onClick={() => {
-                        setNoteAction({ type: "approve", id: p.id });
-                        setIsNoteModalOpen(true);
-                      }}
-                    >
-                      <CheckCircle2 className="h-4 w-4" /> تایید
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="flex-1 gap-1 md:flex-none"
-                      onClick={() => {
-                        setNoteAction({ type: "reject", id: p.id });
-                        setIsNoteModalOpen(true);
-                      }}
-                    >
-                      <XCircle className="h-4 w-4" /> رد
-                    </Button>
-                  </div>
+                  {p.status === "needs_review" ? (
+                    <div className="w-full shrink-0 rounded-lg border border-orange-500/20 bg-orange-500/5 p-3 text-xs leading-5 text-orange-200 md:w-64">
+                      تا زمان تطبیق مبلغ با سابقه درگاه، تأیید یا رد خودکار از این بخش غیرفعال است. جزئیات در تاریخچه تراکنش‌ها قابل مشاهده است.
+                    </div>
+                  ) : (
+                    <div className="flex w-full shrink-0 gap-2 border-t border-white/10 pt-2 md:w-auto md:border-r md:border-t-0 md:pl-4 md:pt-0">
+                      <Button
+                        size="sm"
+                        className="flex-1 gap-1 bg-green-600 text-white hover:bg-green-700 md:flex-none"
+                        onClick={() => {
+                          setNoteAction({ type: "approve", id: p.id });
+                          setIsNoteModalOpen(true);
+                        }}
+                      >
+                        <CheckCircle2 className="h-4 w-4" /> تایید
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="flex-1 gap-1 md:flex-none"
+                        onClick={() => {
+                          setNoteAction({ type: "reject", id: p.id });
+                          setIsNoteModalOpen(true);
+                        }}
+                      >
+                        <XCircle className="h-4 w-4" /> رد
+                      </Button>
+                    </div>
+                  )}
                 </motion.div>
               ))
             )}
@@ -2470,64 +2511,7 @@ const handleDeleteSub = async (subId: number) => {
         {/* ═══ تب tools ═══ */}
         {activeTab === "tools" && (
           <div className="space-y-4">
-            <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-[#d6ad60]">بازدید و وضعیت کاربران</h3>
-                  <p className="mt-1 text-[10px] text-gray-500">آمار تجمیعی روزانه بر اساس ساعت تهران</p>
-                </div>
-                <Button size="sm" variant="outline" onClick={fetchTrafficStats} className="h-8 gap-1 border-white/10 text-gray-300">
-                  <RotateCcw className="h-3 w-3" /> بروزرسانی
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">کاربران واردشده فعال</p>
-                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.online_users || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">فعالیت ثبت‌شده در 5 دقیقه اخیر</p>
-                </div>
-                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">بازدید صفحات امروز</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_today || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">{trafficStats?.date || "—"}</p>
-                </div>
-                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">بازدید صفحات دیروز</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
-                </div>
-              </div>
-              <div className="mt-3 rounded-lg border border-white/5 bg-black/20 p-3">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-200">روند بازدید ۷ روز اخیر</p>
-                    <p className="mt-1 text-[9px] text-gray-500">مجموع: {trafficViews7d.toLocaleString("fa-IR-u-nu-latn")} · میانگین روزانه: {trafficAverage7d.toLocaleString("fa-IR-u-nu-latn")}</p>
-                  </div>
-                  <span className="text-[9px] text-gray-500">بر اساس روز تهران</span>
-                </div>
-                {trafficDaily.length ? (
-                  <div className="flex h-32 items-end justify-between gap-2">
-                    {trafficDaily.map((day) => {
-                      const views = Number(day.page_views) || 0;
-                      const barHeight = Math.max(4, Math.round((views / maxTrafficViews) * 100));
-                      const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("fa-IR-u-nu-latn", { day: "2-digit", month: "2-digit" });
-                      return (
-                        <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                          <span className="num text-[9px] text-gray-400">{views.toLocaleString("fa-IR-u-nu-latn")}</span>
-                          <div className="flex h-20 w-full items-end rounded-t bg-white/[0.03]">
-                            <div className="w-full rounded-t bg-[#d6ad60]/75 transition-all" style={{ height: `${barHeight}%` }} />
-                          </div>
-                          <span className="text-[9px] text-gray-500">{label}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="py-5 text-center text-[10px] text-gray-500">هنوز داده‌ای برای نمایش روند هفتگی ثبت نشده است.</p>
-                )}
-              </div>
-              <p className="mt-3 text-[9px] leading-5 text-gray-500">برای حفظ حریم خصوصی، فقط تعداد کل بازدید صفحات ذخیره می‌شود؛ IP، شماره کاربر، شناسه بازدیدکننده و User-Agent ثبت نمی‌شوند. بازدیدهای پنل مدیریت در این آمار محاسبه نمی‌شوند.</p>
-            </section>
+            
 
             <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm">
               <div className="mb-3">
@@ -2860,6 +2844,8 @@ const handleDeleteSub = async (subId: number) => {
         {activeTab === "broadcasts" && <NotificationBroadcastPanel />}
 
         {/* ═══ تب verification ═══ */}
+        {activeTab === "analytics" && <AdminAnalyticsPanel token={token} />}
+
         {activeTab === "verification" && (
           <div className="space-y-4">
             
@@ -2925,27 +2911,27 @@ const handleDeleteSub = async (subId: number) => {
                 <h3 className="text-sm font-bold text-white">کنترل موقت فروش</h3>
                 <p className="mt-1 text-[10px] leading-5 text-gray-400">این گزینه‌ها فقط خرید عمومی را کنترل می‌کنند؛ اشتراک‌های فعال و دسترسی کاربران فعلی قطع نمی‌شود.</p>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2">
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                   <div>
-                    <p className="text-xs font-semibold text-white">پذیرش مشتری جدید</p>
-                    <p className="mt-1 text-[9px] leading-5 text-gray-500">کاربران بدون سابقه اشتراک پولی امکان خرید اول ندارند؛ مشتریان قبلی می‌توانند تمدید کنند.</p>
+                    <p className="text-xs font-semibold text-white">غیرفعال کردن موقت درگاه</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">توقف موقت پرداخت آنلاین زیبال در صفحه اشتراک‌ها</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
-                    onClick={() => void updateSubscriptionSalesSetting("new_customer_purchases_enabled", !subscriptionSalesSettings.new_customer_purchases_enabled)}
-                    className={subscriptionSalesSettings.new_customer_purchases_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
-                    {subscriptionSalesSettings.new_customer_purchases_enabled ? "فعال" : "متوقف"}
+                    onClick={() => void updateSubscriptionSalesSetting("gateway_temporarily_disabled", !subscriptionSalesSettings.gateway_temporarily_disabled)}
+                    className={subscriptionSalesSettings.gateway_temporarily_disabled ? "tm-pill-disabled shrink-0 border border-red-500/40 bg-red-500/20 text-red-300" : "tm-pill-active shrink-0 border border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
+                    {subscriptionSalesSettings.gateway_temporarily_disabled ? "غیرفعال شده" : "فعال (عادی)"}
                   </Button>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                   <div>
-                    <p className="text-xs font-semibold text-white">فروش افزونه ربات</p>
-                    <p className="mt-1 text-[9px] leading-5 text-gray-500">خرید افزونه برای مشتری جدید متوقف می‌شود؛ دسترسی اشتراک‌های فعال باقی می‌ماند.</p>
+                    <p className="text-xs font-semibold text-white">غیرفعال کردن موقت کارت به کارت</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">توقف موقت ثبت فیش کارت به کارت در صفحه اشتراک‌ها</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
-                    onClick={() => void updateSubscriptionSalesSetting("bot_addon_sales_enabled", !subscriptionSalesSettings.bot_addon_sales_enabled)}
-                    className={subscriptionSalesSettings.bot_addon_sales_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
-                    {subscriptionSalesSettings.bot_addon_sales_enabled ? "فعال" : "متوقف"}
+                    onClick={() => void updateSubscriptionSalesSetting("card_to_card_temporarily_disabled", !subscriptionSalesSettings.card_to_card_temporarily_disabled)}
+                    className={subscriptionSalesSettings.card_to_card_temporarily_disabled ? "tm-pill-disabled shrink-0 border border-red-500/40 bg-red-500/20 text-red-300" : "tm-pill-active shrink-0 border border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
+                    {subscriptionSalesSettings.card_to_card_temporarily_disabled ? "غیرفعال شده" : "فعال (عادی)"}
                   </Button>
                 </div>
               </div>
@@ -2984,12 +2970,15 @@ const handleDeleteSub = async (subId: number) => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {pricingPlans.map((plan, idx) => (
-                  <div key={plan.id} className="rounded-xl border border-white/5 bg-black/20 p-4 space-y-3">
+                  <div key={plan.id} className={`rounded-xl border bg-black/20 p-4 space-y-3 ${plan.temporarilyDisabled ? "border-red-500/40" : "border-white/5"}`}>
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-gray-200">{plan.title} ({plan.days} روز)</h3>
                       {plan.isAddon && <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-bold text-emerald-300">افزونه ربات</span>}
                       {plan.popular && (
                         <span className="bg-[#d6ad60] text-[#030712] text-[9px] font-bold px-2 py-0.5 rounded-full">پرفروش</span>
+                      )}
+                      {plan.temporarilyDisabled && (
+                        <span className="rounded-full border border-red-500/40 bg-red-500/20 px-2 py-0.5 text-[9px] font-bold text-red-300">غیرفعال موقت</span>
                       )}
                     </div>
 
@@ -3036,7 +3025,8 @@ const handleDeleteSub = async (subId: number) => {
                       <span className="text-sm font-bold text-[#d6ad60]">{plan.discount}٪</span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="flex items-center gap-2">
                       <input
                         type="checkbox"
                         id={`popular-${plan.id}`}
@@ -3053,6 +3043,23 @@ const handleDeleteSub = async (subId: number) => {
                         نمایش به عنوان «پیشنهاد ویژه»
                       </label>
                     </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id={`temp-disabled-${plan.id}`}
+                          checked={Boolean(plan.temporarilyDisabled)}
+                          onChange={(e) => {
+                            const newPlans = [...pricingPlans];
+                            newPlans[idx].temporarilyDisabled = e.target.checked;
+                            setPricingPlans(newPlans);
+                          }}
+                          className="accent-red-500"
+                        />
+                        <label htmlFor={`temp-disabled-${plan.id}`} className="text-xs text-red-300 cursor-pointer">
+                          غیرفعال موقت
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -3060,7 +3067,7 @@ const handleDeleteSub = async (subId: number) => {
           </motion.div>
         )}
 
-
+        {activeTab === "blog" && (<div className="rounded-2xl border border-white/10 bg-[#0b151f] p-4 sm:p-6"><div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4"><div className="flex flex-wrap items-center gap-3"><h2 className="flex items-center gap-2 text-lg font-bold text-white"><BookOpen className="h-5 w-5 text-[#d6ad60]" />بلاگ تریدمون</h2><span className="rounded-full border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-2.5 py-0.5 text-xs font-medium text-[#d6ad60]"><span dir="ltr" className="tabular-nums">{BLOG_POSTS.length}</span> مقاله</span></div><a href="/blog" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/10 hover:text-[#d6ad60]"><ExternalLink className="h-3.5 w-3.5" />مشاهده صفحه بلاگ</a></div><div className="grid grid-cols-1 gap-3 md:grid-cols-2">{BLOG_POSTS.map((post) => (<div key={post.slug} className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-black/25 p-4"><div className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">{post.category}</span><span className="text-xs text-slate-400"><span dir="ltr" className="tabular-nums">{post.readingTimeMinutes}</span> دقیقه</span></div><h3 className="text-sm font-semibold text-white">{post.title}</h3><p dir="ltr" className="truncate font-mono text-xs text-slate-400">{post.slug}</p></div><div className="flex items-center gap-2 pt-1"><a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/10 hover:text-[#d6ad60]"><ExternalLink className="h-3.5 w-3.5" />باز کردن</a><button type="button" onClick={() => { const fullUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/blog/${post.slug}`; navigator.clipboard?.writeText(fullUrl); setCopiedBlogSlug(post.slug); setTimeout(() => setCopiedBlogSlug((prev) => (prev === post.slug ? null : prev)), 2000); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-1.5 text-xs font-medium text-[#d6ad60] transition hover:bg-[#d6ad60]/20">{copiedBlogSlug === post.slug ? <><Check className="h-3.5 w-3.5" />کپی شد</> : <><Copy className="h-3.5 w-3.5" />کپی لینک</>}</button></div></div>))}</div></div>)}
 
 
       </main>
@@ -3171,19 +3178,14 @@ const handleDeleteSub = async (subId: number) => {
                 <UserIcon className="h-4 w-4 text-[#d6ad60]" /> مشخصات کاربر
               </h3>
               <div className="space-y-2.5 text-[11px]">
-                <div className="flex justify-between items-center bg-black/20 p-2 rounded-lg">
-                  <span className="text-gray-400">وضعیت:</span>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${isUserOnline(userDetails.user.last_seen_at) ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-white/5 text-gray-400 border border-white/10"}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${isUserOnline(userDetails.user.last_seen_at) ? "bg-green-500 animate-pulse" : "bg-gray-500"}`} />
-                    {isUserOnline(userDetails.user.last_seen_at) ? "آنلاین" : "آفلاین"}
-                    {userDetails.user.last_seen_at && (
-                      <span className="text-gray-500 font-normal mr-1">({formatFaDateTime(userDetails.user.last_seen_at)})</span>
-                    )}
-                  </span>
-                </div>
+
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
                   <span className="text-gray-400">آخرین ورود:</span>
                   <span className="dir-ltr text-gray-300">{formatFaDateTime(userDetails.user.last_login)}</span>
+                </div>
+                <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
+                  <span className="text-gray-400">آخرین حضور:</span>
+                  <span className={`dir-ltr ${userDetails.user.last_seen_at ? "text-emerald-300" : "text-gray-500"}`}>{formatFaDateTime(userDetails.user.last_seen_at)}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
                   <span className="text-gray-400">آی‌پی:</span>

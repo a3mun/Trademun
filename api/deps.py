@@ -12,9 +12,10 @@ Dependencyهای مشترک FastAPI — احراز هویت و rate limiting
 """
 
 import logging
+from ipaddress import ip_address
 import secrets
 import time
-from collections import defaultdict
+from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -34,11 +35,25 @@ logger = logging.getLogger(__name__)
 # ۱. احراز هویت ادمین
 # ═══════════════════════════════════════════════════════════
 def _client_ip(request: Request) -> str:
-    """IP واقعی — با احتساب reverse proxy"""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Return the canonical client IP normalized by the trusted Caddy proxy.
+
+    Raw X-Forwarded-For is deliberately not trusted here: Caddy resolves the
+    proxy chain and overwrites X-Real-IP before forwarding to the API.
+    """
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        try:
+            return str(ip_address(real_ip))
+        except ValueError:
+            logger.warning("[Proxy] Ignoring invalid X-Real-IP header")
+
+    peer_ip = request.client.host if request.client else ""
+    if peer_ip:
+        try:
+            return str(ip_address(peer_ip))
+        except ValueError:
+            return peer_ip
+    return "unknown"
 
 
 async def require_admin(
@@ -78,7 +93,8 @@ async def require_admin(
 # ═══════════════════════════════════════════════════════════
 # ۲. Rate limiting ساده
 # ═══════════════════════════════════════════════════════════
-_buckets: dict[str, list[float]] = defaultdict(list)
+_buckets: OrderedDict[str, list[float]] = OrderedDict()
+_MAX_RATE_LIMIT_BUCKETS = 10000
 _ADMIN_RATE_BYPASS_TTL = 5.0
 _admin_rate_bypass_cache: dict[str, tuple[float, bool]] = {}
 
@@ -124,13 +140,19 @@ def _is_verified_admin_request(request: Request) -> bool:
 
 def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
     now = time.time()
-    bucket = _buckets[key]
+    bucket = _buckets.get(key)
+    if bucket is None:
+        bucket = []
+    else:
+        _buckets.move_to_end(key)
 
     cutoff = now - window_sec
     while bucket and bucket[0] < cutoff:
         bucket.pop(0)
 
     if len(bucket) >= limit:
+        _buckets[key] = bucket
+        _buckets.move_to_end(key)
         retry_after = int(bucket[0] + window_sec - now) + 1
         logger.warning(f"[RateLimit] ⚠️ {key} از حد گذشت ({limit}/{window_sec}s)")
         raise HTTPException(
@@ -140,6 +162,27 @@ def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
         )
 
     bucket.append(now)
+    _buckets[key] = bucket
+    _buckets.move_to_end(key)
+    while len(_buckets) > _MAX_RATE_LIMIT_BUCKETS:
+        _buckets.popitem(last=False)
+
+
+def rate_limit_user(
+    request: Request,
+    scope: str,
+    user_id: int | str,
+    limit: int,
+    window_sec: int = 60,
+) -> None:
+    """Apply a per-user feature limit while exempting verified active admins.
+
+    Authentication throttles (OTP/login) intentionally keep using rate_limit()
+    directly and are therefore never bypassed by this helper.
+    """
+    if _is_verified_admin_request(request):
+        return
+    rate_limit(f"{scope}:{user_id}", limit, window_sec)
 
 
 def reset_rate_limits() -> None:
@@ -158,18 +201,19 @@ def rate_limit_for(request: Request, scope: str, limit: int, window_sec: int = 6
 # ۳. 🔴 فاز ۱۶.۲ — بررسی اشتراک فعال (Pro)
 # ═══════════════════════════════════════════════════════════
 async def require_active_subscription(
-    user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
 ) -> User:
     """فقط کاربران با پلن Pro فعال یا ادمین."""
-    if user.is_admin:
-        return user
+    with Session(engine) as session:
+        user = get_current_user(credentials, session)
+        if user.is_admin:
+            return user
 
-    sub = session.exec(
-        select(Subscription)
-        .where(Subscription.user_id == user.id)
-        .order_by(Subscription.created_at.desc())
-    ).first()
+        sub = session.exec(
+            select(Subscription)
+            .where(Subscription.user_id == user.id)
+            .order_by(Subscription.created_at.desc())
+        ).first()
 
     if not sub:
         raise HTTPException(
@@ -265,17 +309,39 @@ def user_has_access(user: User, session: Session) -> bool:
     return allowed
 
 
-def require_access(
+def get_current_user_detached(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
-    session: Session = Depends(get_session),
+) -> User:
+    """Authenticate and release the DB session before a long read-only endpoint runs."""
+    with Session(engine) as session:
+        return get_current_user(credentials, session)
+
+
+def _require_access_with_short_session(
+    credentials: Optional[HTTPAuthorizationCredentials],
 ) -> Optional[User]:
-    """dependency مشترک مسیرهای تحلیل/داده. (sync → در threadpool اجرا می‌شود)"""
+    """Validate identity and subscription, then release the DB connection before endpoint work."""
     if not settings.ENFORCE_AUTH:
         return None
-    user = get_current_user(credentials, session)  # 401 اگر وارد نشده
-    if not user_has_access(user, session):
-        raise HTTPException(status_code=403, detail=SUBSCRIPTION_REQUIRED_DETAIL)
-    return user
+    with Session(engine) as session:
+        user = get_current_user(credentials, session)
+        if not user_has_access(user, session):
+            raise HTTPException(status_code=403, detail=SUBSCRIPTION_REQUIRED_DETAIL)
+        return user
+
+
+def require_access(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+) -> Optional[User]:
+    """Short-lived access check; never retain an auth DB session during endpoint work."""
+    return _require_access_with_short_session(credentials)
+
+
+def require_access_detached(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+) -> Optional[User]:
+    """Compatibility dependency for streaming routes; session closes before response creation."""
+    return _require_access_with_short_session(credentials)
 
 
 def ws_access_code(token: str) -> int:

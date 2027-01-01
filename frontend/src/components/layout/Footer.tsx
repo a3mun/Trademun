@@ -13,7 +13,7 @@ import {
   Info,
   HelpCircle,
   Phone,
-  Ticket,
+  BookOpen,
   Home,
   Bot,
   X,
@@ -29,7 +29,7 @@ const quickLinks = [
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
-  { href: "/dashboard/tickets", label: "ثبت تیکت", icon: Ticket },
+  { href: "/blog", label: "بلاگ تریدمون", icon: BookOpen },
 ];
 
 const socialLinks = [
@@ -43,6 +43,7 @@ const socialLinks = [
 
 
 function TrustBadges() {
+  const [enamadFailed, setEnamadFailed] = useState(false);
   return (
     <div className="flex flex-row items-center justify-center gap-3">
       {/* زیبال */}
@@ -56,6 +57,8 @@ function TrustBadges() {
         <img
           src="/logos/zibal-logo.png"
           alt="زیبال"
+          width={40}
+          height={40}
           className="max-h-7 max-w-full object-contain sm:max-h-10"
         />
       </a>
@@ -69,6 +72,9 @@ function TrustBadges() {
         title="نماد اعتماد الکترونیکی"
         className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white p-1.5 transition-transform hover:scale-105 sm:h-14 sm:w-24 sm:rounded-xl sm:p-2"
       >
+        {enamadFailed ? (
+          <span className="text-[10px] font-bold text-slate-700">اینماد</span>
+        ) : (
         <img
           referrerPolicy="origin"
           src="https://trustseal.enamad.ir/logo.aspx?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
@@ -76,7 +82,9 @@ function TrustBadges() {
           style={{ cursor: "pointer" }}
           className="max-h-7 max-w-full object-contain sm:max-h-10"
           {...{ code: "jUOINjWjTAjOBPnz52mIxW9RrL578POs" }}
+            onError={() => setEnamadFailed(true)}
         />
+        )}
       </a>
 
     </div>
@@ -316,15 +324,14 @@ export function Footer() {
               </Link>
               <p className="text-[11px] font-medium leading-7">
                 <span className="text-white/90">
-                معامله هوشمند، از اینجا شروع می‌شه!
-              </span>{" "}
-              <span className="text-[#d6ad60]">تریدمون نشه؟</span>
-            
+                  معامله هوشمند، از اینجا شروع می‌شه!
+                </span>{" "}
+                <span className="text-[#d6ad60]">تریدمون نشه؟</span>
               </p>
             </div>
 
-            {/* ستون ۲: دسترسی سریع در دو بخش کنار هم */}
-            <div className="col-span-4 grid grid-cols-2 gap-5 pt-3">
+            {/* سه ستون لینک؛ با فاصله کم و کمی متمایل به راست */}
+            <div className="col-span-4 grid grid-cols-2 gap-5 pt-3 md:translate-x-6">
               <div className="space-y-3">
                 <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                   دسترسی سریع
@@ -357,8 +364,8 @@ export function Footer() {
               </div>
             </div>
 
-            {/* ستون ۳: کانال‌ها و پشتیبانی */}
-            <div className="col-span-2 space-y-3 pt-3">
+            {/* ستون کانال‌ها؛ هم‌راستا با سه ستون میانی */}
+            <div className="col-span-2 space-y-3 pt-3 md:translate-x-6">
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 کانال‌ها و پشتیبانی
               </h4>
@@ -376,7 +383,7 @@ export function Footer() {
               ))}
             </div>
 
-            {/* ستون ۴: نمادهای اعتماد */}
+            {/* ستون نمادهای اعتماد */}
             <div className="col-span-2 flex items-start justify-center pt-4">
               <TrustBadges />
             </div>

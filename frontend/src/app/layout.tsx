@@ -9,6 +9,7 @@ import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { PriceAlertMonitor } from "@/components/signal/PriceAlertMonitor";
 import { PWAServiceWorker } from "@/components/layout/PWAServiceWorker";
+import { NavigationProgress } from "@/components/layout/NavigationProgress";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -35,7 +36,20 @@ export const metadata: Metadata = {
     template: "%s | تریدمون",
   },
   description:
-    "تریدمون پلتفرم پایش و تحلیل بازارهای مالی است؛ قیمت‌های لحظه‌ای، مقایسه صرافی‌ها و ابزارهای عمومی بدون ورود در دسترس‌اند و سیگنال‌ها و تحلیل‌های اختصاصی پس از ورود و دوره آزمایشی سه‌روزه ارائه می‌شوند.",
+    "تریدمون پلتفرم پایش و تحلیل بازارهای مالی است؛ قیمت‌های لحظه‌ای، مقایسه صرافی‌ها و ابزارهای عمومی بدون ورود در دسترس‌اند و تحلیل‌ها، سیگنال‌ها، مدیریت ریسک، معاملات آزمایشی (دمو) و ربات معامله‌گر نوبیتکس پس از ورود و با دسترسی مناسب ارائه می‌شوند.",
+  keywords: [
+    "تریدمون",
+    "Trademun",
+    "تحلیل بازارهای مالی",
+    "سیگنال ارز دیجیتال",
+    "ربات معامله‌گر نوبیتکس",
+    "معاملات آزمایشی",
+    "معامله دمو",
+    "مدیریت ریسک",
+    "مقایسه قیمت صرافی‌ها",
+    "تحلیل طلا و فارکس",
+    "بورس تهران",
+  ],
   applicationName: "تریدمون",
   authors: [{ name: "Trademun" }],
   creator: "Trademun",
@@ -140,6 +154,8 @@ const structuredData = {
         "نمایش شاخص ترس و طمع",
         "بررسی سطوح حمایت و مقاومت",
         "تحلیل و سیگنال اختصاصی برای کاربران دارای دسترسی",
+        "ربات معامله‌گر نوبیتکس با پشتیبانی از معاملات آزمایشی (دمو) و کنترل کاربر",
+        "جدول چندتایم‌فریمی و مدیریت ریسک معاملات",
       ],
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
@@ -156,14 +172,23 @@ export default function RootLayout({
       lang="fa"
       dir="rtl"
       className={`dark ${vazirmatn.variable} ${lalezar.variable}`}
+      data-theme="dark"
+      suppressHydrationWarning
     >
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var isBlog=location.pathname.indexOf("/blog")===0;var key=isBlog?"trademun-blog-theme":"trademun-theme";var def=isBlog?"light":"dark";var t=localStorage.getItem(key);if(t!=="light"&&t!=="dark"){t=def;}document.documentElement.setAttribute("data-theme",t);document.documentElement.classList.toggle("light",t==="light");document.documentElement.classList.toggle("dark",t==="dark");}catch(e){document.documentElement.setAttribute("data-theme","dark");}',
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
+        <NavigationProgress />
         <div className="relative z-10 min-h-screen">
           <MaintenanceGuard>
             <WebSocketProvider>

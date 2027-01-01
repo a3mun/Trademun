@@ -14,6 +14,13 @@ services/data_service.py
 """
 
 import logging
+import threading
+
+import time
+from copy import deepcopy
+from datetime import datetime, timezone
+from typing import Optional
+
 import pandas as pd
 
 from core.contracts import (
@@ -22,6 +29,7 @@ from core.contracts import (
     is_ohlcv_supported,
     source_lacks_ohlcv,
 )
+from core.data_diagnostics import record_data_diagnostic
 from core.data_fetcher import (
     fetch_history_by_source,
     fetch_iran_prices,
@@ -76,8 +84,10 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
 
     # ─── ۱. حذف کندل‌های تکراری ───
     df = df[~df.index.duplicated(keep="last")]
+    duplicate_count = original_len - len(df)
 
     # ─── ۲. حذف OHLC اشتباه (فقط اگه ستون‌ها موجود باشن) ───
+    invalid_ohlc_count = 0
     required_cols = {"high", "low", "open", "close"}
     if required_cols.issubset(df.columns):
         invalid_mask = (
@@ -87,10 +97,10 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
             | (df["low"] > df["open"])
             | (df["low"] > df["close"])
         )
-        invalid_count = int(invalid_mask.sum())
-        if invalid_count > 0:
+        invalid_ohlc_count = int(invalid_mask.sum())
+        if invalid_ohlc_count > 0:
             logger.warning(
-                f"[DataService] {source} {tf_name}: {invalid_count} کندل OHLC نامعتبر — حذف شد"
+                f"[DataService] {source} {tf_name}: {invalid_ohlc_count} کندل OHLC نامعتبر — حذف شد"
             )
             df = df[~invalid_mask]
     else:
@@ -105,13 +115,39 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         )
         df = df.sort_index()
 
-    # ─── ۴. قرارداد سازگار با main: فقط کندل‌های دارای حجم مثبت وارد تحلیل شوند ───
-    if "volume" in df.columns:
-        df = df[df["volume"] > 0]
+    # ─── ۴. حجم: در فارکس حجم صفر/ناموجود معتبر است؛ سایر منابع قرارداد قبلی را حفظ می‌کنند ───
+    volume_filtered_count = 0
+    forex_zero_or_missing_volume = 0
+    if source == "forex":
+        if "volume" not in df.columns:
+            df["volume"] = 0.0
+        else:
+            df["volume"] = pd.to_numeric(df["volume"], errors="coerce")
+        missing_volume_mask = df["volume"].isna()
+        forex_zero_or_missing_volume = int((missing_volume_mask | (df["volume"] == 0)).sum())
+        df["volume"] = df["volume"].fillna(0)
+        invalid_volume_mask = df["volume"] < 0
+        volume_filtered_count = int(invalid_volume_mask.sum())
+        if volume_filtered_count:
+            df = df[~invalid_volume_mask]
+        if forex_zero_or_missing_volume:
+            logger.info(
+                "[DataService] %s %s: forex_zero_or_missing_volume_retained=%d",
+                source, tf_name, forex_zero_or_missing_volume,
+            )
+    elif "volume" in df.columns:
+        positive_volume_mask = df["volume"] > 0
+        volume_filtered_count = len(df) - int(positive_volume_mask.sum())
+        df = df[positive_volume_mask]
 
-    if len(df) < original_len:
+    removed_count = duplicate_count + invalid_ohlc_count + volume_filtered_count
+    if removed_count > 0:
         logger.info(
-            f"[DataService] {source} {tf_name}: {original_len - len(df)} کندل نامعتبر حذف شد (باقیمانده: {len(df)})"
+            "[DataService] %s %s: candle filters duplicate=%d invalid_ohlc=%d "
+            "nonpositive_or_missing_volume=%d remaining=%d invalid_volume_removed=%d "
+            "forex_zero_or_missing_volume_retained=%d",
+            source, tf_name, duplicate_count, invalid_ohlc_count,
+            volume_filtered_count, len(df), volume_filtered_count, forex_zero_or_missing_volume,
         )
 
     # 🔴 فاز ۱۰.۸ — اگه دیتا خیلی کم بود، به تحلیل‌گر واگذار کن (نه اینکه None برگردونی)
@@ -199,6 +235,8 @@ def fetch_ohlcv(
 
         # ─── ۲. کش منفی ───
         if get_negative(cache_key):
+            if source == "forex":
+                record_data_diagnostic("forex", "negative_cache", ticker=ticker, timeframe=tf_name)
             logger.debug(f"[DataService] کش منفی: {cache_key}")
             return None
 
@@ -209,6 +247,8 @@ def fetch_ohlcv(
             if cached is not None:
                 return cached.copy(deep=True)
             if get_negative(cache_key):
+                if source == "forex":
+                    record_data_diagnostic("forex", "negative_cache", ticker=ticker, timeframe=tf_name)
                 return None
 
         return _fetch_ohlcv_uncached(
@@ -283,11 +323,17 @@ def _fetch_ohlcv_uncached(
 
         # ─── ۱. دیتا خالی ───
         if df is None or df.empty:
+            if candidate == "forex":
+                record_data_diagnostic(
+                    "forex", "no_usable_candles", ticker=ticker, timeframe=tf_name, only_if_unset=True
+                )
             logger.debug(f"[DataService] {candidate} دیتا نداد — بعدی")
             continue
 
         # ─── ۲. بازه‌ی اشتباه → رد کن ───
         if not interval_matches_tf(df, tf_name):
+            if candidate == "forex":
+                record_data_diagnostic("forex", "timeframe_mismatch", ticker=ticker, timeframe=tf_name)
             detail = interval_mismatch_detail(df, tf_name)
             mismatched.append(candidate)
             logger.warning(
@@ -299,6 +345,8 @@ def _fetch_ohlcv_uncached(
         # ─── ۳. اعتبارسنجی دیتا (🔴 فاز ۱۰.۸) ───
         df = _validate_ohlcv(df, tf_name, candidate)
         if df is None:
+            if candidate == "forex":
+                record_data_diagnostic("forex", "invalid_ohlc", ticker=ticker, timeframe=tf_name)
             logger.warning(
                 f"[DataService] ⚠️ {candidate} دیتای نامعتبر داد — صرافی بعدی"
             )
@@ -333,6 +381,87 @@ def _fetch_ohlcv_uncached(
     return None
 
 
+def _fresh_ws_quote(snapshot: dict | None, *, max_age_seconds: float) -> dict | None:
+    """Accept a WebSocket snapshot only while its source event is recent."""
+    if not isinstance(snapshot, dict):
+        return None
+    try:
+        price = float(snapshot.get("price") or 0)
+        observed_epoch = float(snapshot.get("observed_at") or snapshot.get("updated_at") or 0)
+        age_seconds = time.time() - observed_epoch
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if price <= 0 or observed_epoch <= 0 or age_seconds < 0 or age_seconds > max_age_seconds:
+        return None
+    return {
+        "price": price,
+        "observed_at": datetime.fromtimestamp(observed_epoch, timezone.utc).isoformat(),
+        "age_seconds": round(age_seconds, 3),
+        "is_stale": False,
+    }
+
+
+def _stamp_rest_quote(result: dict | None, source: str) -> dict | None:
+    """Attach retrieval metadata to REST snapshots without hiding exchange timestamps."""
+    if not isinstance(result, dict):
+        return result
+    quote = dict(result)
+    if source == "tsetmc":
+        return _refresh_tsetmc_quote(quote)
+    if not quote.get("observed_at"):
+        quote["observed_at"] = datetime.now(timezone.utc).isoformat()
+        quote["age_seconds"] = 0.0
+    quote.setdefault("is_stale", False)
+    quote.setdefault("price_type", "rest_snapshot")
+    return quote
+
+
+def _refresh_tsetmc_quote(quote: dict) -> dict:
+    """Re-evaluate TSETMC age even when the short quote cache is reused."""
+    observed_raw = quote.get("observed_at")
+    if not observed_raw or quote.get("price_type") != "last_trade":
+        quote["is_stale"] = True
+        quote["age_seconds"] = None
+        return quote
+    try:
+        observed_at = datetime.fromisoformat(str(observed_raw).replace("Z", "+00:00"))
+        if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+            raise ValueError("tsetmc_trade_timestamp_timezone_missing")
+        age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+        quote["age_seconds"] = round(age_seconds, 3)
+        quote["is_stale"] = (
+            quote.get("is_stale") is True
+            or age_seconds < -5
+            or age_seconds > 120
+        )
+    except (TypeError, ValueError, OverflowError):
+        quote["is_stale"] = True
+        quote["age_seconds"] = None
+    return quote
+
+_NOBITEX_WS_REJECT_LOG_INTERVAL_SECONDS = 30.0
+_nobitex_ws_reject_log_at: dict[tuple[str, str], float] = {}
+_nobitex_ws_reject_log_lock = threading.Lock()
+
+
+def _log_nobitex_ws_reject(ticker: str, reason: str, age_seconds: float | None = None) -> None:
+    now_mono = time.monotonic()
+    key = (str(ticker).upper(), reason)
+    with _nobitex_ws_reject_log_lock:
+        last_at = _nobitex_ws_reject_log_at.get(key)
+        if last_at is not None and (now_mono - last_at) < _NOBITEX_WS_REJECT_LOG_INTERVAL_SECONDS:
+            return
+        _nobitex_ws_reject_log_at[key] = now_mono
+    logger.info(
+        "[Quote] Nobitex WS quote rejected as stale/invalid "
+        "(ticker=%s, reason=%s, age_seconds=%s)",
+        ticker,
+        reason,
+        round(age_seconds, 3) if age_seconds is not None else None,
+    )
+
+
+
 # ═══════════════════════════════════════════════════════════
 # قیمت لحظه‌ای
 # ═══════════════════════════════════════════════════════════
@@ -350,34 +479,64 @@ def fetch_quote(ticker, source="nobitex"):
     # 🔴 فاز ۱۶.۵ — اول از WebSocket نوبیتکس (اگه source=nobitex)
     if source == "nobitex":
         try:
-            from core.nobitex_ws import get_nobitex_price, get_nobitex_stats
+            from core.nobitex_ws import get_nobitex_price_snapshot, get_nobitex_stats
 
-            price = get_nobitex_price(ticker)
-            if price is not None and price > 0:
-                # `price` از orderbook (سریع) — قبلاً تومانی شده
-                # `change_pct` از market-stats (دقیق) — ممکنه چند ثانیه قدیمی‌تر باشه
-                stats = get_nobitex_stats(ticker) or {}
-                try:
-                    change_pct = float(stats.get("dayChange", 0) or 0)
-                except (TypeError, ValueError):
-                    change_pct = 0.0
+            snapshot = get_nobitex_price_snapshot(ticker)
+            if isinstance(snapshot, dict):
+                price = float(snapshot.get("price") or 0)
+                observed_raw = snapshot.get("price_observed_at") or snapshot.get("observed_at")
+                price_timestamp_source = snapshot.get("price_timestamp_source") or snapshot.get("timestamp_source")
+                observed_at = datetime.fromisoformat(str(observed_raw).replace("Z", "+00:00"))
+                if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+                    raise ValueError("nobitex_ws_timestamp_timezone_missing")
+                age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+                # Last trade has its own timestamp: a newer orderbook publication
+                # must never make an older last-trade value appear fresh.
+                if (
+                    price > 0
+                    and 0 <= age_seconds <= 5
+                    and price_timestamp_source == "exchange_trade_time"
+                ):
+                    stats = get_nobitex_stats(ticker) or {}
+                    try:
+                        change_pct = float(stats.get("dayChange", 0) or 0)
+                    except (TypeError, ValueError):
+                        change_pct = 0.0
 
-                return {
-                    "ticker": ticker,
-                    "price": price,
-                    "change_pct": change_pct,
-                    "source": "nobitex",
-                }
+                    return {
+                        "ticker": ticker,
+                        "price": price,
+                        "change_pct": change_pct,
+                        "source": "nobitex",
+                        "price_type": "last_trade",
+                        "observed_at": observed_at.astimezone(timezone.utc).isoformat(),
+                        "age_seconds": round(age_seconds, 3),
+                        "is_stale": False,
+                    }
+                if price <= 0:
+                    reject_reason = "missing_price"
+                elif snapshot.get("price_observed_at") is None:
+                    reject_reason = "missing_trade_timestamp"
+                elif price_timestamp_source != "exchange_trade_time":
+                    reject_reason = "wrong_timestamp_source"
+                elif age_seconds < 0:
+                    reject_reason = "future_timestamp"
+                else:
+                    reject_reason = "stale_trade"
+                _log_nobitex_ws_reject(ticker, reject_reason, age_seconds)
         except Exception as e:
-            logger.debug(f"[Quote] WS nobitex: {e!r}")
+            logger.debug(f"[Quote] WS nobitex unavailable/stale: {e!r}")
 
     # 🔴 فاز ۱۶.۵ — WebSocket بیت‌پین
     if source == "bitpin":
         try:
-            from core.bitpin_ws import get_bitpin_price, get_bitpin_stats
+            from core.bitpin_ws import get_bitpin_price_snapshot, get_bitpin_stats
 
-            price = get_bitpin_price(ticker)
-            if price is not None and price > 0:
+            snapshot = _fresh_ws_quote(
+                get_bitpin_price_snapshot(ticker), max_age_seconds=15
+            )
+            if snapshot is not None:
+                price = snapshot["price"]
                 # قیمت از candle_update (هر ۱۰ ثانیه)
                 # change_pct از REST (چون candle_update نداره)
                 stats = get_bitpin_stats(ticker) or {}
@@ -391,6 +550,8 @@ def fetch_quote(ticker, source="nobitex"):
                     "price": price,
                     "change_pct": change_pct,
                     "source": "bitpin",
+                    "price_type": "ws_update",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS bitpin: {e!r}")
@@ -403,38 +564,50 @@ def fetch_quote(ticker, source="nobitex"):
             from core.tabdeal_ws import get_tabdeal_price
 
             ws_data = get_tabdeal_price(ticker)
-            if ws_data and ws_data.get("price"):
+            snapshot = _fresh_ws_quote(ws_data, max_age_seconds=6)
+            if snapshot is not None:
                 return {
                     "ticker": ticker,
-                    "price": float(ws_data["price"]),
+                    "price": snapshot["price"],
                     "change_pct": 0.0,
                     "source": "tabdeal",
+                    "price_type": "orderbook_mid",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS tabdeal: {e!r}")
 
-        # 🔴 مسیر جدید: اگر WebSocket نداد، مستقیم از REST خود تبدیل بگیر
+        # 🔴 مسیر جدید: اگر WebSocket نداد، REST کوتاه‌مدت مشترک را بررسی کن
+        cache_key = f"quote:{ticker}:{source}"
+        cached = quote_cache.get(cache_key)
+        if cached is not None:
+            return cached
         try:
             from core.tabdeal_fetcher import fetch_tabdeal_ticker
 
             t = fetch_tabdeal_ticker(ticker)
             if t and t.get("price"):
-                return {
+                result = _stamp_rest_quote({
                     "ticker": ticker,
                     "price": float(t["price"]),
                     "change_pct": float(t.get("change_24h", 0) or 0),
                     "source": "tabdeal",
-                }
+                }, "tabdeal")
+                quote_cache.set(f"quote:{ticker}:{source}", result, 3)
+                return result
         except Exception as e:
             logger.debug(f"[Quote] REST tabdeal: {e!r}")
 
     # 🔴 فاز ۱۶.۵ — WebSocket والکس
     if source == "wallex":
         try:
-            from core.wallex_ws import get_wallex_price, get_wallex_stats
+            from core.wallex_ws import get_wallex_price_snapshot, get_wallex_stats
 
-            price = get_wallex_price(ticker)
-            if price is not None and price > 0:
+            snapshot = _fresh_ws_quote(
+                get_wallex_price_snapshot(ticker), max_age_seconds=15
+            )
+            if snapshot is not None:
+                price = snapshot["price"]
                 stats = get_wallex_stats(ticker) or {}
                 try:
                     change_pct = float(stats.get("24h_ch", 0) or 0)
@@ -446,6 +619,8 @@ def fetch_quote(ticker, source="nobitex"):
                     "price": price,
                     "change_pct": change_pct,
                     "source": "wallex",
+                    "price_type": "ws_update",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS wallex: {e!r}")
@@ -453,10 +628,13 @@ def fetch_quote(ticker, source="nobitex"):
     # 🔴 فاز ۱۶.۵ — WebSocket فارکس (Biquote)
     if source == "forex":
         try:
-            from core.forex_ws import get_forex_price, get_forex_stats
+            from core.forex_ws import get_forex_price_snapshot, get_forex_stats
 
-            price = get_forex_price(ticker)
-            if price is not None and price > 0:
+            snapshot = _fresh_ws_quote(
+                get_forex_price_snapshot(ticker), max_age_seconds=30
+            )
+            if snapshot is not None:
+                price = snapshot["price"]
                 stats = get_forex_stats(ticker) or {}
                 try:
                     change_pct = float(stats.get("dayDiffPercent", 0) or 0)
@@ -468,6 +646,8 @@ def fetch_quote(ticker, source="nobitex"):
                     "price": price,
                     "change_pct": change_pct,
                     "source": "forex",
+                    "price_type": "ws_update",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS forex: {e!r}")
@@ -477,21 +657,33 @@ def fetch_quote(ticker, source="nobitex"):
         cached = quote_cache.get(cache_key)
         if cached is not None:
             return cached
-        try:
-            from core.forex_fetcher import fetch_forex_ticker
+        if get_negative(cache_key):
+            return None
+        with key_lock(cache_key):
+            cached = quote_cache.get(cache_key)
+            if cached is not None:
+                return cached
+            if get_negative(cache_key):
+                return None
+            try:
+                from core.forex_fetcher import fetch_forex_ticker
 
-            t = fetch_forex_ticker(ticker)
-            if t and t.get("price"):
-                quote_cache.set(cache_key, t, 3)
-                return t
-        except Exception as e:
-            logger.debug(f"[Quote] REST forex: {e!r}")
+                t = fetch_forex_ticker(ticker)
+                if t and t.get("price"):
+                    t = _stamp_rest_quote(t, "forex")
+                    clear_negative(cache_key)
+                    quote_cache.set(cache_key, t, 3)
+                    return t
+            except Exception as e:
+                logger.debug(f"[Quote] REST forex: {e!r}")
+            set_negative(cache_key, ttl=10)
+            return None
 
     # ─── fallback به REST (برای بقیه صرافی‌ها) ───
     cache_key = f"quote:{ticker}:{source}"
     cached = quote_cache.get(cache_key)
     if cached is not None:
-        return cached
+        return _refresh_tsetmc_quote(cached) if source == "tsetmc" else cached
 
     try:
         result = fetch_quote_by_source(ticker, source)
@@ -500,22 +692,84 @@ def fetch_quote(ticker, source="nobitex"):
         result = None
 
     if result:
+        result = _stamp_rest_quote(result, source)
         quote_cache.set(cache_key, result, 3 if source == "tsetmc" else 1)
     return result
 
+def get_fresh_nobitex_ws_orderbook_quote(
+    ticker: str, max_age_seconds: float = 15.0
+) -> Optional[dict]:
+    """Return an explicit orderbook-mid quote when WS book is fresh.
 
+    Does NOT replace or disguise `last_trade` in `fetch_quote()`; intended for
+    read-only/calm-symbol display paths that want to avoid redundant REST calls
+    when the live Nobitex WebSocket orderbook is healthy and up to date.
+    """
+    try:
+        from core.nobitex_ws import get_nobitex_price_snapshot, get_nobitex_stats
+
+        snapshot = get_nobitex_price_snapshot(ticker)
+        if not isinstance(snapshot, dict):
+            return None
+        book_ts_source = snapshot.get("book_timestamp_source")
+        book_observed_raw = snapshot.get("book_observed_at")
+        if book_ts_source != "exchange_last_update" or not book_observed_raw:
+            return None
+        observed_at = datetime.fromisoformat(str(book_observed_raw).replace("Z", "+00:00"))
+        if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+            return None
+        age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+        if age_seconds < 0 or age_seconds > max_age_seconds:
+            return None
+        best_bid = float(snapshot.get("best_bid") or 0)
+        best_ask = float(snapshot.get("best_ask") or 0)
+        mid = float(snapshot.get("mid") or 0)
+        if mid <= 0 and best_bid > 0 and best_ask > 0:
+            mid = (best_bid + best_ask) / 2.0
+        if mid <= 0:
+            return None
+        stats = get_nobitex_stats(ticker) or {}
+        try:
+            change_pct = float(stats.get("dayChange", 0) or 0)
+        except (TypeError, ValueError):
+            change_pct = 0.0
+        return {
+            "ticker": ticker,
+            "price": mid,
+            "best_bid": best_bid if best_bid > 0 else None,
+            "best_ask": best_ask if best_ask > 0 else None,
+            "change_pct": change_pct,
+            "source": "nobitex_ws_orderbook",
+            "price_type": "orderbook_mid",
+            "observed_at": observed_at.astimezone(timezone.utc).isoformat(),
+            "age_seconds": round(age_seconds, 3),
+            "is_stale": False,
+        }
+    except Exception as e:
+        logger.debug(f"[Quote] WS nobitex orderbook helper unavailable: {e!r}")
+        return None
+      
 def get_iran_prices():
+    """Return cached Iranian prices; collapse concurrent cache misses into one upstream fetch."""
     cache_key = "iran_prices"
     cached = data_cache.get(cache_key)
     if cached is not None:
-        return cached
-    try:
-        result = fetch_iran_prices()
-        data_cache.set(cache_key, result, 60)
-        return result
-    except Exception:
-        logger.exception("[DataService] خطا در iran_prices")
-        return {"prices": {}, "source": "None", "timestamp": ""}
+        return deepcopy(cached)
+    with key_lock(cache_key):
+        cached = data_cache.get(cache_key)
+        if cached is not None:
+            return deepcopy(cached)
+        try:
+            result = fetch_iran_prices()
+            if not isinstance(result, dict):
+                result = {"prices": {}, "source": "None", "timestamp": ""}
+            data_cache.set(cache_key, result, 60 if result.get("prices") else 10)
+            return deepcopy(result)
+        except Exception:
+            logger.exception("[DataService] خطا در iran_prices")
+            fallback = {"prices": {}, "source": "None", "timestamp": ""}
+            data_cache.set(cache_key, fallback, 10)
+            return {"prices": {}, "source": "None", "timestamp": ""}
 
 
 def get_default_symbol(source):

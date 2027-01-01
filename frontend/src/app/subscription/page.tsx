@@ -67,7 +67,10 @@ type Plan = {
   popular: boolean;
   requiresBaseSubscription?: boolean;
   isAddon?: boolean;
+  temporarilyDisabled?: boolean;
 };
+
+const BOT_ADDON_PLAN_ID = "trading_bot_1_month";
 
 const PLAN_TITLES: Record<string, string> = {
   "1_month": "یک‌ماهه",
@@ -87,7 +90,7 @@ const PLAN_DAYS: Record<string, number> = {
   "trading_bot_1_month": 30,
 };
 
-const numberFormat = new Intl.NumberFormat("fa-IR");
+const numberFormat = new Intl.NumberFormat("en-US");
 
 function formatPrice(value: unknown) {
   const number = Number(value);
@@ -218,6 +221,9 @@ export default function SubscriptionPage() {
   const [freeActivated, setFreeActivated] = useState(false);
   const [includeBotAddon, setIncludeBotAddon] = useState(false);
   const [freeActivatedBot, setFreeActivatedBot] = useState(false);
+  const [gatewayTemporarilyDisabled, setGatewayTemporarilyDisabled] = useState(false);
+  const [cardToCardTemporarilyDisabled, setCardToCardTemporarilyDisabled] = useState(false);
+  const [disabledPlanIds, setDisabledPlanIds] = useState<string[]>([]);
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -235,6 +241,35 @@ export default function SubscriptionPage() {
   const bundledBotPrice = Number(botAddonPlan?.price ?? 0) * botTermMonths;
   const checkoutTotalPrice = Number(selectedPlanData?.price ?? 0) +
     (isBundledSelection ? bundledBotPrice : 0);
+
+  const isPlanTemporarilyDisabled = useCallback(
+    (planId: string) => {
+      if (disabledPlanIds.includes(planId)) return true;
+      const matchedPlan = plans.find((plan) => plan.id === planId);
+      return matchedPlan?.temporarilyDisabled === true;
+    },
+    [disabledPlanIds, plans]
+  );
+  const botPlanTemporarilyDisabled = isPlanTemporarilyDisabled(BOT_ADDON_PLAN_ID);
+  const selectedPlanTemporarilyDisabled = isPlanTemporarilyDisabled(selectedPlan);
+  const selectedCheckoutTemporarilyDisabled = selectedPlanTemporarilyDisabled || (includeBotAddon && botPlanTemporarilyDisabled);
+  const bothPaymentMethodsDisabled = gatewayTemporarilyDisabled && cardToCardTemporarilyDisabled;
+  const selectedPaymentMethodDisabled = (paymentMethod === "zibal" && gatewayTemporarilyDisabled) || (paymentMethod === "card" && cardToCardTemporarilyDisabled);
+  const isFreeSelected = checkoutTotalPrice === 0;
+
+  useEffect(() => {
+    if (paymentMethod === "zibal" && gatewayTemporarilyDisabled && !cardToCardTemporarilyDisabled) {
+      setPaymentMethod("card");
+    } else if (paymentMethod === "card" && cardToCardTemporarilyDisabled && !gatewayTemporarilyDisabled) {
+      setPaymentMethod("zibal");
+    }
+  }, [paymentMethod, gatewayTemporarilyDisabled, cardToCardTemporarilyDisabled]);
+
+  useEffect(() => {
+    if (includeBotAddon && botPlanTemporarilyDisabled) {
+      setIncludeBotAddon(false);
+    }
+  }, [includeBotAddon, botPlanTemporarilyDisabled]);
 
   const loadPlans = useCallback(async () => {
     setPlansLoading(true);
@@ -255,6 +290,9 @@ export default function SubscriptionPage() {
         const salesPayload = salesResponse.ok ? await salesResponse.json() : null;
         setBotSalesEnabled(salesPayload?.bot_addon_sales_enabled !== false);
         setNewCustomerSalesEnabled(salesPayload?.new_customer_purchases_enabled !== false);
+        setGatewayTemporarilyDisabled(salesPayload?.gateway_temporarily_disabled === true);
+        setCardToCardTemporarilyDisabled(salesPayload?.card_to_card_temporarily_disabled === true);
+        setDisabledPlanIds(Array.isArray(salesPayload?.disabled_plan_ids) ? salesPayload.disabled_plan_ids : []);
       } catch {
         setBotSalesEnabled(true);
         setNewCustomerSalesEnabled(true);
@@ -275,6 +313,7 @@ export default function SubscriptionPage() {
           popular: Boolean(value?.popular),
           requiresBaseSubscription: Boolean(value?.requires_base_subscription),
           isAddon: Boolean(value?.is_addon),
+          temporarilyDisabled: Boolean(value?.temporarily_disabled),
         })
       );
 
@@ -446,6 +485,19 @@ export default function SubscriptionPage() {
       return;
     }
 
+    if (selectedCheckoutTemporarilyDisabled) {
+      showError("اشتراک انتخاب‌شده موقتاً غیرفعال است و در حال حاضر امکان خرید آن وجود ندارد.");
+      return;
+    }
+    if (!isFreeSelected && bothPaymentMethodsDisabled) {
+      showError("هر دو روش پرداخت موقتاً غیرفعال هستند. لطفاً کمی بعد دوباره تلاش کنید.");
+      return;
+    }
+    if (!isFreeSelected && selectedPaymentMethodDisabled) {
+      showError("روش پرداخت انتخاب‌شده موقتاً غیرفعال است. لطفاً روش پرداخت دیگری انتخاب کنید.");
+      return;
+    }
+
     setIsConfirmOpen(true);
   };
 
@@ -458,6 +510,18 @@ export default function SubscriptionPage() {
       : selectedPlan;
     const checkoutPrice = checkoutTotalPrice;
     const isZeroPrice = checkoutPrice === 0;
+    if (selectedCheckoutTemporarilyDisabled) {
+      showError("اشتراک انتخاب‌شده موقتاً غیرفعال است و در حال حاضر امکان خرید آن وجود ندارد.");
+      return;
+    }
+    if (!isZeroPrice && bothPaymentMethodsDisabled) {
+      showError("هر دو روش پرداخت موقتاً غیرفعال هستند. لطفاً کمی بعد دوباره تلاش کنید.");
+      return;
+    }
+    if (!isZeroPrice && selectedPaymentMethodDisabled) {
+      showError("روش پرداخت انتخاب‌شده موقتاً غیرفعال است. لطفاً روش پرداخت دیگری انتخاب کنید.");
+      return;
+    }
     if (!isZeroPrice && paymentMethod === "card" && !paymentTime.trim()) {
       showError(
         "لطفاً زمان واریز را وارد کنید (مثال: 1404/10/25 - 16:42)"
@@ -509,7 +573,10 @@ export default function SubscriptionPage() {
           plan_requires_payment: "قیمت این اشتراک تغییر کرده است؛ صفحه را تازه‌سازی کنید و روش پرداخت را انتخاب کنید.",
           free_plan_use_activation_endpoint: "این اشتراک رایگان است و باید بدون ورود به درگاه فعال شود؛ صفحه را تازه‌سازی کنید.",
         };
-        throw new Error(paymentMessages[code] || "ثبت درخواست انجام نشد. لطفاً وضعیت اشتراک و درخواست‌های قبلی خود را بررسی کنید.");
+        if (res.status === 403 && code && !paymentMessages[code]) {
+          throw new Error(code);
+        }
+        throw new Error(paymentMessages[code] || (code && /[\u0600-\u06FF]/.test(code) ? code : "ثبت درخواست انجام نشد. لطفاً وضعیت اشتراک و درخواست‌های قبلی خود را بررسی کنید."));
       }
 
       if (!isZeroPrice && paymentMethod === "zibal" && data.payment_url) {
@@ -810,26 +877,30 @@ export default function SubscriptionPage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  {plans.filter((plan) => !plan.isAddon || baseSubscriptionActive).map((plan) => {
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {plans.filter((plan) => !plan.isAddon).map((plan) => {
                     const isSelected = selectedPlan === plan.id;
                     const hasDiscount =
                       Number(plan.discount) > 0;
                     const hasOldPrice =
                       Number(plan.oldPrice) > Number(plan.price);
                     const isBotAddon = Boolean(plan.isAddon);
+                    const isTemporarilyDisabled = isPlanTemporarilyDisabled(plan.id);
                     const isBotLocked = isBotAddon && (botSubscriptionActive || botSubscriptionReserved || (!botSalesEnabled && !botCustomerHistory));
+                    const isDisabled = isBotLocked || isTemporarilyDisabled;
 
                     return (
                       <button
                         key={plan.id}
                         type="button"
                         aria-pressed={isSelected}
-                        disabled={isBotLocked}
+                        disabled={isDisabled}
                         onClick={() => setSelectedPlan(plan.id)}
                         className={`relative flex min-h-[142px] flex-col items-center rounded-xl p-3 text-center transition-all duration-200 sm:items-stretch sm:p-4 sm:text-right ${
-                          isSelected
-                            ? "border border-[#d6ad60] bg-[#d6ad60]/[0.09] ring-1 ring-[#d6ad60]/20"
+                          isTemporarilyDisabled
+                            ? "cursor-not-allowed border border-red-500/50 bg-[#0d1724]/70 opacity-85"
+                            : isSelected
+                              ? "border border-[#d6ad60] bg-[#d6ad60]/[0.09] ring-1 ring-[#d6ad60]/20"
                             : isBotAddon
                               ? "border border-[#d6ad60]/30 bg-[#d6ad60]/[0.045] hover:border-[#d6ad60]/60 hover:bg-[#d6ad60]/[0.08]"
                               : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
@@ -840,7 +911,12 @@ export default function SubscriptionPage() {
                             {!botSalesEnabled && !botCustomerHistory ? "جذب جدید متوقف است" : botSubscriptionActive ? "فعال" : botSubscriptionReserved ? "رزرو شده" : Number(plan.price) === 0 ? "۱۰۰٪ تخفیف · رایگان" : getDiscountPercent(plan) > 0 ? getDiscountPercent(plan) + "٪ تخفیف" : "۳۰ روز"}
                           </span>
                         )}
-                        {plan.popular && (
+                        {isTemporarilyDisabled && (
+                          <span className="absolute -top-2.5 right-3 flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-red-300">
+                            غیرفعال موقت
+                          </span>
+                        )}
+                        {!isTemporarilyDisabled && plan.popular && (
                           <span className="absolute -top-2.5 right-3 flex items-center gap-1 rounded-full bg-[#d6ad60] px-2.5 py-1 text-[10px] font-extrabold text-[#07111f] shadow-lg">
                             <Sparkles className="h-2.5 w-2.5" />
                             پرفروش
@@ -865,7 +941,7 @@ export default function SubscriptionPage() {
                         )}
                         <div className="mt-auto">
                           <div className="flex flex-wrap items-baseline justify-center gap-1 sm:justify-start">
-                            <span className="text-base font-black text-white sm:text-lg">
+                            <span dir="ltr" className="text-base font-black tabular-nums text-white sm:text-lg">
                               {isBotAddon && Number(plan.price) === 0 ? "رایگان" : formatPrice(plan.price)}
                             </span>
                             <span className="text-[10px] text-gray-500">
@@ -900,13 +976,31 @@ export default function SubscriptionPage() {
                 </div>
               )}
 
-              {!baseSubscriptionActive && botAddonPlan && !plansLoading && !plansError && (
-                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.035] p-4">
+              {botAddonPlan && !plansLoading && !plansError && (
+                <div className={`mt-6 rounded-2xl border p-4 sm:p-5 ${botPlanTemporarilyDisabled ? "border-red-500/50 bg-[#0d1724]/70 opacity-85" : "border-[#d6ad60]/30 bg-[#08121e]"}`}>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
+                  <div className="flex items-center gap-3">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${botPlanTemporarilyDisabled ? "border-red-500/40 bg-red-500/10 text-red-300" : "border-[#d6ad60]/25 bg-[#d6ad60]/10 text-[#d6ad60]"}`}>
+                      <Bot className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className={`text-sm font-extrabold sm:text-base ${botPlanTemporarilyDisabled ? "text-red-200" : "text-[#e5c786]"}`}>ربات معامله‌گر تریدمون (افزونه مجزا)</h3>
+                      <p className="mt-0.5 text-[11px] text-gray-400">پایش فرصت‌های نوبیتکس، مدیریت ریسک و کنترل هوشمند موقعیت‌ها · <span dir="ltr" className="tabular-nums">30</span> روز</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {botPlanTemporarilyDisabled && (
+                      <span className="rounded-full border border-red-500/40 bg-red-500/20 px-2.5 py-1 text-[10px] font-extrabold text-red-300">غیرفعال موقت</span>
+                    )}
+                    <span dir="ltr" className="text-sm font-black tabular-nums text-white sm:text-base">{formatPriceLabel(botAddonPlan.price)}</span>
+                  </div>
+                </div>
+                <label className={`flex items-start gap-3 rounded-xl border p-3.5 transition ${botPlanTemporarilyDisabled ? "cursor-not-allowed border-red-500/30 bg-red-500/[0.04]" : "cursor-pointer border-[#d6ad60]/20 bg-[#d6ad60]/[0.04] hover:border-[#d6ad60]/40"}`}>
                   <input
                     type="checkbox"
                     checked={includeBotAddon}
                     onChange={(event) => setIncludeBotAddon(event.target.checked)}
-                    disabled={(!botSalesEnabled && !botCustomerHistory) || subscriptionStatusLoading || subscriptionStatusError || botSubscriptionReserved}
+                    disabled={botPlanTemporarilyDisabled || (!botSalesEnabled && !botCustomerHistory) || subscriptionStatusLoading || subscriptionStatusError || botSubscriptionReserved}
                     className="mt-1 h-4 w-4 accent-emerald-400"
                   />
                   <span className="min-w-0 flex-1">
@@ -934,6 +1028,13 @@ export default function SubscriptionPage() {
                     )}
                   </span>
                 </label>
+                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-white/[0.06] pt-3 text-[11px] text-gray-300 sm:grid-cols-2">
+                  <div className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]" /><span>پایش فرصت‌های معاملاتی نوبیتکس</span></div>
+                  <div className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]" /><span>محاسبه هوشمند حجم و مارجین</span></div>
+                  <div className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]" /><span>کنترل ریسک و حد ضرر خودکار</span></div>
+                  <div className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]" /><span>گزارش لحظه‌ای عملکرد موقعیت‌ها</span></div>
+                </div>
+                </div>
               )}
 
               {selectedPlanData && !plansLoading && !plansError && (
@@ -1082,18 +1183,25 @@ export default function SubscriptionPage() {
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "zibal"}
+                      disabled={gatewayTemporarilyDisabled}
                       onClick={() => setPaymentMethod("zibal")}
                       className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border px-4 pb-3 pt-10 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${
-                        paymentMethod === "zibal"
-                          ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
-                          : "border-white/[0.07] bg-black/20 hover:border-white/15"
+                        gatewayTemporarilyDisabled
+                          ? "cursor-not-allowed border-red-500/40 bg-[#0d1724]/70 opacity-65"
+                          : paymentMethod === "zibal"
+                            ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
+                            : "border-white/[0.07] bg-black/20 hover:border-white/15"
                       }`}
                     >
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#d6ad60]/10">
                         <Wallet className="h-5 w-5 text-[#d6ad60]" />
                       </div>
 
-                      <span className="absolute left-3 top-3 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[10px] font-bold text-emerald-300">فعال‌سازی آنی</span>
+                      {gatewayTemporarilyDisabled ? (
+                        <span className="absolute left-3 top-3 rounded-full border border-red-500/40 bg-red-500/20 px-2 py-1 text-[10px] font-bold text-red-300">غیرفعال</span>
+                      ) : (
+                        <span className="absolute left-3 top-3 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[10px] font-bold text-emerald-300">فعال‌سازی آنی</span>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-white">
                           پرداخت آنلاین
@@ -1109,18 +1217,25 @@ export default function SubscriptionPage() {
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "card"}
+                      disabled={cardToCardTemporarilyDisabled}
                       onClick={() => setPaymentMethod("card")}
                       className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border px-4 pb-3 pt-10 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${
-                        paymentMethod === "card"
-                          ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
-                          : "border-white/[0.07] bg-black/20 hover:border-white/15"
+                        cardToCardTemporarilyDisabled
+                          ? "cursor-not-allowed border-red-500/40 bg-[#0d1724]/70 opacity-65"
+                          : paymentMethod === "card"
+                            ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
+                            : "border-white/[0.07] bg-black/20 hover:border-white/15"
                       }`}
                     >
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#d6ad60]/10">
                         <CreditCard className="h-5 w-5 text-[#d6ad60]" />
                       </div>
 
-                      <span className="absolute left-3 top-3 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-200">فعال‌سازی تا ۲۴ ساعت</span>
+                      {cardToCardTemporarilyDisabled ? (
+                        <span className="absolute left-3 top-3 rounded-full border border-red-500/40 bg-red-500/20 px-2 py-1 text-[10px] font-bold text-red-300">غیرفعال</span>
+                      ) : (
+                        <span className="absolute left-3 top-3 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-200">فعال‌سازی تا ۲۴ ساعت</span>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-white">
                           کارت‌به‌کارت
@@ -1172,6 +1287,16 @@ export default function SubscriptionPage() {
                     </div>
                   </div>
 
+                  {(selectedCheckoutTemporarilyDisabled || (!isFreeSelected && (bothPaymentMethodsDisabled || selectedPaymentMethodDisabled))) && (
+                    <div role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs leading-6 text-red-200">
+                      {selectedCheckoutTemporarilyDisabled
+                        ? "اشتراک انتخاب‌شده موقتاً غیرفعال است و در حال حاضر امکان خرید آن وجود ندارد."
+                        : bothPaymentMethodsDisabled
+                          ? "هر دو روش پرداخت موقتاً غیرفعال هستند. لطفاً کمی بعد دوباره تلاش کنید."
+                          : "روش پرداخت انتخاب‌شده موقتاً غیرفعال است. لطفاً روش پرداخت دیگری انتخاب کنید."}
+                    </div>
+                  )}
+
                   <Button
                     onClick={openConfirm}
                     disabled={
@@ -1180,7 +1305,9 @@ export default function SubscriptionPage() {
                       plansError ||
                       subscriptionStatusLoading ||
                       subscriptionStatusError ||
-                      !selectedPlanData
+                      !selectedPlanData ||
+                      selectedCheckoutTemporarilyDisabled ||
+                      (!isFreeSelected && (bothPaymentMethodsDisabled || selectedPaymentMethodDisabled))
                     }
                     className="mt-4 h-12 w-full bg-[#d6ad60] text-sm font-extrabold text-[#07111f]  transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >

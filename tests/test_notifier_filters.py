@@ -39,9 +39,9 @@ def test_wrong_entry_sl_tp_geometry_is_rejected():
 
 
 def test_low_worthwhile_swing_is_blocked_but_strong_bypass_survives():
-    assert notifier._should_skip(_signal(confidence=60, is_worthwhile=False), "telegram")
+    assert notifier._should_skip(_signal(confidence=74, is_worthwhile=False), "telegram")
     assert not notifier._should_skip(
-        _signal(confidence=65, is_worthwhile=False), "telegram"
+        _signal(confidence=75, is_worthwhile=False), "telegram"
     )
 
 

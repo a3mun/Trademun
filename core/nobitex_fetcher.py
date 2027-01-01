@@ -13,7 +13,7 @@ core/nobitex_fetcher.py
 API عمومی نوبیتکس (بدون نیاز به توکن):
   - /market/stats?srcCurrency=...&dstCurrency=...
   - /market/udf/history?symbol=...&resolution=...
-  - /v2/orderbook/{symbol}
+  - /v3/orderbook/{symbol}
 """
 
 import json
@@ -38,6 +38,7 @@ HEADERS = {
     # 🔴 نوبیتکس فقط User-Agent از نوع TraderBot/... رو قبول می‌کنه
     "User-Agent": "TraderBot/Trademun-1.0.0",
     "Accept": "application/json",
+    "Accept-Encoding": "gzip, deflate",
 }
 
 
@@ -766,13 +767,8 @@ def filter_liquid_symbols(
 # ۵. Order Book
 # ═══════════════════════════════════════════════════════════
 def fetch_nobitex_orderbook(symbol: str) -> Optional[dict]:
-    """Order book نوبیتکس؛ V3 مسیر اصلی و V2 مسیر سازگاری موقت."""
-    # Current official API documentation specifies V3 for public order-book
-    # snapshots. Keep V2 as a temporary fallback for regional/API edge cases.
+    """Public V3 order book. V2 is no longer supported and is not retried."""
     data = _get(f"{NOBITEX_BASE}/v3/orderbook/{symbol}")
-    if not data or data.get("status") != "ok":
-        data = _get(f"{NOBITEX_BASE}/v2/orderbook/{symbol}")
-
     if not data or data.get("status") != "ok":
         return None
 
@@ -829,6 +825,12 @@ def fetch_nobitex_orderbook(symbol: str) -> Optional[dict]:
             "spread_pct": spread_pct,
             "bids": bids_norm,
             "asks": asks_norm,
+            # Preserve exchange-provided snapshot metadata for execution users.
+            "last_update": data.get("lastUpdate"),
+            "last_trade_price": (
+                safe_num(data.get("lastTradePrice")) / divisor
+                if safe_num(data.get("lastTradePrice")) > 0 else None
+            ),
         }
     except (IndexError, KeyError, TypeError) as e:
         print(f"[Nobitex] parse orderbook: {e}")

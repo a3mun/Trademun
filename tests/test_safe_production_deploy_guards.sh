@@ -165,4 +165,51 @@ grep -Fq 'runtime-env-entries.txt' "$SCRIPT_PATH" ||
 rm -rf "$ARCHIVE_ROOT"
 pass "runtime/env archive validation avoids SIGPIPE"
 
+# Apply mode must reject a missing/mismatched CI approval marker before any lock or mutation.
+prepare_fixture missing-ci-marker
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" bash "$SCRIPT_PATH" --apply "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"Verify required CI checks are green"* ]] ||
+  fail "apply must require the exact CI approval marker"
+pass "apply CI approval marker gate"
+
+# Isolated lock contention and non-root guards; fake id/flock never touch host services.
+prepare_fixture lock-contention
+cat > "$BIN/id" <<'ID'
+#!/usr/bin/env bash
+printf '0\n'
+ID
+cat > "$BIN/flock" <<'FLOCK'
+#!/usr/bin/env bash
+exit 1
+FLOCK
+chmod +x "$BIN/id" "$BIN/flock"
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" TRADEMUN_CI_APPROVED_SHA="$TARGET" TRADEMUN_DEPLOY_LOCK="$APP/deploy.lock" bash "$SCRIPT_PATH" --apply "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"Another Trademun deployment holds the lock"* ]] ||
+  fail "apply must stop when the deployment lock is held"
+pass "apply deployment lock gate"
+
+prepare_fixture non-root-apply
+cat > "$BIN/id" <<'ID'
+#!/usr/bin/env bash
+printf '1001\n'
+ID
+cat > "$BIN/flock" <<'FLOCK'
+#!/usr/bin/env bash
+exit 0
+FLOCK
+chmod +x "$BIN/id" "$BIN/flock"
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" TRADEMUN_CI_APPROVED_SHA="$TARGET" TRADEMUN_DEPLOY_LOCK="$APP/deploy.lock" bash "$SCRIPT_PATH" --apply "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"--apply must run as root"* ]] ||
+  fail "apply must refuse a non-root caller"
+pass "apply root permission gate"
+
 printf 'All safe deployment guard tests passed.\n'

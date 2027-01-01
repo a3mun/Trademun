@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # ─── App ───
     APP_NAME: str = "Trademun API"
     APP_VERSION: str = "6.0.0"
-    DEBUG: bool = True
+    DEBUG: bool = False
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     DATABASE_URL: str = f"sqlite:///{DATA_DIR / 'trademun.db'}"
@@ -49,13 +49,12 @@ class Settings(BaseSettings):
     # Generate 32 random bytes and URL-safe-base64 encode them out of band.
     # Never commit the value or print it in logs.
     TRADING_BOT_ENCRYPTION_KEY: str = ""
-    # Internal spot/margin transfers remain disabled until Nobitex testnet validation.
-    TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = False
     # Deployment-level gate for user-opted-in, analysis-only opportunity scans.
     TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED: bool = False
-    # Paper automation remains disabled unless both isolated paper workers are explicitly enabled.
-    TRADING_BOT_PAPER_POSITION_WORKER_ENABLED: bool = False
-    TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED: bool = False
+    # Paper position management is available by default; new entries still require per-user opt-in.
+    TRADING_BOT_PAPER_POSITION_WORKER_ENABLED: bool = True
+    # Automatic demo entries are scheduled by default; each session still requires explicit opt-in.
+    TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED: bool = True
     # Optional HTTPS URL for aggregate verified Trademun signals from the production API.
     # Keep empty on production; configure only on isolated local/dev instances.
     TRADING_BOT_BENCHMARK_URL: str = ""
@@ -72,6 +71,17 @@ class Settings(BaseSettings):
     BALE_CHAT_ID: str = ""
 
     DISABLE_NOTIFICATIONS: str = "false"  # یا bool = False
+    NOTIFY_MIN_CONFIDENCE_SCALP: int = 50
+    NOTIFY_MIN_CONFIDENCE_SWING: int = 60
+    NOTIFY_MIN_CONFIDENCE_POSITION: int = 68
+    NOTIFY_STRONG_BYPASS_SCALP: int = 65
+    NOTIFY_STRONG_BYPASS_SWING: int = 75
+    NOTIFY_STRONG_BYPASS_POSITION: int = 80
+    NOTIFY_WEAK_SIGNAL_MIN_CONFIDENCE: int = 65
+    NOTIFY_HIGH_RISK_TRAP_MIN_CONFIDENCE: int = 85
+    NOTIFY_MIN_RR: float = 1.2
+    NOTIFY_MIN_RR_NET: float = 0.5
+    MARKET_STATUS_NOTIFY_ENABLED: bool = True
 
     ADMIN_API_KEY: str = ""
 

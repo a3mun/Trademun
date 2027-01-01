@@ -18,6 +18,7 @@ import {
 
 import { HelpPanel } from "./HelpPanel";
 import { NotificationCenter } from "./NotificationCenter";
+import { ThemeToggle } from "./ThemeToggle";
 import { getUser, getToken, removeToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -47,24 +48,38 @@ function isValidDate(value: string | Date) {
   return !Number.isNaN(date.getTime());
 }
 
+type HeaderUser = NonNullable<ReturnType<typeof getUser>>;
+type SubscriptionData = { status?: string; end_date?: string; plan?: string } | null;
+type BotSubscriptionData = { active?: boolean; status?: string; end_date?: string } | null;
+
 // کامپوننت هدر
 export function Header() {
   const router = useRouter();
 
   const [isAccountOpen, setIsAccountOpen] = useState(false);
-  const [user, setUserData] = useState<any>(null);
-  const [subData, setSubData] = useState<any>(null);
-  const [botSubData, setBotSubData] = useState<any>(null);
+  const [user, setUserData] = useState<HeaderUser | null>(null);
+  const [subData, setSubData] = useState<SubscriptionData>(null);
+  const [botSubData, setBotSubData] = useState<BotSubscriptionData>(null);
   const [accountLoaded, setAccountLoaded] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const accountRequestIdRef = useRef(0);
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   // وضعیت ورود را بعد از بارگذاری کلاینت بررسی می‌کنیم
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    updateNow();
+    const timer = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // دریافت و به‌روزرسانی اطلاعات حساب
   const loadAccountData = useCallback(() => {
+    const requestId = ++accountRequestIdRef.current;
     const token = getToken();
     const currentUser = getUser();
 
@@ -79,29 +94,16 @@ export function Header() {
     }
 
     try {
-      const storedSubscription = localStorage.getItem(
-        "trademun_subscription"
-      );
-
-      if (storedSubscription) {
-        const parsedSubscription = JSON.parse(storedSubscription);
-
-        setSubData(
-          parsedSubscription &&
-            typeof parsedSubscription === "object"
-            ? parsedSubscription
-            : null
-        );
-      } else {
-        setSubData(null);
-      }
+      const storedSubscription = localStorage.getItem("trademun_subscription");
+      const parsedSubscription = storedSubscription ? JSON.parse(storedSubscription) : null;
+      setSubData(parsedSubscription && typeof parsedSubscription === "object" ? parsedSubscription : null);
     } catch {
       setSubData(null);
     }
 
     setAccountLoaded(false);
 
-    // Refresh subscription entitlements from the server; localStorage is only a fallback.
+    // Refresh subscription entitlements from the server; ignore responses from a previous account/session.
     void fetch(`${apiUrl}/subscription/my`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -109,10 +111,12 @@ export function Header() {
       if (!response.ok) throw new Error("subscription_status_unavailable");
       return response.json();
     }).then((payload) => {
+      if (requestId !== accountRequestIdRef.current || getToken() !== token) return;
       setSubData(payload?.subscription ?? null);
       setBotSubData(payload?.trading_bot_subscription ?? null);
       setAccountLoaded(true);
     }).catch(() => {
+      if (requestId !== accountRequestIdRef.current || getToken() !== token) return;
       setBotSubData({ status: "unavailable" });
       setAccountLoaded(true);
     });
@@ -120,7 +124,10 @@ export function Header() {
 
   // بارگذاری اولیه و همگام‌سازی اطلاعات
   useEffect(() => {
-    loadAccountData();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) loadAccountData();
+    });
 
     const handleFocus = () => {
       loadAccountData();
@@ -135,6 +142,7 @@ export function Header() {
     const handleStorage = (event: StorageEvent) => {
       if (
         event.key === "trademun_subscription" ||
+        event.key === "trademun_token" ||
         event.key === null
       ) {
         loadAccountData();
@@ -151,6 +159,7 @@ export function Header() {
     );
 
     return () => {
+      active = false;
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("trademun-auth-changed", handleFocus);
       window.removeEventListener("storage", handleStorage);
@@ -183,24 +192,6 @@ export function Header() {
     };
   }, []);
 
-  // رفتن به داشبورد
-  const handleGoToDashboard = () => {
-    setIsAccountOpen(false);
-    router.push("/dashboard");
-  };
-
-  // رفتن به پنل مدیریت
-  const handleGoToAdmin = () => {
-    setIsAccountOpen(false);
-    router.push("/admin");
-  };
-
-  // ورود
-  const handleLogin = () => {
-    setIsAccountOpen(false);
-    router.push("/login");
-  };
-
   // خروج
   const handleLogout = () => {
     removeToken();
@@ -219,11 +210,14 @@ export function Header() {
     subData?.status === "active" &&
     !!subData?.end_date &&
     isValidDate(subData.end_date) &&
-    new Date(subData.end_date).getTime() > Date.now();
+    now !== null &&
+    new Date(subData.end_date).getTime() > now;
 
-  const subscriptionEndDate = hasActiveSubscription
-    ? new Date(subData.end_date)
+  const subscriptionEndDateValue = subData?.end_date;
+  const subscriptionEndDate = hasActiveSubscription && subscriptionEndDateValue
+    ? new Date(subscriptionEndDateValue)
     : null;
+  const botSubscriptionEndDate = botSubData?.end_date;
   const botSubscriptionActive = botSubData?.active === true;
   const botSubscriptionReserved = botSubData?.status === "reserved";
 
@@ -264,8 +258,9 @@ export function Header() {
               <HelpPanel />
             </div>
           )}
-          <div className="order-2 md:order-0">
+          <div className="flex items-center gap-2 order-2 md:order-0">
             <NotificationCenter />
+          <ThemeToggle />
           </div>
 
           {/* حساب کاربری */}
@@ -347,10 +342,10 @@ export function Header() {
                             <p className="mt-1 flex items-center gap-1 text-[9px] text-gray-500">
                               <Clock className="h-3 w-3" />
 
-                              اشتراک: {getPlanName(subData.plan)} تا{" "}
+                              اشتراک: {getPlanName(subData?.plan ?? "free")} تا{" "}
 
                               {new Intl.DateTimeFormat("fa-IR").format(
-                                subscriptionEndDate!
+                                subscriptionEndDate as Date
                               )}
                             </p>
                           ) : (
@@ -365,7 +360,7 @@ export function Header() {
                               {botSubData?.status === "unavailable"
                                 ? "وضعیت دسترسی ربات دریافت نشد"
                                 : botSubscriptionActive
-                                  ? `دسترسی نسخه دمو تا ${botSubData?.end_date ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubData.end_date)) : "نامشخص"} فعال است`
+                                  ? `دسترسی نسخه دمو تا ${botSubscriptionEndDate ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubscriptionEndDate)) : "نامشخص"} فعال است`
                                   : botSubscriptionReserved
                                     ? "تمدید دسترسی نسخه دمو رزرو شده است"
                                     : "دسترسی نسخه دمو فعال نیست"}
@@ -377,45 +372,43 @@ export function Header() {
 
                       {/* دکمه‌های حساب */}
                       <div className="space-y-1.5">
-                        <Button
-                          onClick={handleGoToDashboard}
-                          className="h-9 w-full justify-start gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
+                        <Link
+                          href="/dashboard"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex h-9 w-full items-center justify-start gap-2 rounded-md bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-3 text-[12px] font-bold text-[#101827] hover:opacity-90"
                         >
                           <LayoutDashboard className="h-4 w-4" />
                           رفتن به داشبورد
-                        </Button>
+                        </Link>
 
-                        <Button
-                          onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
-                          variant="outline"
-                          className="h-9 w-full justify-start gap-2 border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
+                        <Link
+                          href="/trading-bot"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex h-9 w-full items-center justify-start gap-2 rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-3 text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
                         >
                           <Bot className="h-4 w-4" />
                           مرکز ربات معامله‌گر
-                        </Button>
+                        </Link>
 
-                        <Button
-                          onClick={() => {
-                            setIsAccountOpen(false);
-                            router.push("/");
-                          }}
-                          variant="outline"
-                          className="h-9 w-full justify-start gap-2 border-white/10 text-[12px] font-bold text-gray-300 hover:bg-white/10 hover:text-white"
+                        <Link
+                          href="/"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex h-9 w-full items-center justify-start gap-2 rounded-md border border-white/10 px-3 text-[12px] font-bold text-gray-300 hover:bg-white/10 hover:text-white"
                         >
                           <House className="h-4 w-4" />
                           صفحه اصلی
-                        </Button>
+                        </Link>
 
 
                         {user.is_admin && (
-                          <Button
-                            onClick={handleGoToAdmin}
-                            variant="outline"
-                            className="h-9 w-full justify-start gap-2 border-[#d6ad60]/30 text-[12px] font-bold text-[#d6ad60] hover:bg-[#d6ad60]/10"
+                          <Link
+                            href="/admin"
+                            onClick={() => setIsAccountOpen(false)}
+                            className="flex h-9 w-full items-center justify-start gap-2 rounded-md border border-[#d6ad60]/30 px-3 text-[12px] font-bold text-[#d6ad60] hover:bg-[#d6ad60]/10"
                           >
                             <ShieldCheck className="h-4 w-4" />
                             پنل مدیریت
-                          </Button>
+                          </Link>
                         )}
 
                         <Button
@@ -436,21 +429,22 @@ export function Header() {
                         برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                       </p>
 
-                      <Button
-                        onClick={handleLogin}
-                        className="h-9 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
+                      <Link
+                        href="/login"
+                        onClick={() => setIsAccountOpen(false)}
+                        className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-3 text-[12px] font-bold text-[#101827] hover:opacity-90"
                       >
                         <LogIn className="h-4 w-4" />
                         ورود / ثبت‌نام
-                      </Button>
-                      <Button
-                        onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
-                        variant="outline"
-                        className="h-9 w-full justify-center gap-2 border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
+                      </Link>
+                      <Link
+                        href="/trading-bot"
+                        onClick={() => setIsAccountOpen(false)}
+                        className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-3 text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
                       >
                         <Bot className="h-4 w-4" />
                         معرفی ربات معامله‌گر
-                      </Button>
+                      </Link>
 
                     </div>
                   )}

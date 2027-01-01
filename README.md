@@ -131,20 +131,20 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 - Improved the layout of alerts and popular symbols.
 - Continued responsive refinements across mobile and desktop layouts.
 
-### Phase 2 — Nobitex trading bot (Paper-only rollout)
+### Phase 2 — Nobitex trading bot (demo and semi-automatic main account)
 
-- The dedicated bot dashboard, encrypted user-scoped READ credential flow, wallet snapshots, opportunity scanning, event ledger, Paper engine, risk controls, and background workers are included in the `main` production code line (release commit `ff97d66`, 2026-12-15).
-- The current boundary is read-only Nobitex account access plus **Paper Trading**: opportunity screening, risk-based sizing, depth-aware simulated fills, stop-loss and staged take-profits, manual/partial simulated closes, daily-loss controls, and explicitly opted-in automatic simulated entries.
-- Production Paper worker flags were observed enabled; per-user automatic entry remains opt-in and guarded. Worker flags alone do not authorize entry for every user.
-- Owner-led manual acceptance testing of live market data, 15m/1h signal discovery, event history, Paper position lifecycle, costs, and resource usage is still in progress.
+- Trademun's internal **demo trading** workflow records simulated positions and fills, fees, risk controls, staged exits, event history, and performance reports separately from exchange orders.
+- In the deployed Production release, the open-position manager, automatic demo-entry worker, and background opportunity scanner are enabled. Demo entries remain subject to an active demo session, subscription eligibility, user settings, fresh market data, kill-switch state, and risk guards.
+- The Nobitex main-account path is enabled in semi-automatic mode. **Every live order requires explicit, separate user approval before submission**; unattended automatic live entry is not enabled.
+- API-key permissions for this path are limited to READ and TRADE. Withdrawals and internal fund transfers remain disabled and must never be requested.
 
-**Trading bot status:** The Paper-only implementation has been deployed as part of the production code line; final product acceptance and broader release remain pending. No live trading orders, withdrawals, or user-facing fund transfers are enabled. The observed Nobitex credential scope is READ. Paper results are simulations and do not predict live execution or returns.
+**Trading bot boundary:** Enabling the semi-automatic path does not guarantee order execution, price, or returns. No live order was submitted for CI or deployment smoke testing, so successful live-order runtime behavior is not claimed. Demo results are simulations and do not predict live execution. See the [2027-01-02 production release report](docs/RELEASE_STATUS_2027-01-02_FA.md).
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 
 ## Engineering map and AI handoff
 
-For contributors and AI coding agents, start with the repository instructions in [AGENTS.md](AGENTS.md) and the [English AI context map](AI_CONTEXT.md). The detailed Persian handoff is available in [docs/AI_HANDOFF_CONTEXT_FA.md](docs/AI_HANDOFF_CONTEXT_FA.md). For the bot, use the [architecture map](docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md) and [living roadmap](docs/TRADING_BOT_ROADMAP_FA.md).
+For contributors and AI coding agents, start with the repository instructions in [AGENTS.md](AGENTS.md) and the [English AI context map](AI_CONTEXT.md). The canonical Persian handoff is available in [docs/AI_HANDOFF_MASTER_FA.md](docs/AI_HANDOFF_MASTER_FA.md). For the bot, use the [architecture map](docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md) and [living roadmap](docs/TRADING_BOT_ROADMAP_FA.md).
 
 ## Product builder
 

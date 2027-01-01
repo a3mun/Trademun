@@ -13,17 +13,19 @@ from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyEr
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
 
 
-ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "WALLET_TRANSFER"})
+ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "TRADE"})
 
 
 class TradingBotCredentialError(RuntimeError):
     """Safe error code for credential lifecycle operations."""
 
 
-def _normalize_permissions(permissions: Any) -> list[str]:
+def _normalize_permissions(permissions: Any, *, ignore_retired_scopes: bool = False) -> list[str]:
     if not isinstance(permissions, (list, tuple, set)):
         raise TradingBotCredentialError("invalid_permissions")
     normalized = sorted({str(item).strip().upper() for item in permissions})
+    if ignore_retired_scopes:
+        normalized = [item for item in normalized if item in ALLOWED_STORED_PERMISSIONS]
     if "READ" not in normalized:
         raise TradingBotCredentialError("read_permission_required")
     if not set(normalized).issubset(ALLOWED_STORED_PERMISSIONS):
@@ -81,10 +83,6 @@ def register_nobitex_credential(
     if not isinstance(private_key, str) or not private_key:
         raise TradingBotCredentialError("private_key_required")
     normalized_permissions = _normalize_permissions(permissions)
-
-    # Only READ calls are available during connection verification. The
-    # optional WALLET_TRANSFER scope is stored server-side for the later,
-    # separately gated manual-transfer flow; it does not enable trade orders.
     try:
         client = client_factory(
             public_key,
@@ -153,7 +151,7 @@ def build_nobitex_client_for_user(
     if row is None or row.status != "active":
         raise TradingBotCredentialError("nobitex_not_connected")
     try:
-        permissions = _normalize_permissions(json.loads(row.permissions_json or "[]"))
+        permissions = _normalize_permissions(json.loads(row.permissions_json or "[]"), ignore_retired_scopes=True)
         private_key = decrypt_private_key(
             row.encrypted_private_key, user_id=user_id, provider="nobitex"
         )

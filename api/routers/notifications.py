@@ -101,6 +101,26 @@ def mark_notification_read(notification_id: int, user: User = Depends(get_curren
     return {"ok": True, "notification_id": notification_id}
 
 
+@router.delete("/notifications/{notification_id}")
+def delete_personal_notification(
+    notification_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """کاربر فقط می‌تواند هشدار قیمت شخصی خودش را حذف کند."""
+    row = session.get(AppNotification, notification_id)
+    if row is None or row.user_id != user.id or row.kind != "price_alert":
+        raise HTTPException(status_code=404, detail="هشدار شخصی پیدا نشد")
+    read_rows = session.exec(
+        select(NotificationRead).where(NotificationRead.notification_id == notification_id)
+    ).all()
+    for read_row in read_rows:
+        session.delete(read_row)
+    session.delete(row)
+    session.commit()
+    return {"ok": True, "notification_id": notification_id}
+
+
 @router.post("/notifications/read-all")
 def mark_all_notifications_read(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
     now = _utcnow()
@@ -274,3 +294,22 @@ def update_broadcast(notification_id: int, payload: BroadcastUpdate, admin: User
     session.add(row)
     session.commit()
     return {"ok": True, "is_active": row.is_active}
+
+@router.delete("/admin/notifications/broadcasts/{notification_id}")
+def delete_broadcast(
+    notification_id: int,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """حذف پیام عمومی توسط ادمین همراه با پاک‌سازی وضعیت‌های خوانده‌شدن."""
+    row = session.get(AppNotification, notification_id)
+    if not row or row.kind != "broadcast":
+        raise HTTPException(status_code=404, detail="پیام عمومی پیدا نشد")
+    read_rows = session.exec(
+        select(NotificationRead).where(NotificationRead.notification_id == notification_id)
+    ).all()
+    for read_row in read_rows:
+        session.delete(read_row)
+    session.delete(row)
+    session.commit()
+    return {"ok": True, "notification_id": notification_id}

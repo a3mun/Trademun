@@ -13,7 +13,7 @@ import time
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Depends
-from fastapi.concurrency import run_in_threadpool
+from api.analysis_limiter import run_analysis
 
 from api.deps import rate_limit_for, require_access
 from api.schemas import ScanItem, ScanRequest, ScanResponse
@@ -24,7 +24,6 @@ from services.cache import data_cache
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/scan", tags=["Scan"], dependencies=[Depends(require_access)])
 
-MAX_CONCURRENT = 6
 SCAN_BUDGET_SEC = 45.0
 MIN_CONFIDENCE = 50
 SCAN_CACHE_TTL = 300  # 🔴 ۵ دقیقه
@@ -168,27 +167,26 @@ async def scan_endpoint(req: ScanRequest, request: Request):
             status_code=404, detail=f"دسته {req.category} نماد معتبری ندارد"
         )
 
-    semaphore = asyncio.Semaphore(MAX_CONCURRENT)
     deadline = time.monotonic() + SCAN_BUDGET_SEC
 
     async def _analyze_one(ticker: str, name: str):
         if time.monotonic() >= deadline:
             return None
-        async with semaphore:
-            if time.monotonic() >= deadline:
-                return None
-            return await run_in_threadpool(
-                analyze,
-                ticker=ticker,
-                source=source,
-                tf_name=req.timeframe,
-                market_type=req.market_type,
-                risk_profile=req.risk_profile,
-                strategy="swing",
-                ticker_name=name,
-                include_extras=False,
-                skip_record=True,
-            )
+        return await run_analysis(
+            request,
+            analyze,
+            queue_timeout_seconds=max(0.05, deadline - time.monotonic() + 0.05),
+            start_deadline_monotonic=deadline,
+            ticker=ticker,
+            source=source,
+            tf_name=req.timeframe,
+            market_type=req.market_type,
+            risk_profile=req.risk_profile,
+            strategy="swing",
+            ticker_name=name,
+            include_extras=False,
+            skip_record=True,
+        )
 
     raw_results = await asyncio.gather(
         *(_analyze_one(t, n) for t, n in parsed),

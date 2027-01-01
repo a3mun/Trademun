@@ -26,6 +26,7 @@ from core.sources import (
     resolve_symbol_and_source,
 )
 from core.utils import parse_number, to_english_digits
+from core.data_diagnostics import record_data_diagnostic
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +42,13 @@ HEADERS = {
     "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8",
 }
 
-TIMEOUT = 5  # 🔴 فاز ۱۴.۹.۵ — از 20 به 5 (سریع‌تر fallback)
+TIMEOUT = (3, 4)  # 🔴 فاز ۱۴.۹.۵ — از 20 به 5 (سریع‌تر fallback)
 
 
 # ═══════════════════════════════════════════════════════════
 # قیمت‌های ایران (AlanChand + TGJU)
 # ═══════════════════════════════════════════════════════════
-def fetch_html(url, timeout=TIMEOUT, retries=2):
+def fetch_html(url: str, timeout=TIMEOUT, retries: int = 1):
     for attempt in range(retries + 1):
         try:
             r = requests.get(url, headers=HEADERS, timeout=timeout)
@@ -394,6 +395,8 @@ def fetch_history_by_source(
 
     # ═══ اعتبارسنجی تایم‌فریم ═══
     if not tf_name:
+        if source == "forex":
+            record_data_diagnostic("forex", "unsupported_timeframe", ticker=ticker, timeframe=tf_name)
         logger.error(
             f"[Fetcher] tf_name خالی برای {ticker}/{source} — "
             f"نمی‌توان تایم‌فریم درست را تعیین کرد"
@@ -420,6 +423,10 @@ def fetch_history_by_source(
     #    و Wallex در اتصال فعلی فقط ۱ ساعت و روزانه.
     #    بازه‌های نامنطبق نیز پایین‌تر با timestamp واقعی رد می‌شوند.
     if not is_ohlcv_supported(tf_name, source):
+        if source == "forex":
+            record_data_diagnostic("forex", "unsupported_timeframe", ticker=ticker, timeframe=tf_name)
+            logger.warning("[Fetcher] forex timeframe unsupported ticker=%s timeframe=%s", ticker, tf_name)
+            return None
         logger.debug(
             f"[Fetcher] {source} از «{tf_name}» OHLCV نمی‌دهد "
             f"— به منبع بعدی می‌رویم"
@@ -434,8 +441,13 @@ def fetch_history_by_source(
             df = fetch_forex_candles(ticker, tf_name)
             if df is not None and not df.empty:
                 return _tag_source(df, "forex")
-        except Exception as e:
-            logger.warning(f"[Fetcher] forex {ticker}: {e}")
+        except Exception:
+            record_data_diagnostic("forex", "provider_request_failed", ticker=ticker, timeframe=tf_name)
+            logger.exception("[Fetcher] forex_provider_failed ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
+        record_data_diagnostic(
+            "forex", "no_usable_candles", ticker=ticker, timeframe=tf_name, only_if_unset=True
+        )
+        logger.warning("[Fetcher] no_usable_forex_candles ticker=%s timeframe=%s provider=biquote", ticker, tf_name)
         return None
 
     # ═══ نوبیتکس ═══
@@ -654,12 +666,10 @@ def fetch_quote_by_source(ticker: str, source: str = "nobitex") -> dict | None:
 
             live = fetch_tsetmc_live_quote(normalized)
             if live and live.get("price"):
-                return {
-                    "ticker": live["ticker"],
-                    "price": live["price"],
-                    "change_pct": live.get("change_pct", 0.0),
-                    "source": "tsetmc",
-                }
+                # Preserve the exchange's actual last-trade timestamp and stale
+                # flag. Rebuilding a smaller dict here would relabel old prices
+                # as fresh downstream.
+                return {**live, "ticker": live.get("ticker") or normalized, "source": "tsetmc"}
         except Exception as e:
             logger.warning(f"[Quote] tsetmc live {normalized}: {e}")
 
@@ -682,6 +692,11 @@ def fetch_quote_by_source(ticker: str, source: str = "nobitex") -> dict | None:
                     "price": price,
                     "change_pct": change,
                     "source": "tsetmc",
+                    "observed_at": None,
+                    "age_seconds": None,
+                    "is_stale": True,
+                    "price_type": "closing",
+                    "market_status": None,
                 }
         except Exception as e:
             logger.warning(f"[Quote] tsetmc candles {normalized}: {e}")

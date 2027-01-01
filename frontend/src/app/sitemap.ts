@@ -1,5 +1,6 @@
 
 import type { MetadataRoute } from "next";
+import { BLOG_POSTS } from "@/lib/blogPosts";
 
 const SITE_URL = "https://trademun.ir";
 
@@ -8,11 +9,19 @@ const SITE_URL = "https://trademun.ir";
  * اگر مسیر یا slug عمومی جدیدی اضافه شد، آن را اینجا هم اضافه کنید.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
+  const now = new Date();
+
   return [
     {
       url: SITE_URL,
       changeFrequency: "daily",
       priority: 1,
+    },
+    {
+      url: `${SITE_URL}/login`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.7,
     },
     {
       url: `${SITE_URL}/about`,
@@ -44,5 +53,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.9,
     },
+    {
+      url: `${SITE_URL}/blog`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    ...BLOG_POSTS.map((post) => ({
+      url: `${SITE_URL}/blog/${post.slug}`,
+      lastModified: new Date(post.updatedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
   ];
 }

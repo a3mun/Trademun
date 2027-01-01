@@ -1,13 +1,20 @@
 name: Trading bot foundation validation
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
-      - feature/trading-bot-ux-account-modes-20261214
+      - main
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
   pull_request:
     branches:
       - main
-      - feature/trading-bot-ux-account-modes-20261214
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
 
 permissions:
   contents: read
@@ -21,8 +28,8 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -31,10 +38,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Check unused imports and locals in trading bot code
+        run: |
+          python -m pip install ruff
+          ruff check --select F401,F841 api/routers/trading_bot.py api/paper_worker.py api/scheduler_worker.py services/trading_bot_*.py
       - name: Run trading bot analytics tests
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
-          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_benchmark.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_analytics.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py tests/test_trading_bot_paper_worker.py tests/test_trading_bot_paper_orderbook.py tests/test_trading_bot_paper_daily_risk.py tests/test_trading_bot_paper_costs.py tests/test_trading_bot_paper_entry.py tests/test_trading_bot_paper_close.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_worker_process.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_entry_guard.py tests/test_trading_bot_paper_cost_ledger.py -q
+          pytest tests/test_scheduler_worker_logging.py tests/test_admin_trading_bot_diagnostics.py tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_benchmark.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_analytics.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py tests/test_trading_bot_paper_worker.py tests/test_trading_bot_paper_orderbook.py tests/test_trading_bot_paper_daily_risk.py tests/test_trading_bot_paper_costs.py tests/test_trading_bot_paper_entry.py tests/test_trading_bot_paper_close.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_worker_process.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_main_settings.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_entry_guard.py tests/test_trading_bot_paper_cost_ledger.py -q
 
 
       - name: Run paper cost ledger tests
@@ -52,8 +63,19 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - name: Validate local demo launcher syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/dev/start-local.ps1").Path, [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -63,6 +85,40 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run complete tracked backend test suite
+        run: |
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
+          pytest tests/ -q -rs
+
+  full-backend-tests-python314:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate local demo launcher syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/dev/start-local.ps1").Path, [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run complete backend suite on Python 3.14
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
           pytest tests/ -q -rs
@@ -89,9 +145,11 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
       TRADING_BOT_SHARED_CACHE_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
+      TRADING_BOT_PAPER_WORKER_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
+      TRADING_BOT_PAYMENT_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -103,13 +161,53 @@ jobs:
       - name: Verify PostgreSQL cross-process single-flight
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
-          pytest tests/test_trading_bot_shared_analysis_cache_postgres.py -q
+          pytest tests/test_trading_bot_shared_analysis_cache_postgres.py tests/test_trading_bot_paper_worker_postgres.py -q
+          pytest tests/test_payment_zibal_postgres.py -q
+      - name: Verify isolated PostgreSQL dump, SHA-256, and restore
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          command -v pg_dump >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          DUMP_GZ="/tmp/trademun_ci_backup.sql.gz"
+          SHA_FILE="${DUMP_GZ}.sha256"
+          pg_dump -h localhost -U postgres -d trademun_test | gzip -c > "${DUMP_GZ}"
+          test -s "${DUMP_GZ}"
+          sha256sum "${DUMP_GZ}" > "${SHA_FILE}"
+          sha256sum -c "${SHA_FILE}"
+          dropdb -h localhost -U postgres --if-exists trademun_restore_test
+          createdb -h localhost -U postgres trademun_restore_test
+          gunzip -c "${DUMP_GZ}" | sed '/^SET transaction_timeout = 0;$/d' | psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d trademun_restore_test >/dev/null
+          SRC_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_test)
+          DST_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_restore_test)
+          echo "Restored tables: ${DST_TABLES} (source: ${SRC_TABLES})"
+          test "${SRC_TABLES}" = "${DST_TABLES}"
+          dropdb -h localhost -U postgres --if-exists trademun_restore_test
+          rm -f "${DUMP_GZ}" "${SHA_FILE}"
+
+          # Also verify the custom-format archive used by safe_production_deploy.sh.
+          DUMP_CUSTOM="/tmp/trademun_ci_backup.dump"
+          SHA_CUSTOM="${DUMP_CUSTOM}.sha256"
+          pg_dump -Fc -h localhost -U postgres -d trademun_test -f "${DUMP_CUSTOM}"
+          test -s "${DUMP_CUSTOM}"
+          sha256sum "${DUMP_CUSTOM}" > "${SHA_CUSTOM}"
+          sha256sum -c "${SHA_CUSTOM}"
+          pg_restore --list "${DUMP_CUSTOM}" >/dev/null
+          dropdb -h localhost -U postgres --if-exists trademun_restore_custom
+          createdb -h localhost -U postgres trademun_restore_custom
+          pg_restore --no-owner --no-privileges --file=- "${DUMP_CUSTOM}" | sed '/^SET transaction_timeout = 0;$/d' | psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d trademun_restore_custom
+          DST_CUSTOM_TABLES=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" -h localhost -U postgres -d trademun_restore_custom)
+          echo "Custom-format restored tables: ${DST_CUSTOM_TABLES} (source: ${SRC_TABLES})"
+          test "${SRC_TABLES}" = "${DST_CUSTOM_TABLES}"
+          dropdb -h localhost -U postgres --if-exists trademun_restore_custom
+          rm -f "${DUMP_CUSTOM}" "${SHA_CUSTOM}"
 
   frontend-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -117,18 +215,61 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
       - name: Lint trading bot panel
         working-directory: frontend
-        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx
+        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx src/components/admin/TradingBotDiagnosticsPanel.tsx
       - name: Build frontend
         working-directory: frontend
         env:
-          NEXT_PUBLIC_API_URL: https://api.example.invalid
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3000/__lighthouse_api
         run: npm run build
+      - name: Lighthouse public-page audit
+        working-directory: frontend
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=./.lighthouserc.json
+      - name: Summarize Lighthouse scores
+        working-directory: frontend
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const files = fs.readdirSync(".lighthouseci").filter((name) => name.startsWith("lhr-") && name.endsWith(".json"));
+          if (!files.length) throw new Error("No Lighthouse reports found");
+          for (const name of files) {
+            const report = JSON.parse(fs.readFileSync(`.lighthouseci/${name}`, "utf8"));
+            const score = (key) => Math.round((report.categories?.[key]?.score ?? 0) * 100);
+            console.log(`${report.requestedUrl} | performance=${score("performance")} | accessibility=${score("accessibility")} | best-practices=${score("best-practices")} | seo=${score("seo")}`);
+          }
+          NODE
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-public-page-report
+          path: frontend/.lighthouseci
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   deployment-audit-script:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate read-only deployment audit script syntax
-        run: bash -n scripts/deploy_audit.sh
+      - uses: actions/checkout@v7
+      - name: Validate guarded deployment and audit script syntax
+        run: |
+          bash -n scripts/safe_production_deploy.sh
+          bash -n scripts/deploy_audit.sh
+          bash -n tests/test_safe_production_deploy_guards.sh
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+      - name: Run ShellCheck on deployment scripts
+        run: |
+          shellcheck -x scripts/safe_production_deploy.sh
+          shellcheck -x scripts/deploy_audit.sh
+          shellcheck -x tests/test_safe_production_deploy_guards.sh
+      - name: Validate Caddy reverse-proxy configuration
+        run: docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Run isolated guarded deployment preflight tests
+        run: bash tests/test_safe_production_deploy_guards.sh

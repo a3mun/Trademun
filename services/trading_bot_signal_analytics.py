@@ -9,6 +9,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from services.signal_entry_basis import has_verified_signal_entry_basis as _has_verified_entry_basis
+
 from sqlmodel import Session, select
 from sqlalchemy import or_
 
@@ -21,10 +23,14 @@ _SUPPORTED_USDT_BASES = {"BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "LTC", "TRX"
 
 
 def normalize_signal_symbol(value: Any) -> str:
-    """Normalize Trademun USD analyzer tickers and exchange USDT tickers to one key."""
+    """Normalize known Trademun USD and exchange USDT ticker aliases."""
     symbol = str(value or "").strip().upper()
-    if symbol.endswith("-USD") and symbol[:-4] in _SUPPORTED_USDT_BASES:
-        return symbol[:-4] + "USDT"
+    compact = symbol.replace("_", "").replace("-", "")
+    for suffix in ("USDT", "USD"):
+        if compact.endswith(suffix):
+            base = compact[:-len(suffix)]
+            if base in _SUPPORTED_USDT_BASES:
+                return base + "USDT"
     return symbol
 
 
@@ -56,8 +62,12 @@ def _outcome(row: Any) -> str:
 
 
 def _realized_net_result(row: Any) -> tuple[float, float, str, int] | None:
-    """Calculate realized net R from recorded entry/SL/exit and round-trip fee."""
-    if _outcome(row) not in {"win", "loss"}:
+    """Estimate net R from signal levels and the recorded modeled round-trip cost.
+
+    This is not a fill-based realized result. The stored legacy fee_pct can
+    include modeled spread/slippage when order-book cost data was available.
+    """
+    if _outcome(row) not in {"win", "loss"} or not _has_verified_entry_basis(row):
         return None
     try:
         entry = float(getattr(row, "price", 0) or 0)
@@ -153,7 +163,9 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
         max_drawdown_r = max(max_drawdown_r, peak_r - equity_r)
     positive_r = sum(value for value in realized_values if value > 0)
     negative_r = abs(sum(value for value in realized_values if value < 0))
-    profit_factor = positive_r / negative_r if negative_r > 0 else (10.0 if positive_r > 0 else None)
+    # Profit factor is undefined when there are no losing observations.
+    # Do not replace an undefined value with an arbitrary ceiling such as 10.
+    profit_factor = positive_r / negative_r if negative_r > 0 else None
     realized_sample = len(realized_values)
     return {
         "signals": signals,
@@ -163,6 +175,7 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
         "expired": bucket["expired"],
         "unclassified": bucket["unclassified"],
         "win_rate_pct": round(wins / decided * 100, 2) if decided else None,
+        "win_rate_scope": "target_or_stop_outcome_not_net_profit",
         # Includes neutral/expired signals in the denominator, matching the all-signals success rate used in Trademun performance review.
         "signal_success_rate_pct": round(wins / signals * 100, 2) if signals else None,
         "resolution_rate_pct": round(decided / signals * 100, 2) if signals else None,
@@ -195,12 +208,19 @@ def build_signal_report(
         raise ValueError("min_group_samples must be positive")
 
     selected = list(rows)[:sample_size]
+    unverified_entry_basis_count = sum(
+        1 for row in selected
+        if _outcome(row) in {"win", "loss"} and not _has_verified_entry_basis(row)
+    )
     dimensions: dict[str, dict[str, dict[str, Any]]] = {
         key: defaultdict(_new_bucket)
         for key in ("symbol", "timeframe", "confidence", "direction", "strategy",
                     "regime", "risk_profile", "symbol_timeframe", "symbol_confidence",
                     "timeframe_confidence", "symbol_timeframe_confidence",
+                    "symbol_timeframe_confidence_strategy", "symbol_timeframe_strategy",
+                    "timeframe_confidence_strategy", "timeframe_strategy", "symbol_strategy",
                     "symbol_timeframe_confidence_direction_regime",
+                    "symbol_timeframe_confidence_direction_regime_strategy",
                     "symbol_timeframe_confidence_direction_regime_strategy_risk")
     }
     overall = _new_bucket()
@@ -227,8 +247,16 @@ def build_signal_report(
             "symbol_confidence": f"{symbol}|{confidence}",
             "timeframe_confidence": f"{timeframe}|{confidence}",
             "symbol_timeframe_confidence": f"{symbol}|{timeframe}|{confidence}",
+            "symbol_timeframe_confidence_strategy": f"{symbol}|{timeframe}|{confidence}|{strategy}",
+            "symbol_timeframe_strategy": f"{symbol}|{timeframe}|{strategy}",
+            "timeframe_confidence_strategy": f"{timeframe}|{confidence}|{strategy}",
+            "timeframe_strategy": f"{timeframe}|{strategy}",
+            "symbol_strategy": f"{symbol}|{strategy}",
             "symbol_timeframe_confidence_direction_regime": (
                 f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"
+            ),
+            "symbol_timeframe_confidence_direction_regime_strategy": (
+                f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}"
             ),
             "symbol_timeframe_confidence_direction_regime_strategy_risk": (
                 f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}|{risk_profile}"
@@ -245,14 +273,20 @@ def build_signal_report(
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source": "signals_log",
             "scope": "latest_closed_signals",
+            "return_metric_scope": "modeled_round_trip_cost_adjusted_signal_estimate_not_exchange_fills",
+            "legacy_entry_basis_unverified": unverified_entry_basis_count,
             "note": (
                 "Signal verification statistics only; not backtest results or live bot PnL. "
                 "Expired outcomes are excluded from resolved-only win-rate and realized net-R metrics, "
                 "but remain in signal_success_rate_pct denominator as neutral/non-winning outcomes. "
-                "Realized net-R requires entry, stop, exit and recorded round-trip exchange fee; "
-                "rows missing any of these values are excluded from expectancy, profit factor "
-                "and drawdown. This metric does not include 8-hour margin renewal, pool share, "
-                "funding, or unrecorded spread/slippage and is not bot PnL."
+                "Fee/cost-adjusted signal return is an estimate based on recorded entry, stop, exit "
+                "and modeled round-trip cost. When order-book data exists, that cost may include "
+                "exchange fee, spread and assumed slippage; otherwise it uses the configured "
+                "round-trip exchange-fee assumption. It is not an exchange fill or realized bot PnL. "
+                "Rows missing any required value are excluded from expectancy, profit factor "
+                "and drawdown. Margin renewal, pool share and funding are not included. "
+                "Legacy TSETMC rows without a stored analysis-entry reference are excluded from net-R metrics. "
+                "Profit factor is unavailable when no losing sample exists."
             ),
         },
         "overall": _finish(overall, min_group_samples),

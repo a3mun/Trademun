@@ -65,9 +65,12 @@ export interface AnalyzeResponse {
   close_series?: number[];
 
   price: number;
+  /** Price basis used to calculate SL/TP; distinct from the refreshed live quote. */
+  signal_entry_price?: number | null;
   signal: string;
   direction: "long" | "short" | "neutral";
   confidence: number;
+  trade_quality_score?: number;
   confidence_tier: string;
   consensus: string;
   regime: string;
@@ -416,7 +419,7 @@ export interface SignalHistoryItem {
   
   expired_at_price?: number | null;
   expired_pnl_pct?: number | null;
-  expired_bias?: "win" | "loss" | "flat" | null;
+  expired_bias?: "win" | "loss" | "flat" | "unknown" | null;
   
   had_trap: boolean;
   trap_type: string | null;
@@ -424,12 +427,13 @@ export interface SignalHistoryItem {
   is_weak?: boolean;
 
   // 🔴 فیلدهای جدید (فاز ۱۰.۱۰)
-  exit_reason?: "tp_hit" | "sl_hit" | "timeout" | null;
+  exit_reason?: "tp_hit" | "sl_hit" | "timeout" | "structure_invalidated" | null;
   trend_predicted_at_entry?: "bull" | "bear" | "flat" | null;
 
   strategy?: "scalp" | "swing" | "position";
   tp_levels?: { tp1: number; tp2: number; tp3: number } | null;
   tp_hit_level?: 1 | 2 | 3 | null;
+  timeout_planned_min?: number | null;
 
 }
 

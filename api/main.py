@@ -6,6 +6,7 @@ FastAPI app — نقطه ورود
 """
 
 import logging
+import time as _time
 
 from fastapi.responses import JSONResponse
 from fastapi import Request
@@ -18,18 +19,15 @@ from api.routers import extension
 from api.routers import analyze, backtest, orderbook, scan, symbols, share
 from contextlib import asynccontextmanager
 from fastapi import Request
-from sqlmodel import Session
-from api.database import engine
-from api.models import User
-from sqlalchemy import update, or_
-from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from api.routers import economic_calendar
 from api.routers import analytics
 from api.config import settings
-from api.database import init_db, migrate_db
+from api.database import get_pool_metrics, init_db, migrate_db
+from api.process_metrics import read_process_rss_bytes
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from api.routers import admin, subscription
 from api.routers import admin_ws
 from api.routers import notifications as notifications_router
@@ -47,6 +45,11 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+_startup_logger = logging.getLogger("trademun.startup")
+_startup_logger.setLevel(logging.INFO)
+
+_process_memory_logger = logging.getLogger("trademun.process_memory")
+_process_memory_logger.setLevel(logging.INFO)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -54,14 +57,21 @@ logger = logging.getLogger(__name__)
 # ═══════════════════════════════════════════════════════════
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    startup_started = _time.perf_counter()
     logger.info(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} در حال شروع...")
+    init_started = _time.perf_counter()
     init_db()
+    _startup_logger.info("[Startup] init_db completed in %.1fms", (_time.perf_counter() - init_started) * 1000)
+    migration_started = _time.perf_counter()
     migrate_db()
-    logger.info("✅ دیتابیس آماده")
+    _startup_logger.info("[Startup] migrate_db completed in %.1fms", (_time.perf_counter() - migration_started) * 1000)
+    _startup_logger.info("[Startup] database ready; elapsed_ms=%.1f", (_time.perf_counter() - startup_started) * 1000)
 
     # 🔴 فاز ۱۶.۳ — pre-warm cache به صورت async (جلوگیری از بلاک شدن startup)
     import asyncio
-    from concurrent.futures import ThreadPoolExecutor
+
+    # Dockerfile configures one Uvicorn worker; share one admission limit across API analysis routes.
+    app.state.analysis_semaphore = asyncio.Semaphore(3)
 
     async def _safe_prewarm_async():
         try:
@@ -69,19 +79,72 @@ async def lifespan(app: FastAPI):
 
             # اجرا در threadpool (چون sync هست)
             loop = asyncio.get_event_loop()
+            prewarm_started = _time.perf_counter()
             await loop.run_in_executor(None, prewarm_cache)
-            logger.info("[Prewarm] ✅ cache گرم شد")
+            _startup_logger.info(
+                "[Prewarm] cache warmed in %.1fms",
+                (_time.perf_counter() - prewarm_started) * 1000,
+            )
         except Exception as e:
             logger.warning(f"[Prewarm] خطا: {e!r}")
 
-    # اجرا در پس‌زمینه، بدون await
-    asyncio.create_task(_safe_prewarm_async())
+    # Keep every lifespan-owned task so shutdown can cancel and await it.
+    background_tasks: list[asyncio.Task] = []
+    app.state.background_tasks = background_tasks
+    background_tasks.append(
+        asyncio.create_task(_safe_prewarm_async(), name="trademun-cache-prewarm")
+    )
+
+    async def _monitor_process_memory():
+        while True:
+            rss_bytes = read_process_rss_bytes()
+            if rss_bytes is not None:
+                _process_memory_logger.info(
+                    "[ProcessMemory] service=api rss_mb=%.1f",
+                    rss_bytes / (1024 * 1024),
+                )
+            try:
+                from services.cache import (
+                    analysis_cache, data_cache, negative_cache_stats, quote_cache,
+                )
+                negative = negative_cache_stats()
+                _process_memory_logger.info(
+                    "[ProcessCache] service=api data=%d analysis=%d quote=%d negative=%d",
+                    data_cache.size(), analysis_cache.size(), quote_cache.size(),
+                    int(negative.get("total") or 0),
+                )
+                from api.cache_metrics import take_shared_cache_metrics_snapshot
+                cache_metrics = take_shared_cache_metrics_snapshot()
+                if cache_metrics:
+                    _process_memory_logger.info(
+                        "[SharedCacheMetrics] service=api windows=5m metrics=%s",
+                        cache_metrics,
+                    )
+                pool_metrics = get_pool_metrics()
+                pool_level = (
+                    logging.WARNING if pool_metrics["overflow"] > 0 else logging.INFO
+                )
+                _process_memory_logger.log(
+                    pool_level,
+                    "[DatabasePool] service=api size=%d checked_in=%d checked_out=%d overflow=%d",
+                    pool_metrics["size"], pool_metrics["checked_in"],
+                    pool_metrics["checked_out"], pool_metrics["overflow"],
+                )
+            except Exception as cache_error:
+                _process_memory_logger.debug(
+                    "[ProcessCache] metrics unavailable: %s", type(cache_error).__name__,
+                )
+            await asyncio.sleep(60)
+
+    background_tasks.append(
+        asyncio.create_task(_monitor_process_memory(), name="trademun-api-rss-monitor")
+    )
 
     # 🔴 فاز ۱۶.۴ — شروع WebSocket تبدیل
     try:
         from core.tabdeal_ws import start_tabdeal_ws
 
-        start_tabdeal_ws()
+        background_tasks.append(start_tabdeal_ws())
         logger.info("✅ Tabdeal WebSocket started")
     except Exception as e:
         logger.warning(f"[TabdealWS] failed: {e}")
@@ -90,7 +153,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.nobitex_ws import start_nobitex_ws
 
-        start_nobitex_ws()
+        background_tasks.append(start_nobitex_ws())
         logger.info("✅ Nobitex WebSocket started")
     except Exception as e:
         logger.warning(f"[NobitexWS] failed: {e}")
@@ -99,7 +162,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.bitpin_ws import start_bitpin_ws
 
-        start_bitpin_ws()
+        background_tasks.append(start_bitpin_ws())
         logger.info("✅ Bitpin WebSocket started")
     except Exception as e:
         logger.warning(f"[BitpinWS] failed: {e}")
@@ -108,7 +171,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.wallex_ws import start_wallex_ws
 
-        start_wallex_ws()
+        background_tasks.append(start_wallex_ws())
         logger.info("✅ Wallex WebSocket started")
     except Exception as e:
         logger.warning(f"[WallexWS] failed: {e}")
@@ -117,13 +180,30 @@ async def lifespan(app: FastAPI):
     try:
         from core.forex_ws import start_forex_ws
 
-        start_forex_ws()
+        background_tasks.append(start_forex_ws())
         logger.info("✅ Forex WebSocket started")
     except Exception as e:
         logger.warning(f"[ForexWS] failed: {e}")
 
-    yield
-    logger.info("👋 خداحافظ")
+    try:
+        yield
+    finally:
+        # Stop client producers and shared WS loops before the event loop closes.
+        try:
+            from services.ws_manager import ws_manager
+
+            await ws_manager.shutdown()
+        except Exception as e:
+            logger.warning(f"[WS] shutdown cleanup failed: {e!r}")
+
+        # Stop long-lived exchange WebSocket/prewarm tasks as well.
+        for task in background_tasks:
+            if not task.done():
+                task.cancel()
+        if background_tasks:
+            await asyncio.gather(*background_tasks, return_exceptions=True)
+        app.state.background_tasks = []
+        logger.info("👋 خداحافظ")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -147,44 +227,6 @@ app = FastAPI(
 )
 
 
-@app.middleware("http")
-async def update_last_seen(request: Request, call_next):
-    # 🔴 آپدیت last_seen_at در هر درخواستی که توکن داره
-    auth_header = request.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        try:
-            from api.auth import decode_token
-            from api.models import User
-            from sqlalchemy import update, or_
-            from datetime import datetime, timezone, timedelta
-
-            token = auth_header.split(" ")[1]
-            payload = decode_token(token)
-            if payload and "sub" in payload:
-                phone = payload["sub"]
-                now = datetime.now(timezone.utc)
-                with Session(engine) as session:
-                    result = session.exec(
-                        update(User)
-                        .where(User.phone == phone)
-                        .where(
-                            or_(
-                                User.last_seen_at.is_(None),
-                                User.last_seen_at < now - timedelta(seconds=60),
-                            )
-                        )
-                        .values(last_seen_at=now)
-                    )
-                    if result.rowcount:
-                        session.commit()
-        except Exception as e:
-            # 🔴 این خط رو موقتاً نگه دار تا اگه خطایی بود ببینیم
-            print(f"Middleware error: {e}")
-
-    response = await call_next(request)
-    return response
-
-
 # ⬅️ سرو کردن فایل‌های تیکت
 _tickets_dir = Path("data/tickets")
 _tickets_dir.mkdir(parents=True, exist_ok=True)
@@ -204,6 +246,20 @@ async def request_validation_handler(request: Request, exc: RequestValidationErr
     return JSONResponse(
         status_code=422,
         content={"detail": exc.errors()},
+    )
+
+
+@app.exception_handler(SQLAlchemyTimeoutError)
+async def database_pool_timeout_handler(request: Request, exc: SQLAlchemyTimeoutError):
+    """Fail fast with a retryable response when the API DB pool is saturated."""
+    logger.warning(
+        "[DatabasePool] connection checkout timed out for path=%s",
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "database_busy_try_again"},
+        headers={"Retry-After": "5"},
     )
 
 

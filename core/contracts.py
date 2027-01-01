@@ -384,16 +384,16 @@ def source_lacks_ohlcv(source: str) -> bool:
 
 def is_source_analysis_tf_supported(tf_name: str, source: str) -> bool:
     """
-    Product-level analysis availability for the timeframes exposed by Trademun.
-    Wallex candles are considered reliable for analysis only on 1h and 1d.
-    This is intentionally stricter than the exchange API's raw resolution list.
+    Product-level availability for the selected source.
+
+    Wallex is intentionally restricted to its two verified product intervals;
+    do not request other intervals and do not silently substitute candles from
+    another exchange. Tabdeal remains quote/order-book only.
     """
     if source == "tabdeal":
         return False
     if source == "wallex":
-        return tf_name in {"۱ ساعت", "روزانه"}
-    if source == "tsetmc":
-        return tf_name == "روزانه"
+        return is_ohlcv_supported(tf_name, source)
     return bool(tf_name and source in TIMEFRAME_SOURCES)
 
 
@@ -715,10 +715,14 @@ def compute_net_rr(
     fee_rate: float,
 ) -> dict:
     """
-    محاسبه‌ی R:R **خام** و **واقعی** (بعد از هزینه).
+    محاسبه‌ی R:R خام و پس از هزینه‌ی رفت‌وبرگشت مدل‌شده.
+
+    نرخ ورودی می‌تواند فقط کارمزد رفت‌وبرگشت باشد یا مجموع کارمزد،
+    سهم اسپرد و لغزش فرض‌شده؛ بنابراین خروجی round_trip_cost_pct
+    نام دقیق‌تری از fee_pct قدیمی است.
 
     ═══ منطق ═══
-    هزینه روی **هر دو طرف** اعمال می‌شود:
+    هزینه‌ی رفت‌وبرگشت روی ارزش مبنای ورود اعمال می‌شود:
         سود خالص = (TP − entry) − هزینه
         ضرر خالص = (entry − SL) + هزینه
     """
@@ -777,7 +781,9 @@ def compute_net_rr(
     return {
         "rr_gross": round(rr_gross, 3),
         "rr_net": round(rr_net, 3),
+        # Backward-compatible name; this may include spread/slippage too.
         "fee_pct": round(fee_pct, 4),
+        "round_trip_cost_pct": round(fee_pct, 4),
         "fee_ratio": round(fee_ratio, 2),
         "breakeven_pct": round(breakeven_pct, 4),
         "is_worthwhile": is_worthwhile,

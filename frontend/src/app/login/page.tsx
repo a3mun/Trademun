@@ -7,7 +7,7 @@ import Link from "next/link";
 import { setToken, setUser, getToken, getUser } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { motion, useInView } from "framer-motion";
+import { motion } from "framer-motion";
 import { PublicFooter } from "@/components/layout/PublicFooter";
 import {
   AlertTriangle,
@@ -15,7 +15,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Brain,
-  Check,
+  Landmark,
   CreditCard,
   Filter,
   Globe,
@@ -39,73 +39,6 @@ function normalizeDigits(value: string) {
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/\D/g, "");
 }
-
-function AnimatedNumber({
-  value,
-  suffix = "",
-}: {
-  value: number;
-  suffix?: string;
-}) {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-50px" });
-
-  useEffect(() => {
-    if (!isInView) return;
-
-    let start = 0;
-    const duration = 1500;
-    const steps = 50;
-    const stepTime = duration / steps;
-    const increment = value / steps;
-
-    const timer = setInterval(() => {
-      start += increment;
-
-      if (start >= value) {
-        setCount(value);
-        clearInterval(timer);
-      } else {
-        setCount(Math.floor(start));
-      }
-    }, stepTime);
-
-    return () => clearInterval(timer);
-  }, [value, isInView]);
-
-  return (
-    <span ref={ref} className="num tabular-nums">
-      {count}
-      {suffix}
-    </span>
-  );
-}
-
-// آمار فعلی محصول
-// در صورت اتصال API آمار، مقادیر این بخش را از پاسخ API دریافت کنید.
-const STATS = [
-  {
-    label: "اندیکاتور و ابزار تحلیلی",
-    value: 25,
-    suffix: "+",
-  },
-  {
-    label: "گروه اصلی تحلیل",
-    value: 5,
-    suffix: "",
-  },
-  {
-    label: "استراتژی معاملاتی",
-    value: 3,
-    suffix: "",
-  },
-  {
-    label: "پروفایل مدیریت ریسک",
-    value: 2,
-    suffix: "",
-  },
-];
 
 const FEATURES = [
   {
@@ -156,12 +89,17 @@ const FEATURES = [
   {
     icon: Activity,
     title: "ربات معامله‌گر نوبیتکس",
-    desc: "پایش فرصت‌های بازار و بررسی معاملات آزمایشی؛ با اشتراک ربات و اشتراک حرفه‌ای تریدمون.",
+    desc: "پایش هوشمند سیگنال، تمرین دمو، مدیریت ریسک و اتصال مستقیم و کنترل‌شده به نوبیتکس",
   },
   {
     icon: Globe,
     title: "افزونه اختصاصی کروم",
     desc: "تحلیل زنده XAU/USD در دریا گلد و آلفا گلد",
+  },
+  {
+    icon: Landmark,
+    title: "صرافی‌های ارز دیجیتال ایرانی",
+    desc: "راهنمای تخصصی و پوشش تحلیلی متناسب با نوبیتکس، بیت‌پین، والکس و تبدیل",
   },
 ];
 
@@ -553,30 +491,10 @@ export default function LoginPage() {
       </section>
 
       {/* محتوای اصلی */}
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-start gap-5 px-4 py-3 sm:gap-8 sm:p-6 lg:flex-row lg:justify-between">
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-start gap-5 px-4 py-3 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
 
         {/* ستون معرفی امکانات */}
         <section className="flex w-full flex-col gap-4 lg:w-1/2">
-          {/* آمار */}
-          <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
-            {STATS.map((stat, i) => (
-              <div
-                key={i}
-                className="flex h-full flex-col items-center justify-center rounded-xl border border-white/[0.09] bg-[#08151f]/85 py-3 shadow-[0_6px_22px_rgba(0,0,0,0.14)] backdrop-blur-md transition-colors hover:border-[#d6ad60]/25"
-              >
-                <span className="text-lg font-bold leading-none text-[#d6ad60] sm:text-xl">
-                  <AnimatedNumber
-                    value={stat.value}
-                    suffix={stat.suffix}
-                  />
-                </span>
-
-                <span className="mt-2 text-center text-[9px] leading-tight text-gray-400 sm:text-[10px]">
-                  {stat.label}
-                </span>
-              </div>
-            ))}
-          </div>
 
           {/* قابلیت‌ها */}
           <div

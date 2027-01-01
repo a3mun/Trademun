@@ -340,14 +340,15 @@ class TestEndpointsUseThreadpool:
         mod = importlib.import_module(module_name)
         src = inspect.getsource(mod)
 
-        assert "run_in_threadpool" in src, (
-            f"{module_name} از run_in_threadpool استفاده نمی‌کند — "
-            f"فراخوانی‌های sync ({func_names}) event loop را قفل می‌کنند"
+        has_threadpool = "run_in_threadpool" in src and "await run_in_threadpool(" in src
+        has_shared_limiter = "run_analysis" in src and "await run_analysis(" in src
+        assert has_threadpool or has_shared_limiter, (
+            f"{module_name} فاقد اجرای sync در threadpool یا shared analysis limiter است"
         )
 
-        # ─── تعداد فراخوانی‌ها باید منطقی باشد ───
-        uses = src.count("await run_in_threadpool(")
-        assert uses >= 1, f"{module_name}: هیچ await run_in_threadpool پیدا نشد"
+        # run_analysis delegates synchronous work to run_in_threadpool centrally.
+        uses = src.count("await run_in_threadpool(") + src.count("await run_analysis(")
+        assert uses >= 1, f"{module_name}: هیچ اجرای offload شده‌ای پیدا نشد"
 
     def test_no_bare_sync_call_to_analyze_in_scan(self):
         """
@@ -357,10 +358,10 @@ class TestEndpointsUseThreadpool:
         from api.routers import scan as scan_module
 
         src = inspect.getsource(scan_module)
-        # ─── هر ظهوری از analyze باید داخل run_in_threadpool باشد ───
-        assert "run_in_threadpool(\n                analyze," in src or (
-            "run_in_threadpool" in src and "analyze," in src
-        ), "analyze در scan.py بدون threadpool صدا زده می‌شود"
+        # scan delegates the synchronous analyzer to the shared run_analysis wrapper.
+        assert "run_analysis" in src and "analyze," in src, (
+            "analyze در scan.py بدون shared threadpool limiter صدا زده می‌شود"
+        )
 
         """scheduler نباید backtest_all را مستقیم در event loop صدا بزند"""
         from api import scheduler

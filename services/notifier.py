@@ -35,26 +35,36 @@ TEHRAN_TZ = ZoneInfo("Asia/Tehran")
 # آستانه‌های پویا (فاز ۱۶.۵ — نرم‌تر)
 # ═══════════════════════════════════════════════════════════
 def _get_min_confidence_telegram(strategy: str) -> int:
-    return {"scalp": 40, "swing": 50, "position": 60}.get(strategy, 50)
+    mapping = {
+        "scalp": int(getattr(settings, "NOTIFY_MIN_CONFIDENCE_SCALP", 50)),
+        "swing": int(getattr(settings, "NOTIFY_MIN_CONFIDENCE_SWING", 60)),
+        "position": int(getattr(settings, "NOTIFY_MIN_CONFIDENCE_POSITION", 68)),
+    }
+    return mapping.get(strategy, mapping["swing"])
 
 
 def _get_strong_bypass(strategy: str) -> int:
-    return {"scalp": 55, "swing": 65, "position": 70}.get(strategy, 65)
+    mapping = {
+        "scalp": int(getattr(settings, "NOTIFY_STRONG_BYPASS_SCALP", 65)),
+        "swing": int(getattr(settings, "NOTIFY_STRONG_BYPASS_SWING", 75)),
+        "position": int(getattr(settings, "NOTIFY_STRONG_BYPASS_POSITION", 80)),
+    }
+    return mapping.get(strategy, mapping["swing"])
 
 
 _TF_COOLDOWN_SEC = {
-    "۱ دقیقه": 60,
-    "۵ دقیقه": 180,
-    "۱۵ دقیقه": 300,
-    "۳۰ دقیقه": 600,
-    "۱ ساعت": 1200,
-    "روزانه": 3600,
+    "۱ دقیقه": 180,
+    "۵ دقیقه": 360,
+    "۱۵ دقیقه": 900,
+    "۳۰ دقیقه": 1800,
+    "۱ ساعت": 3600,
+    "روزانه": 14400,
 }
-_DEFAULT_COOLDOWN = 300
+_DEFAULT_COOLDOWN = 600
 
 # جلوگیری محافظه‌کارانه از سیگنال هم‌جهت یک دارایی که با نماد/صرافی/TF
 # متفاوت در چند دقیقه‌ی متوالی تکرار می‌شود. اسکن‌ها و ثبت تاریخچه دست‌نخورده‌اند.
-_CROSS_SOURCE_COOLDOWN_SEC = 300
+_CROSS_SOURCE_COOLDOWN_SEC = 900
 _ASSET_QUOTES = frozenset({"USD", "USDT", "USDC", "IRT", "TMN", "RLS"})
 
 _last_sent: dict[str, dict[str, float]] = {"telegram": {}, "bale": {}}
@@ -167,6 +177,11 @@ def _should_skip(signal: dict, channel: str) -> bool:
         logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: ترتیب Entry/SL/TP نامعتبر")
         return True
 
+    min_rr = float(getattr(settings, "NOTIFY_MIN_RR", 1.2))
+    min_rr_net = float(getattr(settings, "NOTIFY_MIN_RR_NET", 0.5))
+    if rr_raw_f < min_rr or rr_net_f < min_rr_net:
+        return True
+
     min_conf = _get_min_confidence_telegram(strategy)
     if confidence < min_conf:
         logger.debug(
@@ -175,7 +190,8 @@ def _should_skip(signal: dict, channel: str) -> bool:
         )
         return True
 
-    if "ضعیف" in signal_text and confidence < 45:
+    weak_min_conf = int(getattr(settings, "NOTIFY_WEAK_SIGNAL_MIN_CONFIDENCE", 65))
+    if "ضعیف" in signal_text and confidence < weak_min_conf:
         logger.debug(
             f"[Notifier/{channel}] ⏭ {ticker} {tf}: "
             f"سیگنال ضعیف با اطمینان {confidence}% < 45%"
@@ -183,14 +199,14 @@ def _should_skip(signal: dict, channel: str) -> bool:
         return True
 
     traps_summary = signal.get("traps_summary") or {}
-    if traps_summary.get("has_high_risk"):
+    trap_min_conf = int(getattr(settings, "NOTIFY_HIGH_RISK_TRAP_MIN_CONFIDENCE", 85))
+    if traps_summary.get("has_high_risk") and confidence < trap_min_conf:
         max_sev = traps_summary.get("max_severity", 0)
-        if confidence < 80:
-            logger.info(
-                f"[Notifier/{channel}] ⏭ {ticker} {tf}: "
-                f"تله پرخطر (severity={max_sev}) + اطمینان {confidence}% < 80%"
-            )
-            return True
+        logger.info(
+            f"[Notifier/{channel}] ⏭ {ticker} {tf}: "
+            f"تله پرخطر (severity={max_sev}) + اطمینان {confidence}% < {trap_min_conf}%"
+        )
+        return True
 
     if confidence >= _get_strong_bypass(strategy):
         logger.info(
@@ -366,16 +382,17 @@ def _get_trap_status(signal: dict) -> str:
 
 
 def _confidence_label(confidence: int, strategy: str) -> tuple[str, str]:
+    """Display the heuristic analysis score without implying a win probability."""
     min_conf = _get_min_confidence_telegram(strategy)
     if confidence >= 85:
-        return ("💎", "اطمینان طلایی")
+        return ("💎", "امتیاز تحلیلی بسیار بالا")
     elif confidence >= 70:
-        return ("🔥", "اطمینان قوی")
+        return ("🔥", "امتیاز تحلیلی بالا")
     elif confidence >= min_conf + 15:
-        return ("✅", "اطمینان معمولی")
+        return ("✅", "امتیاز تحلیلی متوسط")
     elif confidence >= min_conf:
-        return ("⚠️", "اطمینان ضعیف")
-    return ("⚪", "بدون اطمینان")
+        return ("⚠️", "امتیاز تحلیلی پایین")
+    return ("⚪", "امتیاز تحلیلی ناکافی")
 
 
 def _build_message(signal: dict, is_telegram: bool = True) -> str:
@@ -399,7 +416,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         else ("Short" if direction == "short" else "Neutral")
     )
 
-    # اطمینان
+    # امتیاز ترکیبی تحلیل؛ این مقدار احتمال موفقیت معامله نیست.
     conf_icon, conf_fa = _confidence_label(confidence, strategy)
 
     # استراتژی
@@ -515,7 +532,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         if name and name.strip() != ticker.strip():
             header_line += f"\n{name}"
         direction_line = f" {direction_icon}<b>{direction_fa}</b> ({direction_en})"
-        conf_line = f"{conf_icon} {conf_fa} ({confidence}%)"
+        conf_line = f"{conf_icon} {conf_fa} ({confidence}/100)"
         strategy_line = (
             f"{strategy_icon} <b>{strategy_fa}</b> | {market_fa} | {risk_fa}"
         )
@@ -524,7 +541,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         if name and name.strip() != ticker.strip():
             header_line += f"\n{name}"
         direction_line = f" {direction_icon}{direction_fa} ({direction_en})"
-        conf_line = f"{conf_icon} {conf_fa} ({confidence}%)"
+        conf_line = f"{conf_icon} {conf_fa} ({confidence}/100)"
         strategy_line = f"{strategy_icon} {strategy_fa} | {market_fa} | {risk_fa}"
 
     # ═══ ساخت نهایی ═══
@@ -651,3 +668,164 @@ def notify_signal(signal: dict) -> None:
             f"{signal.get('ticker')} {signal.get('tf')} "
             f"strategy={signal.get('strategy')} conf={signal.get('confidence')}%"
         )
+
+
+_PERSIAN_ARABIC_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+MARKET_STATUS_HASHTAGS = "#تریدمون #دلار #طلا #سکه #نفت_برنت"
+
+
+def _notifications_disabled() -> bool:
+    return DISABLE_NOTIFY or str(getattr(settings, "DISABLE_NOTIFICATIONS", "false")).lower() == "true"
+
+
+def _parse_market_price_value(raw) -> float | None:
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        return val if math.isfinite(val) and val > 0 else None
+    if isinstance(raw, str):
+        cleaned = raw.translate(_PERSIAN_ARABIC_DIGITS)
+        for ch in ("٬", "،", ",", " ", "\u200c"):
+            cleaned = cleaned.replace(ch, "")
+        if not cleaned:
+            return None
+        try:
+            val = float(cleaned)
+        except ValueError:
+            return None
+        return val if math.isfinite(val) and val > 0 else None
+    return None
+
+
+def _format_market_status_value(raw, unit: str, decimals: int = 0) -> str:
+    val = _parse_market_price_value(raw)
+    if val is None:
+        return "نامشخص"
+    if decimals <= 0:
+        return f"{val:,.0f} {unit}"
+    formatted = f"{val:,.{decimals}f}".rstrip("0").rstrip(".")
+    return f"{formatted} {unit}"
+
+
+def _format_market_status_datetime(now: datetime | None = None) -> str:
+    current = now.astimezone(TEHRAN_TZ) if now is not None else datetime.now(TEHRAN_TZ)
+    try:
+        import jdatetime
+
+        j = jdatetime.datetime.fromgregorian(datetime=current)
+        date_str = f"{j.day:02d}/{j.month:02d}/{j.year:04d}"
+    except ImportError:
+        date_str = current.strftime("%d/%m/%Y")
+    return f"{date_str}   {current.strftime('%H:%M')}"
+
+
+def build_market_status_message(payload: dict | None, now: datetime | None = None) -> str | None:
+    prices = {}
+    if isinstance(payload, dict):
+        inner = payload.get("prices")
+        if isinstance(inner, dict):
+            prices = inner
+        elif isinstance(payload.get("data"), dict):
+            data_obj = payload["data"]
+            prices = data_obj.get("prices") if isinstance(data_obj.get("prices"), dict) else data_obj
+
+    fields = (
+        ("dollar", "دلار آزاد", "تومان", 0),
+        ("brent", "نفت برنت", "دلار", 2),
+        ("ons", "انس طلا", "دلار", 2),
+        ("sekee", "سکه امامی", "تومان", 0),
+        ("geram18", "طلا 18 عیار", "تومان", 0),
+    )
+    if not any(_parse_market_price_value(prices.get(key)) is not None for key, _, _, _ in fields):
+        return None
+
+    header = f"وضعیت بازار: {_format_market_status_datetime(now)}"
+    lines = [
+        f"{label}: {_format_market_status_value(prices.get(key), unit, decimals)}"
+        for key, label, unit, decimals in fields
+    ]
+    return (
+        f"{header}\n\n"
+        + "\n".join(lines)
+        + "\n\n\n"
+        + "🌠 تحلیل بازارهای مالی با تریدمون\n"
+        + "trademun.ir - @trademun\n\n"
+        + MARKET_STATUS_HASHTAGS
+    )
+
+
+def _send_telegram_plain_text(text: str) -> bool:
+    token = getattr(settings, "TELEGRAM_BOT_TOKEN", "")
+    chat_id = getattr(settings, "TELEGRAM_CHAT_ID", "")
+    api_base = (getattr(settings, "TELEGRAM_API_BASE", "") or "https://api.telegram.org").rstrip("/")
+    if not token or not chat_id:
+        logger.debug("[MarketStatus] Telegram credentials not configured; skipped")
+        return False
+    try:
+        resp = requests.post(
+            f"{api_base}/bot{token}/sendMessage",
+            json={
+                "chat_id": chat_id,
+                "text": text,
+                "disable_web_page_preview": True,
+            },
+            timeout=15,
+        )
+        if resp.status_code == 200:
+            return True
+        logger.warning("[MarketStatus] Telegram HTTP %s", resp.status_code)
+        return False
+    except Exception as exc:
+        logger.warning("[MarketStatus] Telegram dispatch error: %s", type(exc).__name__)
+        return False
+
+
+def _send_bale_plain_text(text: str) -> bool:
+    token = getattr(settings, "BALE_BOT_TOKEN", "")
+    chat_id = getattr(settings, "BALE_CHAT_ID", "")
+    api_base = "https://tapi.bale.ai"
+    if not token or not chat_id:
+        logger.debug("[MarketStatus] Bale credentials not configured; skipped")
+        return False
+    try:
+        resp = requests.post(
+            f"{api_base}/bot{token}/sendMessage",
+            json={
+                "chat_id": chat_id,
+                "text": text,
+            },
+            timeout=15,
+        )
+        if resp.status_code == 200:
+            return True
+        logger.warning("[MarketStatus] Bale HTTP %s", resp.status_code)
+        return False
+    except Exception as exc:
+        logger.warning("[MarketStatus] Bale dispatch error: %s", type(exc).__name__)
+        return False
+
+
+def notify_market_status(
+    payload: dict | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Send the 4-hour Iranian/global market status snapshot to Telegram and Bale."""
+    if _notifications_disabled():
+        return {"skipped": "notifications_disabled", "telegram": False, "bale": False}
+    if not bool(getattr(settings, "MARKET_STATUS_NOTIFY_ENABLED", True)):
+        return {"skipped": "market_status_disabled", "telegram": False, "bale": False}
+
+    if payload is None:
+        from services.data_service import get_iran_prices
+
+        payload = get_iran_prices()
+
+    message = build_market_status_message(payload, now=now)
+    if not message:
+        logger.warning("[MarketStatus] No valid prices available; report skipped")
+        return {"skipped": "no_valid_prices", "telegram": False, "bale": False}
+
+    tg_ok = _send_telegram_plain_text(message)
+    bale_ok = _send_bale_plain_text(message)
+    return {"skipped": None, "telegram": tg_ok, "bale": bale_ok}

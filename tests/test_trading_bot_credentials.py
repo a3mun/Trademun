@@ -20,10 +20,11 @@ from services.trading_bot_credentials import (
 class FakeNobitexClient:
     calls = []
 
-    def __init__(self, public_key, private_key, *, granted_permissions):
+    def __init__(self, public_key, private_key, *, granted_permissions, base_url="https://apiv2.nobitex.ir"):
         self.public_key = public_key
         self.private_key = private_key
         self.permissions = tuple(granted_permissions)
+        self.base_url = base_url
         self.calls.append((public_key, private_key, self.permissions))
 
     def get_profile(self):
@@ -64,7 +65,7 @@ def test_registration_verifies_then_encrypts_and_returns_safe_status(
         user_id=101,
         public_key="nobitex-public-key-123",
         private_key=secret,
-        permissions=["READ", "WALLET_TRANSFER"],
+        permissions=["READ"],
         client_factory=FakeNobitexClient,
     )
 
@@ -75,7 +76,7 @@ def test_registration_verifies_then_encrypts_and_returns_safe_status(
     assert secret not in row.encrypted_private_key
     assert result["connected"] is True
     assert result["public_key_masked"] == "…-123"
-    assert result["permissions"] == ["READ", "WALLET_TRANSFER"]
+    assert result["permissions"] == ["READ"]
     assert secret not in json.dumps(result)
     assert len(FakeNobitexClient.calls) == 1
     assert FakeNobitexClient.calls[0][1] == secret
@@ -110,22 +111,85 @@ def test_failed_remote_verification_never_persists_credential(db_session, master
     assert get_nobitex_credential(db_session, user_id=101) is None
 
 
+def test_user_credential_client_always_uses_nobitex_production_api(db_session, master_key):
+    secret = base64.urlsafe_b64encode(b"t" * 32).decode("ascii").rstrip("=")
+    register_nobitex_credential(
+        db_session,
+        user_id=101,
+        public_key="production-public-key",
+        private_key=secret,
+        permissions=["READ", "TRADE"],
+        client_factory=FakeNobitexClient,
+    )
+    client = build_nobitex_client_for_user(
+        db_session, user_id=101, client_factory=FakeNobitexClient
+    )
+    assert client.base_url == "https://apiv2.nobitex.ir"
+
+
+def test_registration_rejects_withdrawal_and_unrelated_scopes(db_session, master_key):
+    secret = base64.urlsafe_b64encode(b"w" * 32).decode("ascii").rstrip("=")
+    for forbidden in ("WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT"):
+        with pytest.raises(TradingBotCredentialError, match="unsupported_permission_requested"):
+            register_nobitex_credential(
+                db_session,
+                user_id=101,
+                public_key=f"forbidden-{forbidden.lower()}",
+                private_key=secret,
+                permissions=["READ", forbidden],
+                client_factory=FakeNobitexClient,
+            )
+
+
 @pytest.mark.parametrize(
-    "permissions,expected",
+    "permissions",
     [
-        (["WALLET_TRANSFER"], "read_permission_required"),
-        (["READ", "TRADE"], "unsupported_permission_requested"),
-        (["READ", "WITHDRAW"], "unsupported_permission_requested"),
+        ["READ"],
+        ["READ", "TRADE"],
     ],
 )
-def test_only_read_and_optional_wallet_transfer_scopes_are_accepted(
-    db_session, master_key, permissions, expected
+def test_registration_preserves_nobitex_granted_permission_scopes(
+    db_session, master_key, permissions
 ):
     secret = base64.urlsafe_b64encode(b"c" * 32).decode("ascii").rstrip("=")
-    with pytest.raises(TradingBotCredentialError, match=expected):
+    result = register_nobitex_credential(
+        db_session, user_id=101, public_key="public-key-valid",
+        private_key=secret, permissions=permissions,
+        client_factory=FakeNobitexClient,
+    )
+    assert result["permissions"] == sorted(permissions)
+    client = build_nobitex_client_for_user(
+        db_session, user_id=101, client_factory=FakeNobitexClient
+    )
+    assert client.permissions == tuple(sorted(permissions))
+
+
+def test_legacy_unknown_scope_is_ignored_for_existing_read_credentials(db_session, master_key):
+    secret = base64.urlsafe_b64encode(b"l" * 32).decode("ascii").rstrip("=")
+    register_nobitex_credential(
+        db_session, user_id=101, public_key="public-key-legacy",
+        private_key=secret, permissions=["READ"],
+        client_factory=FakeNobitexClient,
+    )
+    row = get_nobitex_credential(db_session, user_id=101)
+    row.permissions_json = json.dumps(["READ", "LEGACY_UNUSED_SCOPE"])
+    db_session.add(row)
+    db_session.commit()
+
+    client = build_nobitex_client_for_user(
+        db_session, user_id=101, client_factory=FakeNobitexClient
+    )
+
+    assert client.permissions == ("READ",)
+    assert credential_status(row)["permissions"] == ["READ"]
+
+
+def test_registration_requires_read_scope(db_session, master_key):
+    secret = base64.urlsafe_b64encode(b"c" * 32).decode("ascii").rstrip("=")
+    with pytest.raises(TradingBotCredentialError, match="read_permission_required"):
         register_nobitex_credential(
             db_session, user_id=101, public_key="public-key-valid",
-            private_key=secret, permissions=permissions,
+            private_key=secret, permissions=["TRADE"],
             client_factory=FakeNobitexClient,
         )
     assert get_nobitex_credential(db_session, user_id=101) is None
@@ -145,14 +209,14 @@ def test_replacement_updates_same_user_provider_record(db_session, master_key):
 
     register_nobitex_credential(
         db_session, user_id=101, public_key="second-public-key",
-        private_key=second, permissions=["READ", "WALLET_TRANSFER"],
+        private_key=second, permissions=["READ"],
         client_factory=FakeNobitexClient,
     )
     second_row = get_nobitex_credential(db_session, user_id=101)
     assert second_row.id == first_id
     assert second_row.public_key == "second-public-key"
     assert second_row.encrypted_private_key != first_ciphertext
-    assert second_row.permissions_json == '["READ", "WALLET_TRANSFER"]'
+    assert second_row.permissions_json == '["READ"]'
 
 
 def test_client_factory_decrypts_only_for_active_credential(db_session, master_key):

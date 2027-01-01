@@ -12,11 +12,21 @@ api.trademun.ir {
         header Connection *Upgrade*
         header Upgrade websocket
     }
-    reverse_proxy @websocket api:7860
-    reverse_proxy api:7860
+    reverse_proxy @websocket api:7860 {
+        header_up X-Forwarded-For {http.request.client_ip}
+        header_up X-Real-IP {http.request.client_ip}
+    }
+    reverse_proxy api:7860 {
+        header_up X-Forwarded-For {http.request.client_ip}
+        header_up X-Real-IP {http.request.client_ip}
+    }
     encode gzip
     log {
-        output file /data/api-access.log
+        output file /data/api-access.log {
+            roll_size 10MiB
+            roll_keep 5
+            roll_keep_for 168h
+        }
     }
 }
 
@@ -28,7 +38,11 @@ trademun.ir {
         file_server
     }
     log {
-        output file /data/frontend-access.log
+        output file /data/frontend-access.log {
+            roll_size 10MiB
+            roll_keep 5
+            roll_keep_for 168h
+        }
     }
 }
 

@@ -12,6 +12,12 @@ export type ConfidenceLevel = "golden" | "strong" | "normal" | "weak" | "neutral
 export type Strategy = "scalp" | "swing" | "position";
 export type RiskProfile = "aggressive" | "conservative";
 
+export const STRATEGY_TIMEFRAMES: Record<Strategy, readonly string[]> = {
+  scalp: ["۱ دقیقه", "۵ دقیقه"],
+  swing: ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"],
+  position: ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+};
+
 /**
  * ماتریس min_confidence بر اساس (استراتژی × ریسک)
  * هم‌راستا با core/strategies.py::min_confidence_by_risk
@@ -91,21 +97,56 @@ export function getConfidenceLevel(
  *    - direction ≠ neutral
  *    - signal from backend ≠ "در حال تشکیل" / "دور" / "خنثی"
  */
+export type SignalStatus = "active" | "forming" | "far" | "neutral";
+
+/**
+ * The backend signal label is authoritative for display state.
+ * Confidence is a quality score; it must not independently promote a signal.
+ */
+export function getSignalStatus(
+  signal: string | undefined,
+  direction: string | undefined
+): SignalStatus {
+  const value = String(signal ?? "").trim().toLowerCase();
+
+  if (
+    value.includes("در حال تشکیل") ||
+    value.includes("در حال شکل‌گیری") ||
+    value.includes("در حال شکل گیری")
+  ) return "forming";
+  if (value.includes("دور")) return "far";
+  if (
+    value.includes("خنثی") ||
+    value.includes("بدون سیگنال") ||
+    value.includes("بدون جهت") ||
+    value.includes("neutral") ||
+    value.includes("بلاک") ||
+    value.includes("🚫")
+  ) return "neutral";
+  if (
+    /\b(long|short)\b/i.test(value) ||
+    value.includes("خرید") ||
+    value.includes("فروش")
+  ) return "active";
+
+  return direction === "long" || direction === "short" ? "forming" : "neutral";
+}
+
+export function getSignalStatusLabel(status: SignalStatus): string {
+  if (status === "active") return "فعال";
+  if (status === "forming") return "در حال تشکیل";
+  if (status === "far") return "دور";
+  return "خنثی";
+}
+
 export function isSignalActive(
-  confidence: number,
+  _confidence: number,
   direction: string,
   signal: string,
-  strategy: string | undefined,
-  riskProfile: string | undefined
+  _strategy: string | undefined,
+  _riskProfile: string | undefined
 ): boolean {
-  if (!direction || direction === "neutral") return false;
-  const minConf = getStrategyMinConf(strategy, riskProfile);
-  if (confidence < minConf) return false;
-  if (!signal) return false;
-  if (signal.includes("در حال تشکیل")) return false;
-  if (signal.includes("دور")) return false;
-  if (signal.includes("خنثی")) return false;
-  return true;
+  return getSignalStatus(signal, direction) === "active";
 }
 
 /**

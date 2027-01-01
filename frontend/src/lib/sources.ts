@@ -73,8 +73,7 @@ export const SOURCE_META: SourceMeta[] = [
     hasOhlcv: true,
     hasUsdt: true,
     hasIrt: true,
-    unsupportedTfs: ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"],
-    note: "فقط تایم‌فریم‌های یک ساعت و روزانه معتبرند",
+    note: "فقط تایم‌فریم‌های ۱ ساعت و روزانه؛ بدون دریافت کندل جایگزین",
   },
   {
     value: "tabdeal",
@@ -100,8 +99,7 @@ export const SOURCE_META: SourceMeta[] = [
     hasOhlcv: true,
     hasUsdt: false,
     hasIrt: false,
-    unsupportedTfs: ["۳۰ دقیقه"],
-    note: "فقط روزانه",
+    note: "داده اصلی بورس روزانه است؛ برای بازه‌های دیگر منبع جایگزین بررسی می‌شود",
   },
   // 🔴 فاز ۱۶.۴ — فارکس و کالا (طلا/نقره)
 

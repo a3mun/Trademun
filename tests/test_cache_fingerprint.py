@@ -374,3 +374,53 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+
+
+def test_analyze_without_extras_uses_its_own_cache_entry():
+    from services import analyzer_service as svc
+    from services.cache import analysis_cache
+
+    analysis_cache.clear()
+    df = _frame(60, end=NOW)
+    fp = make_fingerprint(df, "۵ دقیقه", now=NOW)
+    calls = {"n": 0}
+    real = svc.analyze_symbol
+
+    def counting(*args, **kwargs):
+        calls["n"] += 1
+        return real(*args, **kwargs)
+
+    with patch.object(svc, "fetch_ohlcv", lambda *a, **k: df), \
+         patch.object(svc, "analyze_symbol", counting), \
+         patch.object(svc, "make_fingerprint", lambda d, tf, **kw: fp):
+        first = svc.analyze(
+            "BTC-USD", "nobitex", "۵ دقیقه", "futures",
+            include_extras=False, skip_record=True,
+        )
+        second = svc.analyze(
+            "BTC-USD", "nobitex", "۵ دقیقه", "futures",
+            include_extras=False, skip_record=True,
+        )
+
+    assert first is not None and second is not None
+    assert calls["n"] == 1
+
+
+def test_multi_cache_key_normalizes_timeframe_order_and_duplicates():
+    from services.analyzer_service import _make_multi_cache_key
+
+    first = _make_multi_cache_key(
+        "btc-usd", "NOBITEX", "futures", "aggressive", "swing",
+        ["۵ دقیقه", "۱۵ دقیقه", "۵ دقیقه"],
+    )
+    second = _make_multi_cache_key(
+        "BTC-USD", "nobitex", "futures", "aggressive", "swing",
+        ["۱۵ دقیقه", "۵ دقیقه"],
+    )
+    assert first == second
+    named = _make_multi_cache_key(
+        "BTC-USD", "nobitex", "futures", "aggressive", "swing",
+        ["۵ دقیقه", "۱۵ دقیقه"], ticker_name="Bitcoin",
+    )
+    assert named != first

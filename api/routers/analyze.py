@@ -18,10 +18,16 @@ from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from api.auth import get_current_user
 from api.models import User
 
-from api.deps import rate_limit_for, require_access
+from api.deps import (
+    get_current_user_detached,
+    rate_limit_for,
+    require_access,
+    require_access_detached,
+)
+from api.analysis_limiter import run_analysis
+from core.data_diagnostics import begin_data_diagnostics, get_data_diagnostics, forex_data_error_message
 from core.contracts import is_source_analysis_tf_supported
 from api.schemas import (
     AnalyzeRequest,
@@ -60,8 +66,7 @@ async def public_levels_endpoint(
         raise HTTPException(status_code=400, detail="منبع بازار نامعتبر است")
     if not re.fullmatch(r"[\w.\-]{1,40}", ticker, flags=re.UNICODE):
         raise HTTPException(status_code=400, detail="نماد نامعتبر است")
-    result = await run_in_threadpool(
-        analyze,
+    result = await run_analysis(request, analyze,
         ticker=ticker,
         source=source,
         tf_name=timeframe,
@@ -96,8 +101,10 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل کامل یک نماد (شامل پاراگراف، چک‌لیست، AI export)"""
     rate_limit_for(request, "analyze", limit=60, window_sec=60)
 
-    result = await run_in_threadpool(
-        analyze,
+    if req.source == "forex":
+        begin_data_diagnostics()
+
+    result = await run_analysis(request, analyze,
         ticker=req.ticker,
         source=req.source,
         tf_name=req.timeframe,
@@ -109,10 +116,12 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     )
 
     if result is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"تحلیل برای {req.ticker} امکان‌پذیر نبود — دیتا کافی نیست",
+        detail = (
+            forex_data_error_message(get_data_diagnostics())
+            if req.source == "forex"
+            else f"تحلیل برای {req.ticker} امکان‌پذیر نبود — دیتا کافی نیست"
         )
+        raise HTTPException(status_code=404, detail=detail)
 
     return AnalyzeResponse(**result)
 
@@ -123,9 +132,9 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 @router.post("/multi", dependencies=[Depends(require_access)])
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
-    rate_limit_for(request, "analyze_multi", limit=500, window_sec=60)
-
-    tfs = await run_in_threadpool(
+    rate_limit_for(request, "analyze_multi", limit=30, window_sec=60)
+    tfs = await run_analysis(
+        request,
         analyze_multi_tf,
         ticker=req.ticker,
         source=req.source,
@@ -142,7 +151,8 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     cl = (
         {}
         if req.source == "tabdeal"
-        else await run_in_threadpool(
+        else await run_analysis(
+            request,
             checklist,
             tfs,
             req.timeframe,
@@ -189,8 +199,7 @@ async def deep_analyze_endpoint(
             detail="تحلیل عمیق برای این منبع و تایم‌فریم ارائه نمی‌شود",
         )
 
-    tfs = await run_in_threadpool(
-        analyze_multi_tf,
+    tfs = await run_analysis(request, analyze_multi_tf,
         ticker=ticker,
         source=source,
         market_type=market_type,
@@ -201,8 +210,7 @@ async def deep_analyze_endpoint(
     if not tfs:
         raise HTTPException(status_code=404, detail="تحلیل ناموفق بود")
 
-    paragraph = await run_in_threadpool(
-        deep_analysis,
+    paragraph = await run_analysis(request, deep_analysis,
         ticker,
         ticker_name or ticker,
         tfs,
@@ -227,12 +235,22 @@ class QuoteBatchItem(BaseModel):
 class QuoteBatchRequest(BaseModel):
     items: list[QuoteBatchItem] = Field(min_length=1, max_length=200)
 
+def _get_quotes_semaphore(request: Request) -> asyncio.Semaphore:
+    app = getattr(request, "app", None)
+    state = getattr(app, "state", None)
+    if state is None:
+        return asyncio.Semaphore(12)
+    semaphore = getattr(state, "quotes_semaphore", None)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(12)
+        state.quotes_semaphore = semaphore
+    return semaphore
 
 @router.post("/quotes")
 async def quote_batch_endpoint(
     payload: QuoteBatchRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
 ):
     """قیمت چند نماد برای پایش هشدارها؛ یک درخواست گروهی با هم‌زمانی کنترل‌شده."""
     if not user.is_admin:
@@ -248,14 +266,19 @@ async def quote_batch_endpoint(
         unique[(item.ticker, item.source)] = None
 
     from services.analyzer_service import quote as get_quote
-    semaphore = asyncio.Semaphore(12)
+    semaphore = _get_quotes_semaphore(request)
 
     async def fetch_one(ticker: str, source: str) -> dict:
         async with semaphore:
             try:
                 result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
                 price = float(result.get("price") or 0) if result else 0
-                return {"ticker": ticker, "source": source, "price": price if price > 0 else None}
+                return {
+                    "ticker": ticker,
+                    "source": source,
+                    "price": price if price > 0 else None,
+                    "is_stale": bool(result.get("is_stale")) if result else True,
+                }
             except Exception:
                 logger.debug("[QuoteBatch] quote failed for %s/%s", ticker, source, exc_info=True)
                 return {"ticker": ticker, "source": source, "price": None}
@@ -278,7 +301,9 @@ async def quote_endpoint(
 
     rate_limit_for(request, "quote", limit=180, window_sec=60)
 
-    result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
+    semaphore = _get_quotes_semaphore(request)
+    async with semaphore:
+        result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
     if result is None:
         raise HTTPException(status_code=404, detail=f"قیمت {ticker} در دسترس نیست")
 
@@ -297,7 +322,7 @@ async def fear_greed_endpoint(
     """شاخص ترس و طمع برای یه نماد (0-100)"""
     rate_limit_for(request, "fear_greed", limit=60, window_sec=60)
 
-    result = await run_in_threadpool(fear_greed, ticker, source)
+    result = await run_analysis(request, fear_greed, ticker, source)
 
     if result is None:
         raise HTTPException(
@@ -331,8 +356,8 @@ async def sparkline_endpoint(
         )
         raise HTTPException(status_code=404, detail=detail)
 
-    result = await run_in_threadpool(
-        sparkline, ticker=ticker, source=source, tf_name=timeframe
+    result = await run_analysis(
+        request, sparkline, ticker=ticker, source=source, tf_name=timeframe
     )
     if result is None:
         raise HTTPException(
@@ -347,41 +372,44 @@ from fastapi.responses import StreamingResponse
 import json
 
 
-@router.post("/multi-stream", dependencies=[Depends(require_access)])
+@router.post("/multi-stream", dependencies=[Depends(require_access_detached)])
 async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     """
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
+    rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
     from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
+    from api.analysis_timeframes import prioritize_timeframes
 
-    # فیلتر TFهای مجاز
-    strategy_cfg = get_strategy(req.strategy)
-    allowed_tfs = strategy_cfg.get("recommended_tfs", list(TF_NAMES))
-
-    # اولویت‌بندی: تایم‌فریم انتخابی کاربر اول باشه
-    if req.timeframe in allowed_tfs:
-        allowed_tfs.remove(req.timeframe)
-        allowed_tfs.insert(0, req.timeframe)
+    # Strategy timeframes are an execution boundary, not just a ranking hint.
+    # Keep the selected timeframe first while excluding frames outside the strategy.
+    strategy_tfs = get_strategy(req.strategy).get("recommended_tfs", TF_NAMES)
+    eligible_tfs = [
+        tf for tf in TF_NAMES
+        if tf in strategy_tfs and is_source_analysis_tf_supported(tf, req.source)
+    ]
+    if not eligible_tfs:
+        raise HTTPException(
+            status_code=422,
+            detail="timeframe_not_supported_by_source_and_strategy",
+        )
+    allowed_tfs = prioritize_timeframes(req.timeframe, eligible_tfs)
 
     async def event_generator():
         import asyncio
-        from fastapi.concurrency import run_in_threadpool
-
-        # 🔴 محدودیت ۳ پردازش همزمان (برای جلوگیری از فشار به صرافی)
-        semaphore = asyncio.Semaphore(3)
+        timeframe_semaphore = asyncio.Semaphore(2)
+        all_results: dict[str, dict] = {}
 
         async def process_tf(tf: str, is_priority: bool = False):
-            async with semaphore:
+            # Bound work spawned by one stream; the app-wide analysis limiter
+            # still enforces the global API-container capacity.
+            async with timeframe_semaphore:
                 try:
-                    # 🔴 فاز ۱۶.۹ — بهینه‌سازی سرعت multi-stream
-                    # فقط برای تایم‌فریم اصلی (main_tf) دیتای سنگین (extras) محاسبه شود
-                    # تایم‌فریم‌های فرعی فقط دیتای پایه لازم دارند
                     needs_extras = tf == req.timeframe
-
-                    res = await run_in_threadpool(
-                        analyze,
+                    res = await run_analysis(
+                        request, analyze,
                         ticker=req.ticker,
                         source=req.source,
                         tf_name=tf,
@@ -390,14 +418,13 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                         strategy=req.strategy,
                         ticker_name=req.ticker_name,
                         include_extras=needs_extras,
+                        skip_record=str(req.strategy or "").strip().lower() == "swing",
                     )
                     if res:
-                        return (
-                            tf,
-                            f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
-                        )
+                        all_results[tf] = res
+                        return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n")
                 except Exception as e:
-                    logger.error(f"[Stream] {tf} failed: {e}")
+                    logger.error("[Stream] %s failed: %s", tf, e)
                 return (tf, None)
 
         # 🔴 مرحله ۱: تایم‌فریم اصلی رو فوراً بفرست (بدون معطلی)
@@ -410,11 +437,17 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
 
         # 🔴 مرحله ۲: بقیه رو موازی بفرست (هر کدوم زودتر آماده شد، زودتر بره)
         tasks = [asyncio.create_task(process_tf(tf)) for tf in rest_tfs]
-
-        for future in asyncio.as_completed(tasks):
-            tf, result = await future
-            if result:
-                yield result
+        try:
+            for future in asyncio.as_completed(tasks):
+                tf, result = await future
+                if result:
+                    yield result
+        finally:
+            pending = [task for task in tasks if not task.done()]
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
         yield "data: [DONE]\n\n"
 

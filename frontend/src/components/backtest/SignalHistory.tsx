@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { signalColor, formatNumber } from "@/lib/display";
 import type { SignalHistoryItem } from "@/lib/types";
+import { getSignalStatus, getSignalStatusLabel } from "@/lib/thresholds";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
 
 const SOURCE_MAP: Record<string, { label: string; color: string }> = {
@@ -63,11 +64,20 @@ function toJalali(iso: string): string {
   } catch { return "—"; }
 }
 
-function timeLeftMin(iso: string, tf: string, marketType: string, result: string | null): number {
+function timeLeftMin(
+  iso: string,
+  tf: string,
+  marketType: string,
+  result: string | null,
+  timeoutPlannedMin?: number | null,
+): number {
   if (result) return -1;
   const start = parseUtc(iso);
   if (!start) return -1;
-  const timeoutMin = getTimeoutMin(tf, marketType);
+  const timeoutMin =
+    typeof timeoutPlannedMin === "number" && timeoutPlannedMin > 0
+      ? timeoutPlannedMin
+      : getTimeoutMin(tf, marketType);
   const diff = start.getTime() + timeoutMin * 60 * 1000 - Date.now();
   return Math.floor(diff / 60000);
 }
@@ -172,8 +182,8 @@ export function SignalHistory({ source = "", profile = "" }: Props) {
       if (!aPending && bPending) return 1;
 
       if (aPending && bPending) {
-        const aLeft = timeLeftMin(a.timestamp, a.tf, a.market_type, a.result);
-        const bLeft = timeLeftMin(b.timestamp, b.tf, b.market_type, b.result);
+        const aLeft = timeLeftMin(a.timestamp, a.tf, a.market_type, a.result, a.timeout_planned_min);
+        const bLeft = timeLeftMin(b.timestamp, b.tf, b.market_type, b.result, b.timeout_planned_min);
         const aUrgency = urgencyScore(aLeft);
         const bUrgency = urgencyScore(bLeft);
         if (aUrgency !== bUrgency) return bUrgency - aUrgency;
@@ -202,6 +212,9 @@ export function SignalHistory({ source = "", profile = "" }: Props) {
     }
     if (exitReason === "sl_hit") {
       return <Badge className="bg-red-600 text-[9px]">❌ باخت (SL)</Badge>;
+    }
+    if (exitReason === "structure_invalidated") {
+      return <Badge className="bg-red-500/20 text-red-400 border-red-500/30 text-[9px]">نقض ساختار</Badge>;
     }
     if (exitReason === "timeout") {
       if (r.expired_bias === "win") {
@@ -274,7 +287,7 @@ export function SignalHistory({ source = "", profile = "" }: Props) {
             const src = SOURCE_MAP[r.source] || { label: r.source, color: "text-muted-foreground" };
             const hasResult = Boolean(r.result);
             const isPending = !hasResult && !r.expired;
-            const leftMin = isPending ? timeLeftMin(r.timestamp, r.tf, r.market_type, r.result) : -1;
+            const leftMin = isPending ? timeLeftMin(r.timestamp, r.tf, r.market_type, r.result, r.timeout_planned_min) : -1;
 
             const DirectionIcon = r.direction === "long" ? TrendingUp : r.direction === "short" ? TrendingDown : Minus;
             const isFutures = r.market_type === "futures";
@@ -305,8 +318,8 @@ export function SignalHistory({ source = "", profile = "" }: Props) {
                 <div className="flex items-center justify-between text-[10px] mb-1">
                   <span className="flex items-center gap-1">
                     <DirectionIcon className={`h-3 w-3 ${signalColor(r.signal)}`} />
-                    <span className={`font-medium ${signalColor(r.signal)}`}>{r.signal}</span>
-                    <span className={`num text-[9px] ${signalColor(r.signal)}`}>({r.confidence}%)</span>
+                    <span className={`font-medium ${signalColor(r.signal)}`}>{getSignalStatus(r.signal, r.direction) === "active" ? r.signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش") : getSignalStatusLabel(getSignalStatus(r.signal, r.direction))}</span>
+                    <span className={`num text-[9px] ${signalColor(r.signal)}`}>({r.confidence}/100)</span>
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="num text-muted-foreground">ورود: {formatNumber(r.price)}</span>

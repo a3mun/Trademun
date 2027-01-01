@@ -5,25 +5,25 @@ services/payment_cleanup.py
 
 import logging
 from datetime import datetime, timezone, timedelta
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from api.database import engine
-from api.models import PaymentRequest
+from services.payment_locking import lock_stale_zibal_payments
 
 logger = logging.getLogger(__name__)
 
 
 def cleanup_stale_zibal_payments():
-    """تراکنش‌های pending زیبال که بیش از ۱۵ دقیقه ازشون گذشته رو rejected کن"""
+    """Reconcile stale Zibal payments without approving an unverified amount."""
     with Session(engine) as session:
         now = datetime.now(timezone.utc)
         cutoff = now - timedelta(minutes=15)
 
-        stale = session.exec(
-            select(PaymentRequest)
-            .where(PaymentRequest.payment_method == "zibal")
-            .where(PaymentRequest.status == "pending")
-        ).all()
+        # Lock only stale rows so the callback and cleanup cannot both
+        # activate the same payment. New pending payments remain unblocked.
+        # PaymentRequest.created_at is timezone-aware in PostgreSQL.
+        # SQLite rows are normalized to UTC below after they are fetched.
+        stale = lock_stale_zibal_payments(session, cutoff)
 
         cleaned = 0
         for pr in stale:
@@ -38,7 +38,35 @@ def cleanup_stale_zibal_payments():
 
                 if pr.zibal_track_id:
                     result = verify_payment(pr.zibal_track_id)
+                    if result.get("transient"):
+                        logger.warning(
+                            f"[Cleanup] خطای موقت در تایید تراکنش {pr.id}؛ در وضعیت pending باقی می‌ماند: {result.get('error')}"
+                        )
+                        continue
                     if result["ok"]:
+                        gateway_amount = result.get("amount")
+                        if gateway_amount is None:
+                            pr.status = "needs_review"
+                            pr.admin_note = "مبلغ تاییدشده از درگاه نامشخص است؛ نیازمند بررسی ادمین"
+                            session.add(pr)
+                            cleaned += 1
+                            continue
+                        try:
+                            expected_toman = int(pr.amount or 0)
+                            paid_rial = int(gateway_amount)
+                        except (TypeError, ValueError, OverflowError):
+                            expected_toman = 0
+                            paid_rial = 0
+                        expected_rial = expected_toman * 10
+                        if expected_rial <= 0 or paid_rial != expected_rial:
+                            pr.status = "needs_review"
+                            pr.admin_note = (
+                                "عدم تطابق مبلغ پرداخت؛ "
+                                f"مبلغ مورد انتظار={expected_rial} ریال، مبلغ درگاه={gateway_amount!r} ریال"
+                            )
+                            session.add(pr)
+                            cleaned += 1
+                            continue
                         # 🔴 پرداخت واقعاً موفق بوده ولی کال‌بک نرسیده!
                         logger.warning(
                             f"[Cleanup] تراکنش {pr.id} واقعاً پرداخت شده ولی pending مونده. "
@@ -59,6 +87,8 @@ def cleanup_stale_zibal_payments():
                             logger.error(
                                 f"[Cleanup] فعال‌سازی ناموفق برای {pr.id}: {activation['error']}"
                             )
+                            pr.status = "needs_review"
+                            pr.admin_note = "پرداخت تایید شد اما فعال‌سازی اشتراک ناموفق بود؛ نیازمند بررسی ادمین"
                         session.add(pr)
                         cleaned += 1
                         continue
