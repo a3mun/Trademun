@@ -35,7 +35,7 @@
 - HEAD کد/تست: `7adea89b409d0075cdc71c911f069e66f06a7814`
 - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52981827400): ۷/۷ Job موفق؛ Backend Ubuntu/Windows/Python 3.14 هرکدام ۱۷۸۷ passed، ۶ skipped، ۲۱ warnings؛ PostgreSQL integration، Signal Analytics، Deployment Audit و Frontend Build موفق.
 - [Graphify](https://github.com/a3mun/Trademun/actions/runs/52981827396): موفق.
-- قفل live-write و ورود خودکار Main بسته/خاموش باقی می‌مانند؛ هیچ تغییر Production یا Deploy انجام نشده است.
+- [وضعیت تاریخی این مرحله] قفل live-write در آن زمان بسته بود و Deploy انجام نشده بود. در انتشار 2027-01-02 مسیر نیمه‌خودکار Main با تأیید جداگانه هر سفارش فعال شد؛ ورود خودکار بدون تأیید، برداشت و انتقال وجه همچنان غیرفعال‌اند. جزئیات در گزارش انتشار است.
 
 
 آخرین بازبینی وضعیت جاری: 2026-12-30
