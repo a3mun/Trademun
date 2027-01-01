@@ -1,4 +1,6 @@
-# مالک پروژه — محدودیت‌های غیرقابل مذاکره (2026-12-23)
+# مالک پروژه — محدودیت‌های غیرقابل مذاکره
+
+> **وضعیت معتبر انتشار — 2027-01-02:** نسخه Production روی شاخه `fix/paper-quote-exit-local-worker` و SHA `c64e0f6e49aab0ad656e1ea80648a407298738e3` منتشر شده است. API و سایت HTTP 200، API و PostgreSQL Healthy و Scheduler/Frontend/Caddy در حال اجرا هستند. چهار فلگ Paper Position، Paper Auto Entry، Opportunity Scan و Live Semi-Auto در Production فعال‌اند. حساب اصلی فقط به‌صورت نیمه‌خودکار و با تأیید جداگانه هر سفارش مجاز است؛ برداشت و انتقال وجه غیرفعال‌اند. اجرای واقعی سفارش یا صحت کامل runtime صرفاً با این Deploy اثبات نشده است. جزئیات و مرزهای دقیق در [گزارش انتشار 2027-01-02](RELEASE_STATUS_2027-01-02_FA.md) است. وضعیت‌های قدیمی‌تر پایین این سند، snapshot تاریخی‌اند و نباید بر این وضعیت مقدم شوند.
 
 **قبل از هر کار، `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید.** این فایل مرجع وضعیت جاری تحویل است و بر snapshotهای قدیمی شاخه‌ای در اسناد دیگر مقدم است.
 
@@ -8,20 +10,20 @@
 - تغییرات محلی و فایل‌های untracked را reset، stash، overwrite، حذف یا جابه‌جا نکنید.
 - در محدوده «مجوز اجرای مستقل مرحله بعد» که در 2026-12-28 توسط مالک اعطا شده، پس از بررسی شواهد و تعیین اصلاح لازم، تغییر کد/تست/مستندات را بدون درخواست تأیید مرحله‌ای انجام دهید؛ کارهای مستقل را متوقف نکنید و نتایج را در GitHub ثبت کنید. برای هر تغییر خارج از این دامنه یا هر اقدام ممنوع در قواعد زیر، مجوز جداگانه لازم است.
 - هیچ checkout به شاخه تاریخی، branch creation/deletion، reset، rebase، force-push، merge، تغییر `main` یا deploy بدون مجوز صریح مجزا انجام نشود.
-- توسعه مسیر حساب اصلی نیمه‌خودکار با مجوزهای API Key برابر `READ` و `TRADE` در دامنه کار است؛ `WITHDRAW` و انتقال وجه هرگز درخواست یا فعال نشوند. تا وقتی چرخه ارسال سفارش، تأیید صریح کاربر، preflight، audit، Fill/Position reconciliation و حفاظت OCO کامل و آزموده نشده‌اند، هیچ سفارش واقعی اجرا نشود و `execution_authorized=false` / `live_orders_enabled=false` حفظ شوند.
+- توسعه مسیر حساب اصلی نیمه‌خودکار با مجوزهای API Key برابر `READ` و `TRADE` در دامنه کار است؛ `WITHDRAW` و انتقال وجه هرگز درخواست یا فعال نشوند. مسیر نیمه‌خودکار Production با تأیید مالک فعال شده است؛ هر سفارش واقعی باید تأیید صریح و جداگانه کاربر داشته باشد و تمام preflight، risk، audit، idempotency، Fill/Position reconciliation و OCO guards باید اجرا شوند. هیچ برداشت یا انتقال وجهی مجاز نیست. هیچ سفارش واقعی برای تست/CI ارسال نشود.
 - سرور، Production DB، env و سرویس‌های Production خارج از دامنه‌اند.
 
-## وضعیت زنده شاخه — 2026-12-30
+## وضعیت زنده شاخه — snapshot تاریخی 2026-12-30 (منسوخ؛ به گزارش انتشار 2027-01-02 مراجعه شود)
 
 - مخزن: `a3mun/Trademun`؛ شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`.
 - آخرین SHA کد/تست دارای CI سبز در این بازبینی: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`. پس از این SHA، فقط همگام‌سازی مستندات روی همین شاخه انجام شده است؛ HEAD زنده را پیش از هر اقدام مستقیماً از GitHub بخوانید.
-- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` با SHA `4d5ca1f59edff60ddc97f8258157d48410bc5461`. GitHub وضعیت `mergeable=false` و `mergeable_state=dirty` گزارش می‌کند؛ تعارض عمداً حل‌نشده باقی می‌ماند.
+- وضعیت قدیمی PR #18 و base قبلی در snapshotهای تاریخی ثبت شده‌اند؛ وضعیت زنده PR را از GitHub بخوانید. مقصد همگام‌سازی فعلی `main` است، اما Merge هنوز مجاز نیست.
 - اعتبارسنجی همین HEAD: [Trading bot foundation validation — Run 52734562734](https://github.com/a3mun/Trademun/actions/runs/52734562734)، هر ۷ Job موفق؛ [Graphify — Run 52734562712](https://github.com/a3mun/Trademun/actions/runs/52734562712)، موفق.
 - آخرین تغییر کد در این HEAD: اصلاح پارامتر `Request` در ذخیره تنظیمات حساب اصلی و کم‌کردن لاگ روتین بک‌آپ؛ خطای بک‌آپ یک لاگ کوتاه بدون traceback می‌دهد و موفقیت عادی بک‌آپ لاگ پرتکرار ندارد.
-- مسیر نیمه‌خودکار حساب اصلی در کد شامل `POST /main/manual-entry` و `POST /main/close-position` است؛ هر دو به فلگ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` و تأیید دستی وابسته‌اند. فلگ در نبود مقدار صریح فعال، پیش‌فرض خاموش است. این مستندات هیچ مجوزی برای فعال‌کردن آن یا ارسال سفارش واقعی ایجاد نمی‌کنند.
+- مسیر نیمه‌خودکار حساب اصلی در کد شامل `POST /main/manual-entry` و `POST /main/close-position` است؛ هر دو به فلگ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` و تأیید دستی وابسته‌اند. فلگ در نبود مقدار صریح فعال، پیش‌فرض خاموش است. فلگ در Production فعال شده است؛ این وضعیت هیچ مجوزی برای دور زدن تأیید جداگانه هر سفارش ایجاد نمی‌کند.
 - قفل‌های پایه: `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`. برداشت و انتقال وجه ممنوع است. پیش از هر سفارش واقعی، مجوز صریح مالک و تأیید جداگانه کاربر لازم است؛ تست CI سفارش واقعی اجرا نمی‌کند.
 - Issue #17 همچنان باز است. تست‌های کد و PostgreSQL در CI، اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و بازیابی واقعی Worker/WebSocket را اثبات نمی‌کنند.
-- هیچ تغییری در `main`، سرور، Production DB، env یا سرویس Production انجام نشده است. هیچ Merge، rebase، retarget یا Deploy انجام نشود.
+- وضعیت این خط تاریخی است؛ برای وضعیت فعلی سرور و انتشار فقط `docs/RELEASE_STATUS_2027-01-02_FA.md` را مبنا قرار دهید. هیچ Merge به `main` بدون تأیید صریح انجام نشود.
 - اعداد تست، جزئیات jobها و هر وضعیت پویا را پیش از استفاده مجدد از GitHub همان SHA بخوانید؛ این snapshot با تغییر HEAD منقضی می‌شود.
 
 ## مجوز اجرای مستقل مرحله بعد — 2026-12-28
@@ -41,7 +43,7 @@
 اختیار اجرایی در این دامنه شامل تغییر فایل‌های Backend/Frontend، تست‌ها، migrationها، GitHub Actions، مستندات و افزودن تست‌های لازم است. Migration فقط روی شاخه و در CI بررسی می‌شود؛ هیچ migration روی Production اجرا نمی‌شود.
 
 الزامات ادامه کار:
-- فقط fix/paper-quote-exit-local-worker؛ PR #18 باید Open و Draft و روی base فعلی خود باقی بماند.
+- فقط fix/paper-quote-exit-local-worker؛ PR #18 باید Open و Draft بماند؛ برای همگام‌سازی نهایی به `main` آماده شود و بدون تأیید صریح Merge نشود.
 - اصلاحات مستقل را می‌توان در چند Commit منطقی ثبت کرد؛ از force-push و بازنویسی تاریخچه استفاده نشود.
 - تست و Build فقط در GitHub Actions اجرا شوند؛ موفقیت CI باید برای SHA نهایی تأیید شود.
 - اگر یک بخش به مانع برخورد کرد، آن را با شواهد و دلیل ثبت کن و بخش‌های مستقل را ادامه بده.
@@ -94,8 +96,8 @@ Before any repository task, read `docs/AI_HANDOFF_MASTER_FA.md` first, then this
 ## Branch lifecycle and release policy
 
 - The currently authorized work branch is `fix/paper-quote-exit-local-worker`; continue on it unless the owner explicitly authorizes a different branch.
-- The last known server code commit is `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. Compare against this exact SHA; do not infer the server branch name or assume repository `main` is deployed.
-- Keep PR #18 Draft, open, and on its existing base. Do not retarget, merge, or close it without separate owner approval.
+- The Production deployment is recorded at `c64e0f6e49aab0ad656e1ea80648a407298738e3`; see `docs/RELEASE_STATUS_2027-01-02_FA.md`. Do not infer deployment state from `main`.
+- Keep PR #18 open and Draft. Its intended integration target is `main`; do not merge it without explicit owner approval.
 - Do not create, delete, rename, reset, rebase, or force-update branches. Preserve unique commits and existing history.
 - Do not change `main`, production checkout, server data, or deployment configuration.
 - Any future release requires a separate explicit approval, exact target SHA, green GitHub Actions, and a reviewed production plan.
@@ -112,4 +114,4 @@ Before changing the Nobitex paper-trading feature, read docs/TRADING_BOT_ARCHITE
 - Preserve zero prices: zero means direct audited activation without payment gateway; it must not fall back to a default non-zero price.
 - The bot add-on remains active until its own expiry if the base plan expires; renewing it requires an active base plan.
 - User-facing copy should say «حساب آزمایشی», not «Paper». Keep real Nobitex positions read-only and separate from internal demo positions.
-- UI/subscription changes may prepare the main-account connection with `READ` + `TRADE` and show the approved IP allowlist instruction. They must not claim live order execution is active until the complete, tested main-order lifecycle is implemented. Never enable withdrawal or internal wallet transfer; main orders remain manually confirmed by the account owner.
+- UI/subscription changes may prepare the main-account connection with `READ` + `TRADE` and show the approved IP allowlist instruction. The semi-automatic main-order path is enabled in Production, but every order must remain manually confirmed by the account owner. Do not claim live-order runtime success without evidence. Never enable withdrawal or internal wallet transfer.
