@@ -1,3 +1,5 @@
+> **وضعیت معتبر انتشار — 2027-01-02:** نسخه Production روی شاخه `fix/paper-quote-exit-local-worker` و SHA `c64e0f6e49aab0ad656e1ea80648a407298738e3` منتشر شده است. چهار فلگ Paper Position، Paper Auto Entry، Opportunity Scan و Live Semi-Auto در Production فعال‌اند. حساب اصلی فقط با تأیید جداگانه هر سفارش مجاز است؛ برداشت و انتقال وجه غیرفعال‌اند. اجرای واقعی سفارش یا صحت کامل runtime صرفاً با این Deploy اثبات نشده است. مرجع کامل: [گزارش انتشار](RELEASE_STATUS_2027-01-02_FA.md). وضعیت‌های قدیمی‌تر تاریخی‌اند.
+
 # Production Readiness Checklist
 
 Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do not merge to `main` or modify the production host until explicitly approved.
