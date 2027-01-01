@@ -156,8 +156,7 @@ export const useAppStore = create<AppState>()(
           tf,
           state.marketType,
           state.riskProfile,
-          state.strategy,
-          state.timeframe
+          state.strategy
         );
         const entry = state.tfDataCache[expectedKey];
         if (!entry || entry.key !== expectedKey) return null;
