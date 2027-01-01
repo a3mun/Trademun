@@ -1078,3 +1078,53 @@ html[data-theme="light"] #position-calculator select {
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
+
+html[data-theme="light"] .tm-calculator-surface,
+html[data-theme="light"] .tm-calculator-surface div:not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-green-"]):not([class*="bg-[#d6ad60]"]),
+html[data-theme="light"] .tm-calculator-surface section,
+html[data-theme="light"] .tm-calculator-surface form {
+  background-image: none !important;
+}
+html[data-theme="light"] .tm-calculator-surface > div,
+html[data-theme="light"] .tm-calculator-surface [style*="background"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-[#"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-slate-"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-gray-"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-zinc-"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-neutral-"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-black"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: #e2e8f0 !important;
+}
+html[data-theme="light"] .tm-calculator-surface button:not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-green-"]):not([class*="bg-[#d6ad60]"]) {
+  background-color: #f8f6f2 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] .tm-calculator-surface *:not(button[class*="bg-emerald-"]):not(button[class*="bg-rose-"]):not(button[class*="bg-red-"]):not(button[class*="bg-green-"]) {
+  border-color: #e2e8f0 !important;
+}
+html[data-theme="light"] .tm-calculator-surface p,
+html[data-theme="light"] .tm-calculator-surface label,
+html[data-theme="light"] .tm-calculator-surface span:not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-red"]),
+html[data-theme="light"] .tm-calculator-surface h1,
+html[data-theme="light"] .tm-calculator-surface h2,
+html[data-theme="light"] .tm-calculator-surface h3,
+html[data-theme="light"] .tm-calculator-surface h4 {
+  color: #0f172a !important;
+}
+html[data-theme="light"] .tm-calculator-surface [class*="bg-emerald-"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-green-"] {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .tm-calculator-surface [class*="bg-rose-"],
+html[data-theme="light"] .tm-calculator-surface [class*="bg-red-"] {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .tm-calculator-surface [class*="bg-[#d6ad60]"] {
+  background-color: #d6ad60 !important;
+  color: #0f172a !important;
+}
