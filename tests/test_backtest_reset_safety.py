@@ -1,6 +1,6 @@
 """Safety checks for the admin signal reset date range."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -33,7 +33,7 @@ def test_reset_range_rejects_naive_datetimes():
 
 def test_reset_range_rejects_future_end():
     start = datetime(2026, 12, 2, tzinfo=timezone.utc)
-    end = datetime.now(timezone.utc).replace(microsecond=0).replace(year=2027)
+    end = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=30)
     with pytest.raises(HTTPException) as exc:
         _reset_range(start, end)
     assert exc.value.status_code == 400
