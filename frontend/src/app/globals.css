@@ -761,3 +761,137 @@ img.tm-market-symbol-icon {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
+/* keep existing dark styles 100% untouched */
+/* ===== Phase 3: Global Light/Dark Theme Tokens & Typography Scale ===== */
+:root,
+[data-theme="dark"] {
+  --tm-bg-page: #07111a;
+  --tm-bg-surface: #0b151f;
+  --tm-bg-elevated: #0f1d2b;
+  --tm-border-subtle: rgba(255, 255, 255, 0.1);
+  --tm-text-primary: #f8fafc;
+  --tm-text-secondary: #cbd5e1;
+  --tm-text-muted: #94a3b8;
+  --tm-accent-gold: #d6ad60;
+  --tm-accent-gold-strong: #e2c17e;
+  --tm-text-display: clamp(1.5rem, 2.2vw, 2rem);
+  --tm-text-heading: clamp(1.125rem, 1.4vw, 1.35rem);
+  --tm-text-body: 0.9375rem;
+  --tm-text-caption: 0.75rem;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --tm-bg-page: #f8f6f2;
+  --tm-bg-surface: #ffffff;
+  --tm-bg-elevated: #ffffff;
+  --tm-border-subtle: rgba(15, 23, 42, 0.12);
+  --tm-text-primary: #0f172a;
+  --tm-text-secondary: #334155;
+  --tm-text-muted: #475569;
+  --tm-accent-gold: #b88935;
+  --tm-accent-gold-strong: #d6ad60;
+  --tm-text-display: clamp(1.5rem, 2.2vw, 2rem);
+  --tm-text-heading: clamp(1.125rem, 1.4vw, 1.35rem);
+  --tm-text-body: 0.9375rem;
+  --tm-text-caption: 0.75rem;
+  --background: #f8f6f2;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --muted: #f1eee7;
+  --muted-foreground: #475569;
+  --border: rgba(15, 23, 42, 0.12);
+  --input: rgba(15, 23, 42, 0.14);
+  color-scheme: light;
+}
+
+[data-theme="light"] body {
+  background-color: var(--tm-bg-page) !important;
+  color: var(--tm-text-primary) !important;
+}
+
+[data-theme="light"] .tm-theme-toggle {
+  border-color: rgba(15, 23, 42, 0.14);
+  background-color: #ffffff;
+  color: #b88935;
+}
+
+[data-theme="light"] .tm-theme-toggle:hover {
+  background-color: #f1eee7;
+}
+
+/* Warm editorial light mode surface overrides */
+[data-theme="light"] .bg-\[\#07111a\],
+[data-theme="light"] .bg-\[\#060f19\],
+[data-theme="light"] .bg-\[\#08121e\] {
+  background-color: var(--tm-bg-page) !important;
+}
+
+[data-theme="light"] .bg-\[\#0b151f\],
+[data-theme="light"] .bg-\[\#0d1724\],
+[data-theme="light"] .bg-\[\#101827\] {
+  background-color: var(--tm-bg-surface) !important;
+}
+
+/* Light mode text hierarchy */
+[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .text-gray-200,
+[data-theme="light"] .text-slate-200 {
+  color: #1e293b !important;
+}
+
+[data-theme="light"] .text-gray-300,
+[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+[data-theme="light"] .text-gray-400 {
+  color: #475569 !important;
+}
+
+/* Light mode borders */
+[data-theme="light"] .border-white\/5,
+[data-theme="light"] .border-white\/10 {
+  border-color: var(--tm-border-subtle) !important;
+}
+
+/* Light mode form controls */
+[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="light"] input::placeholder,
+[data-theme="light"] textarea::placeholder {
+  color: #64748b;
+}
+
+/* Typography standardization utility helpers */
+.tm-text-display {
+  font-size: var(--tm-text-display);
+  line-height: 1.25;
+}
+
+.tm-text-heading {
+  font-size: var(--tm-text-heading);
+  line-height: 1.35;
+}
+
+.tm-text-body {
+  font-size: var(--tm-text-body);
+  line-height: 1.65;
+}
+
+.tm-text-caption {
+  font-size: var(--tm-text-caption);
+  line-height: 1.4;
+}
