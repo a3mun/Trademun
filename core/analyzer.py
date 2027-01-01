@@ -1,6 +1,6 @@
 """
 core/analyzer.py
-موتور تحلیل تکنیکال — نسخه ۱۲.۲.۷ (امتیاز کیفیت، هم‌راستایی و Timeout پویا)
+موتور تحلیل تکنیکال — نسخه ۱۲.۲.۵ (اصلاح برچسب امتیاز تحلیل)
 ============================================================
 🔴 تغییرات نسخه ۱۲.۲.۵:
   ۱. رفع باگ min_conf: حذف max(strategy_min_conf, profile_min_conf)
@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.7"
+ANALYZER_VERSION = "12.2.5"
 
 from .contracts import (
     Signal as SigEnum,
@@ -2177,9 +2177,61 @@ def analyze_symbol(
             if atr_ratio < 0.60:
                 confidence = 0
 
-        # Multi-timeframe alignment is applied once, after all selected TF results
-        # are available in analyzer_service. A single-TF pass must not guess.
-        multi_tf_ok, multi_tf_info = True, "بدون تایم‌فریم بالاتر"
+        multi_tf_ok, multi_tf_info = True, "بدون بررسی"
+        if tfs_data and aggregate["direction"] != "neutral":
+            higher_signals = []
+            for tf_check in ["۱ ساعت", "روزانه"]:
+                if tf_check in tfs_data and tf_check != tf_name:
+                    r = tfs_data[tf_check]
+                    if r:
+                        sig = r.get("signal", "")
+                        higher_signals.append(
+                            +1
+                            if SigEnum.is_long(sig)
+                            else (-1 if SigEnum.is_short(sig) else 0)
+                        )
+            if higher_signals:
+                confirms = sum(
+                    1
+                    for s in higher_signals
+                    if (s > 0 if aggregate["direction"] == "long" else s < 0)
+                )
+                if confirms >= 2:
+                    multi_tf_info = (
+                        f"✅ تأیید {confirms}/{len(higher_signals)} TF بالاتر"
+                    )
+                elif confirms == 1:
+                    multi_tf_info, multi_tf_ok = (
+                        f"⚠️ تأیید ۱/{len(higher_signals)} TF بالاتر",
+                        False,
+                    )
+                else:
+                    multi_tf_info, multi_tf_ok = "❌ عدم تأیید TF های بالاتر", False
+
+        if tfs_data and aggregate["direction"] != "neutral":
+            higher_confirms, higher_total = 0, 0
+            for tf_check in ["۱ ساعت", "روزانه"]:
+                if (
+                    tf_check in tfs_data
+                    and tf_check != tf_name
+                    and (r := tfs_data[tf_check])
+                ):
+                    higher_total += 1
+                    sig = r.get("signal", "")
+                    if (aggregate["direction"] == "long" and SigEnum.is_long(sig)) or (
+                        aggregate["direction"] == "short" and SigEnum.is_short(sig)
+                    ):
+                        higher_confirms += 1
+            if higher_total > 0:
+                if higher_confirms == higher_total:
+                    confidence = min(100, int(confidence * 1.15))
+                elif higher_confirms >= higher_total / 2:
+                    confidence = min(100, int(confidence * 1.08))
+                elif higher_confirms == 0:
+                    confidence = int(confidence * 0.75)
+
+        if not multi_tf_ok and aggregate["direction"] != "neutral":
+            confidence = int(confidence * 0.9)
 
         if (
             aggregate["direction"] != "neutral"
@@ -2508,8 +2560,6 @@ def analyze_symbol(
             "neutral_explain": neutral_explain_dict,
             "action_fa": action_fa,
             "confidence": confidence,
-            "trade_quality_score": confidence,
-            "trade_quality_score_base": confidence,
             "confidence_tier": tier,
             "is_golden": is_golden,
             "reasons": all_reasons,
@@ -2647,10 +2697,7 @@ def build_checklist_weighted(
     multi_tf_ok, multi_tf_info = r_main.get("multi_tf_ok", True), r_main.get(
         "multi_tf_info", ""
     )
-    if multi_tf_info and multi_tf_info not in {
-        "بدون تایم‌فریم بالاتر",
-        "بدون جهت قابل‌مقایسه",
-    }:
+    if multi_tf_info:
         items.append(
             {
                 "group": "multi_tf",
