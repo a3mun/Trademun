@@ -18,6 +18,7 @@ import {
 
 import { HelpPanel } from "./HelpPanel";
 import { NotificationCenter } from "./NotificationCenter";
+import { ThemeToggle } from "./ThemeToggle";
 import { getUser, getToken, removeToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -257,8 +258,9 @@ export function Header() {
               <HelpPanel />
             </div>
           )}
-          <div className="order-2 md:order-0">
+          <div className="flex items-center gap-2 order-2 md:order-0">
             <NotificationCenter />
+          <ThemeToggle />
           </div>
 
           {/* حساب کاربری */}
