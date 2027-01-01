@@ -1117,5 +1117,82 @@ def checklist(tfs, main_tf="۵ دقیقه", strategy="swing"):
             "final_color": "yellow",
         }
 
+def fear_greed(ticker, source="nobitex"):
+    is_iranian_stock = bool(ticker) and not ticker[0].isascii()
+    tf_name = "روزانه" if (source == "tsetmc" or is_iranian_stock) else "۱ ساعت"
+    df = fetch_ohlcv(ticker, tf_name, source)
+    if df is None or df.empty:
+        return None
+    try:
+        value = compute_fear_greed(df)
+        label, color, icon = _fear_greed_label(value)
+        return {
+            "ok": True,
+            "ticker": ticker,
+            "value": round(value, 1),
+            "label": label,
+            "color": color,
+            "icon": icon,
+        }
+    except Exception:
+        return None
 
 
+def quote(ticker, source="nobitex"):
+    # fetch_quote already handles TSETMC live quote and its historical fallback.
+    # Avoid a second identical live request when the first request fails.
+    is_iranian_stock = bool(ticker) and not ticker[0].isascii()
+    effective_source = "tsetmc" if is_iranian_stock else source
+    return fetch_quote(ticker, effective_source)
+
+
+def sparkline(
+    ticker: str, source: str = "nobitex", tf_name: str = "۵ دقیقه", limit: int = 30
+) -> Optional[dict]:
+    if not ticker:
+        return None
+    from core.contracts import (
+        is_active_source,
+        is_planned_source,
+        is_source_analysis_tf_supported,
+    )
+
+    if not is_active_source(source) and not is_planned_source(source):
+        return None
+    if not is_source_analysis_tf_supported(tf_name, source):
+        return None
+    is_iranian_stock = not ticker[0].isascii()
+    if is_iranian_stock:
+        if tf_name != "روزانه":
+            return None
+        source = "tsetmc"
+    df = fetch_ohlcv(ticker, tf_name, source, use_cache=True)
+    if df is None or df.empty:
+        return None
+    try:
+        close_series = [float(x) for x in df["close"].tail(limit).tolist()]
+        if not close_series:
+            return None
+        from core.data_fetcher import get_data_source
+
+        data_source = get_data_source(df, source)
+        price = close_series[-1]
+        if data_source == "tsetmc" or is_iranian_stock:
+            try:
+                from core.tsetmc_fetcher import fetch_tsetmc_live_quote
+
+                live = fetch_tsetmc_live_quote(ticker)
+                if _has_fresh_tsetmc_trade(live):
+                    price = float(live["price"])
+            except Exception:
+                pass
+        return {
+            "ok": True,
+            "ticker": ticker,
+            "source": source,
+            "timeframe": tf_name,
+            "close_series": close_series,
+            "price": price,
+        }
+    except Exception:
+        return None
