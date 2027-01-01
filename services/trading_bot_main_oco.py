@@ -372,6 +372,10 @@ def verify_main_oco_aggregate_snapshot(
         for row in rows:
             if not isinstance(row, dict):
                 raise MainOcoPlanningError("invalid_oco_order_snapshot")
+            raw_id = row.get("id")
+            raw_pair_id = row.get("pairId")
+            if isinstance(raw_id, bool) or isinstance(raw_pair_id, bool):
+                raise MainOcoPlanningError("invalid_oco_order_snapshot")
             try:
                 row_id = int(row.get("id"))
                 pair_id = int(row.get("pairId"))
@@ -418,7 +422,7 @@ def verify_main_oco_aggregate_snapshot(
     ):
         raise MainOcoPlanningError("oco_position_not_open")
     if not isinstance(market_symbol, str) or not market_symbol.endswith("USDT") or len(market_symbol) <= 4:
-       raise MainOcoPlanningError("unsupported_oco_market") 
+        raise MainOcoPlanningError("unsupported_oco_market") 
     if (
         str(position.get("srcCurrency") or "").strip().lower() != market_symbol[:-4].lower()
         or str(position.get("dstCurrency") or "").strip().lower() != "usdt"
