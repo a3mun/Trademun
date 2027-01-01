@@ -165,7 +165,7 @@ export function StickyMiniHeader() {
 
   return (
     <div
-      className={`fixed inset-x-0 top-16 z-40 px-1.5 sm:px-0 transition-transform duration-200 ${
+      className={`tm-sticky-mini fixed inset-x-0 top-16 z-40 px-1.5 sm:px-0 transition-transform duration-200 ${
         visible ? "translate-y-0" : "-translate-y-[200%]"
       }`}
       aria-hidden={!visible}
