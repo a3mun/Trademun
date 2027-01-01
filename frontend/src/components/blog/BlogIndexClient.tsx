@@ -54,7 +54,7 @@ export default function BlogIndexClient({
               بلاگ تریدمون
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600 sm:text-base sm:leading-8">
-              مجموعه‌ای کاربردی از راهنماهای تحلیل تکنیکال، مدیریت ریسک، روانشناسی معامله‌گری، کار با نوبیتکس و ربات نیمه‌خودکار و بررسی تحلیلی بازارهای کریپتو، فارکس و بورس تهران.
+              مجموعه‌ای کاربردی از راهنماهای تحلیل تکنیکال، مدیریت ریسک، روانشناسی معامله‌گری، کار با نوبیتکس و ربات معامله‌گر و بررسی تحلیلی بازارهای کریپتو، فارکس و بورس تهران.
             </p>
           </div>
         </header>
@@ -73,7 +73,7 @@ export default function BlogIndexClient({
                 aria-pressed={active}
                 className={
                   active
-                    ? "rounded-full border border-[#0f172a] bg-[#0f172a] px-4 py-2 text-xs font-semibold text-[#f8f6f2] shadow-sm transition-colors sm:text-sm"
+                    ? "rounded-full border border-[#0f172a] bg-[#0f172a] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors sm:text-sm"
                     : "rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-[#d6ad60] hover:text-[#0f172a] sm:text-sm"
                 }
               >
@@ -229,7 +229,7 @@ export default function BlogIndexClient({
                 تحلیل ساختارمند را در کنار مدیریت ریسک بررسی کنید
               </h2>
               <p className="mt-2 text-sm leading-7 text-slate-600">
-                می‌توانید امکانات ربات نیمه‌خودکار، جزئیات پلن‌های اشتراک و فضای کاربری تریدمون را مشاهده کنید. هیچ تحلیلی تضمین‌کننده سود نیست و تصمیم نهایی معامله با شماست.
+                می‌توانید امکانات ربات معامله‌گر، جزئیات پلن‌های اشتراک و فضای کاربری تریدمون را مشاهده کنید. هیچ تحلیلی تضمین‌کننده سود نیست و تصمیم نهایی معامله با شماست.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
