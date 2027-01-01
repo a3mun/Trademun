@@ -131,13 +131,14 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 - Improved the layout of alerts and popular symbols.
 - Continued responsive refinements across mobile and desktop layouts.
 
-### Phase 2 — Nobitex trading bot (Paper-only rollout)
+### Phase 2 — Nobitex trading bot (demo and semi-automatic main account)
 
-- The production product includes a Nobitex account-information view and an internal **demo trading** workflow. Demo positions, simulated fills, fees, risk limits, staged exits, event history, and performance reporting are maintained inside Trademun; they are not exchange orders.
-- Additional Nobitex bot improvements are being developed and validated separately. They are not part of the production release until the review and release process is complete.
-- Automatic demo entry is a separate user-controlled option and remains subject to server readiness, subscription eligibility, fresh market data, and risk guards. Finding an opportunity does not guarantee that an entry will be accepted.
+- Trademun's internal **demo trading** workflow records simulated positions and fills, fees, risk controls, staged exits, event history, and performance reports separately from exchange orders.
+- In the deployed Production release, the open-position manager, automatic demo-entry worker, and background opportunity scanner are enabled. Demo entries remain subject to an active demo session, subscription eligibility, user settings, fresh market data, kill-switch state, and risk guards.
+- The Nobitex main-account path is enabled in semi-automatic mode. **Every live order requires explicit, separate user approval before submission**; unattended automatic live entry is not enabled.
+- API-key permissions for this path are limited to READ and TRADE. Withdrawals and internal fund transfers remain disabled and must never be requested.
 
-**Trading bot boundary:** The current user-facing workflow reads Nobitex account information and manages simulated positions inside Trademun; it does not submit live orders. The main account view is for observing account information and preparing separate settings. No live orders, withdrawals, or internal fund transfers are enabled. Demo results are simulations and do not predict live execution or returns.
+**Trading bot boundary:** Enabling the semi-automatic path does not guarantee order execution, price, or returns. No live order was submitted for CI or deployment smoke testing, so successful live-order runtime behavior is not claimed. Demo results are simulations and do not predict live execution. See the [2027-01-02 production release report](docs/RELEASE_STATUS_2027-01-02_FA.md).
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 
