@@ -45,7 +45,7 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
             diagnostic[key] = value
 
     for key in (
-        "confidence", "trade_quality_score", "score", "raw_score", "adx", "votes_long",
+        "confidence", "score", "raw_score", "adx", "votes_long",
         "votes_short", "votes_neutral", "required_votes", "rr_net", "rr_gross",
         "signal_entry_price",
         "round_trip_cost_pct",
@@ -187,7 +187,7 @@ def analyze_bot_symbol(
             rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
             continue
 
-        raw_confidence = result.get("trade_quality_score", result.get("confidence", 0))
+        raw_confidence = result.get("confidence", 0)
         if (
             isinstance(raw_confidence, bool)
             or not isinstance(raw_confidence, (int, float))
@@ -197,14 +197,14 @@ def analyze_bot_symbol(
             rejected.append({"timeframe": timeframe, "reason": "invalid_confidence", "engine": _engine_diagnostic(result)})
             continue
         confidence = int(raw_confidence)
-        minimum_quality_score = get_min_confidence(strategy, risk_profile)
-        if confidence < minimum_quality_score:
+        minimum_confidence = get_min_confidence(strategy, risk_profile)
+        if confidence < minimum_confidence:
             rejected.append({
                 "timeframe": timeframe,
-                "reason": "trade_quality_score_below_minimum",
+                "reason": "confidence_below_minimum",
                 "engine": {
                     **_engine_diagnostic(result),
-                    "minimum_trade_quality_score": minimum_quality_score,
+                    "minimum_confidence": minimum_confidence,
                 },
             })
             continue
@@ -295,7 +295,6 @@ def analyze_bot_symbol(
             "strategy": strategy,
             "direction": direction,
             "confidence": confidence,
-            "trade_quality_score": confidence,
             "confidence_tier": result.get("confidence_tier"),
             "price": float(price),
             "stop_loss": float(stop_loss),
