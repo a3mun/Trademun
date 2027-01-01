@@ -402,7 +402,7 @@ export default function HomeDashboardClient() {
                   icon={<Calculator className="h-4 w-4" />}
                   subtitle="مدیریت سرمایه، حجم معامله و محاسبه سود و زیان"
                 >
-                  {isLoggedIn ? <PositionSizeCalculator /> : <LockedFeaturePrompt label="ماشین‌حساب سود و ضرر" isLoggedIn={isLoggedIn} />}
+                  {isLoggedIn ?<div className="tm-calculator-surface"> <PositionSizeCalculator /> </div>: <LockedFeaturePrompt label="ماشین‌حساب سود و ضرر" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
