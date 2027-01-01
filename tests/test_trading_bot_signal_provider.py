@@ -283,7 +283,7 @@ def test_adapter_rejects_locked_or_unsupported_bot_timeframes_before_analyzer_ca
         with pytest.raises(ValueError, match="unsupported bot timeframe"):
             analyze_bot_symbol("BTCUSDT", timeframes=[timeframe])
 
-def test_candidate_is_rejected_below_shared_swing_quality_threshold():
+def test_candidate_is_rejected_below_confidence_threshold():
     with patch(
         "services.analyzer_service.analyze_multi_tf",
         return_value={"۱۵ دقیقه": good_result(confidence=39, trade_quality_score=39)},
@@ -291,11 +291,11 @@ def test_candidate_is_rejected_below_shared_swing_quality_threshold():
         report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
 
     assert report["candidate_count"] == 0
-    assert report["rejected"][0]["reason"] == "trade_quality_score_below_minimum"
-    assert report["rejected"][0]["engine"]["minimum_trade_quality_score"] == 40
+    assert report["rejected"][0]["reason"] == "confidence_below_minimum"
+    assert report["rejected"][0]["engine"]["minimum_confidence"] == 40
 
 
-def test_canonical_trade_quality_score_takes_precedence_over_legacy_confidence():
+def test_confidence_is_authoritative_over_legacy_quality_score():
     with patch(
         "services.analyzer_service.analyze_multi_tf",
         return_value={"۱۵ دقیقه": good_result(confidence=90, trade_quality_score=39)},
@@ -317,7 +317,7 @@ def test_candidate_is_rejected_when_direction_exists_but_signal_is_not_active():
     assert report["rejected"][0]["reason"] == "signal_not_active"
 
 
-def test_candidate_exposes_the_same_canonical_quality_score():
+def test_candidate_exposes_confidence_percentage_source_only():
     with patch(
         "services.analyzer_service.analyze_multi_tf",
         return_value={"۱۵ دقیقه": good_result(confidence=82, trade_quality_score=82)},
@@ -325,8 +325,8 @@ def test_candidate_exposes_the_same_canonical_quality_score():
         report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
 
     candidate = report["candidates"][0]
-    assert candidate["trade_quality_score"] == 82
     assert candidate["confidence"] == 82
+    assert "trade_quality_score" not in candidate
 
 
 def test_swing_candidate_is_rejected_when_higher_timeframes_are_not_aligned():
