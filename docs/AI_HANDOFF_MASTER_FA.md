@@ -1,29 +1,29 @@
 > **وضعیت معتبر انتشار — 2027-01-02:** نسخه Production روی شاخه `fix/paper-quote-exit-local-worker` و SHA `c64e0f6e49aab0ad656e1ea80648a407298738e3` منتشر شده است. API و سایت HTTP 200، API و PostgreSQL Healthy و Scheduler/Frontend/Caddy در حال اجرا هستند. چهار فلگ Paper Position، Paper Auto Entry، Opportunity Scan و Live Semi-Auto در Production فعال‌اند. حساب اصلی فقط به‌صورت نیمه‌خودکار و با تأیید جداگانه هر سفارش مجاز است؛ برداشت و انتقال وجه غیرفعال‌اند. اجرای واقعی سفارش یا صحت کامل runtime صرفاً با این Deploy اثبات نشده است. جزئیات و مرزهای دقیق در [گزارش انتشار 2027-01-02](RELEASE_STATUS_2027-01-02_FA.md) است. وضعیت‌های قدیمی‌تر پایین این سند، snapshot تاریخی‌اند و نباید بر این وضعیت مقدم شوند.
 
 # پرونده جامع تحویل به عامل هوش مصنوعی — Trademun
-آخرین بازبینی: 2026-12-30 | مخزن: https://github.com/a3mun/Trademun
+آخرین بازبینی: 2027-01-02 | مخزن: https://github.com/a3mun/Trademun
 
 این سند نقطه شروع عامل بعدی است: هدف، محدودیت‌ها، تاریخچه تصمیم‌ها، مسیر فایل‌ها و چک‌لیست‌های باز را یکجا نگه می‌دارد. وضعیت زنده را همیشه از GitHub بخوانید؛ این سند جایگزین بررسی کد و CI همان SHA نیست.
-## Current Branch Snapshot — 2026-12-30
+## Current Branch Snapshot — 2027-01-02
 
-## وضعیت زنده شاخه — 2026-12-30
+## وضعیت زنده شاخه — 2027-01-02
 
 - مخزن: `a3mun/Trademun`؛ شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`.
 - آخرین SHA کد/تست دارای CI سبز در این بازبینی: `459ed5ea204bec70fa0f7e0cfb501844a41e2411`. پس از این SHA، فقط همگام‌سازی مستندات روی همین شاخه انجام شده است؛ HEAD زنده را پیش از هر اقدام مستقیماً از GitHub بخوانید.
-- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` با SHA `4d5ca1f59edff60ddc97f8258157d48410bc5461`. GitHub وضعیت `mergeable=false` و `mergeable_state=dirty` گزارش می‌کند؛ تعارض عمداً حل‌نشده باقی می‌ماند.
+- PR #18: باز و Draft؛ base برابر `main`؛ آخرین HEAD مستندات `11954a05582ae7becf500fdf9542275e8a9cbd40`. آخرین بررسی GitHub: `mergeable=true / clean`؛ CIهای لازم روی همین SHA موفق‌اند. Merge هنوز انجام نشده و نیازمند بازبینی نهایی و تأیید مالک است.
 - اعتبارسنجی همین HEAD: [Trading bot foundation validation — Run 52734562734](https://github.com/a3mun/Trademun/actions/runs/52734562734)، هر ۷ Job موفق؛ [Graphify — Run 52734562712](https://github.com/a3mun/Trademun/actions/runs/52734562712)، موفق.
 - آخرین تغییر کد در این HEAD: اصلاح پارامتر `Request` در ذخیره تنظیمات حساب اصلی و کم‌کردن لاگ روتین بک‌آپ؛ خطای بک‌آپ یک لاگ کوتاه بدون traceback می‌دهد و موفقیت عادی بک‌آپ لاگ پرتکرار ندارد.
 - مسیر نیمه‌خودکار حساب اصلی در کد شامل `POST /main/manual-entry` و `POST /main/close-position` است؛ هر دو به فلگ `TRADEMUN_LIVE_SEMI_AUTO_ENABLED` و تأیید دستی وابسته‌اند. فلگ در نبود مقدار صریح فعال، پیش‌فرض خاموش است. این مستندات هیچ مجوزی برای فعال‌کردن آن یا ارسال سفارش واقعی ایجاد نمی‌کنند.
 - قفل‌های پایه: `mode="semi_auto"`، `manual_approval_required=true`، `withdrawals_enabled=false`. برداشت و انتقال وجه ممنوع است. پیش از هر سفارش واقعی، مجوز صریح مالک و تأیید جداگانه کاربر لازم است؛ تست CI سفارش واقعی اجرا نمی‌کند.
 - Issue #17 همچنان باز است. تست‌های کد و PostgreSQL در CI، اجرای Runtime واقعی Stop Loss، crash/restart ناگهانی و بازیابی واقعی Worker/WebSocket را اثبات نمی‌کنند.
-- هیچ تغییری در `main`، سرور، Production DB، env یا سرویس Production انجام نشده است. هیچ Merge، rebase، retarget یا Deploy انجام نشود.
+- [وضعیت تاریخی در 2026-12-30] در آن زمان تغییری در `main` یا Production انجام نشده بود. از 2027-01-02 نسخه `c64e0f6e49aab0ad656e1ea80648a407298738e3` در Production مستقر است؛ هیچ Merge به `main` انجام نشده است.
 - اعداد تست، جزئیات jobها و هر وضعیت پویا را پیش از استفاده مجدد از GitHub همان SHA بخوانید؛ این snapshot با تغییر HEAD منقضی می‌شود.
 
 ---
 ## 1. وضعیت جاری
 
 - HEAD فعلی و آخرین CI سبز در snapshot ابتدای سند ثبت شده‌اند؛ پیش از هر اقدام دوباره GitHub را بخوانید.
-- PR #18 باز و Draft و دارای تعارض با base فعلی است؛ تغییر base، rebase، merge یا بستن PR بدون اجازه جداگانه ممنوع است.
+- [دستور تاریخی] PR #18 در آن snapshot دارای تعارض بود. وضعیت فعلی clean و base برابر `main` است؛ Merge همچنان فقط پس از بازبینی و تأیید مالک مجاز است.
 - مسیر حساب اصلی نیمه‌خودکار از نظر کد دارای route ورود دستی و بستن دستی است؛ هر دو fail-closed هستند و فقط با `TRADEMUN_LIVE_SEMI_AUTO_ENABLED=true` و تأیید صریح همان سفارش امکان ارسال دارند. مقدار پیش‌فرض فلگ خاموش است. این وضعیت به معنی مجوز فعال‌سازی یا اجرای سفارش در این مأموریت نیست.
 - سفارش خودکار بدون تأیید کاربر، برداشت و انتقال وجه در دامنه مجاز نیستند. قفل‌های برداشت و انتقال وجه باید خاموش بمانند.
 - آخرین اصلاحات کد شامل رفع خطای پارامتر `request` در ذخیره تنظیمات حساب اصلی و کاهش نویز لاگ بک‌آپ است؛ جزئیات و CI در snapshot بالا آمده‌اند.
@@ -57,7 +57,7 @@
 - مرجع آخرین CI سبز، Run `52152297036` روی SHA بالا است؛ Graphify آخرین نقشه مرتبط [Run 52152297028](https://github.com/a3mun/Trademun/actions/runs/52152297028) نیز موفق است. CI سبز اثبات Runtime نیست.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - SHA زنده شاخه و آخرین HEAD مستندات را پیش از هر اقدام از GitHub fetch کنید؛ آخرین SHA کد دارای CI سبز در خط بالا ثبت شده است.
-- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
+- [Snapshot تاریخی] base قدیمی PR #18 در این بخش صرفاً سابقه است. اکنون base برابر `main` است؛ PR همچنان Draft و بدون Merge باقی مانده است.
 - Issue #17: باز؛ رقابت چندپردازه‌ای PostgreSQL با CI سبز پوشش داده شد، اما crash/restart واقعی و اثبات Runtime هنوز بازند.
 - در این مرحله مسیر `POST /trading-bot/main/orders/{order_id}/reconcile-oco` فقط‌خواندنی اضافه شده است: شش سفارش OCO با شناسه‌های ذخیره‌شده از `GET /market/orders/list` و Position با `GET /positions/{id}/status` خوانده می‌شوند. وضعیت `protection_active` فقط پس از تطبیق هر سه جفت و تأیید دقیق `liability` و `liabilityInOrder` از Position ثبت می‌شود.
 - کلاینت سفارش برای جست‌وجوی شناسه از `fromId=order_id-1` و `order=id` استفاده می‌کند؛ مطابق قرارداد رسمی `page` هم‌زمان با `fromId` ارسال نمی‌شود. تست این قرارداد افزوده شده است.
