@@ -179,7 +179,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'try{var t=localStorage.getItem("trademun-theme");if(t!=="light"&&t!=="dark"){t="dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.classList.toggle("light",t==="light");document.documentElement.classList.toggle("dark",t==="dark");}catch(e){document.documentElement.setAttribute("data-theme","dark");}',
+              'try{var isBlog=location.pathname.indexOf("/blog")===0;var key=isBlog?"trademun-blog-theme":"trademun-theme";var def=isBlog?"light":"dark";var t=localStorage.getItem(key);if(t!=="light"&&t!=="dark"){t=def;}document.documentElement.setAttribute("data-theme",t);document.documentElement.classList.toggle("light",t==="light");document.documentElement.classList.toggle("dark",t==="dark");}catch(e){document.documentElement.setAttribute("data-theme","dark");}',
           }}
         />
         <script
