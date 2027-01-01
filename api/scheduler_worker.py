@@ -948,6 +948,23 @@ def run_paper_auto_entry_cycle():
         logger.error("[PaperAutoEntry] cycle failed: %s", type(exc).__name__, exc_info=True)
         raise
 
+def run_market_status_report():
+    """Send the 4-hour market status snapshot to Telegram and Bale."""
+    try:
+        from services.notifier import notify_market_status
+
+        result = notify_market_status()
+        logger.info(
+            "[MarketStatus] result skipped=%s telegram=%s bale=%s",
+            result.get("skipped"),
+            result.get("telegram"),
+            result.get("bale"),
+        )
+        return result
+    except Exception as exc:
+        logger.warning("[MarketStatus] scheduler job failed: %s", type(exc).__name__)
+        return {"skipped": "error", "telegram": False, "bale": False}
+
 
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
@@ -1122,6 +1139,15 @@ def main():
     # توی بخش jobs:
     scheduler.add_job(
         cleanup_stale_zibal_payments, "interval", minutes=5, id="cleanup_zibal_payments", max_instances=1, coalesce=True
+    )
+
+    scheduler.add_job(
+        run_market_status_report,
+        CronTrigger(minute="5", hour="*/4", timezone=ZoneInfo("Asia/Tehran")),
+        id="market_status_report",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
     )
 
     logger.info("✅ Registered jobs: %s", [j.id for j in scheduler.get_jobs()])
