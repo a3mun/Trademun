@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BlogIllustration from "@/components/blog/BlogIllustration";
-import { BlogHeader, BlogFooter } from "@/components/blog/BlogChrome";
+import { BlogHeader } from "@/components/blog/BlogChrome"; import { Footer } from "@/components/layout/Footer";
 import {
   BLOG_POSTS,
   getBlogPostBySlug,
@@ -348,7 +348,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           </section>
         )}
 
-        <aside className="mt-12 rounded-2xl bg-[#0f172a] p-6 text-[#f8f6f2] shadow-sm sm:p-8">
+        <aside className="mt-12 rounded-2xl border border-[#d6ad60]/50 bg-[#fdfaf2] p-6 text-slate-900 shadow-sm sm:p-8">
           <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold text-[#d6ad60]">
             <span
               className="h-1.5 w-1.5 rounded-full bg-[#d6ad60]"
@@ -356,10 +356,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             />
             <span>تریدمون</span>
           </div>
-          <h2 className="text-xl font-bold text-white sm:text-2xl">
+          <h2 className="text-xl font-bold text-[#0f172a] sm:text-2xl">
             {post.cta.title}
           </h2>
-          <p className="mt-2.5 max-w-2xl text-sm leading-7 text-slate-300 sm:text-[15px]">
+          <p className="mt-2.5 max-w-2xl text-sm leading-7 text-[#334155] sm:text-[15px]">
             {post.cta.description}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -371,7 +371,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </Link>
             <Link
               href={post.cta.secondaryHref}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-600 bg-transparent px-5 py-2.5 text-sm font-medium text-[#f8f6f2] transition-colors hover:border-[#d6ad60] hover:text-[#d6ad60]"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50"
             >
               {post.cta.secondaryLabel}
             </Link>
@@ -416,7 +416,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           سلب مسئولیت آموزشی: محتوای این مقاله صرفاً جنبه آموزشی و تحلیلی دارد و به هیچ عنوان توصیه مستقیم خرید یا فروش نیست. فعالیت در بازارهای مالی همراه با ریسک است و هیچ سود قطعی تضمین نمی‌شود.
         </footer>
       </article>
-     <BlogFooter />
+     <Footer />
     </div>
   );
 }
