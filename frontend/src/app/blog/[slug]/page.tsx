@@ -263,8 +263,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         </section>
 
         <div className="space-y-9">
-          {post.sections.map((section) => (
-            <section key={section.heading}>
+          {post.sections.map((section, idx) => (
+            <div key={section.heading}>
+              <section>
               <h2 className="mb-3 text-xl font-bold leading-snug text-[#0f172a] sm:text-2xl">
                 {section.heading}
               </h2>
@@ -287,6 +288,38 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 </ul>
               )}
             </section>
+              {idx === 1 && (
+                <aside
+                  aria-label="نکته کاربردی تریدمون"
+                  className="my-8 rounded-2xl border border-[#d6ad60]/40 bg-[#fdfaf2] p-5 sm:p-6"
+                >
+                  <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold text-[#9a7328]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#d6ad60]"
+                      aria-hidden="true"
+                    />
+                    <span>نکته کاربردی تریدمون</span>
+                  </div>
+                  <p className="text-sm leading-7 text-slate-700 sm:text-[15px]">
+                    اگر از تصمیم‌گیری عجولانه بین شلوغی چارت، کانال‌های شلوغ تلگرام و نگرانی از لیکوئیدشدن خسته شده‌اید، می‌توانید همین فرآیند را با کارت سیگنال ساختاریافته، جدول چندتایم‌فریمی و شبیه‌ساز دمو روی تریدمون تمرین کنید.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Link
+                      href={post.cta.primaryHref}
+                      className="inline-flex items-center justify-center rounded-xl border border-[#0f172a] bg-[#0f172a] px-4 py-2 text-xs font-semibold text-[#f8f6f2] transition hover:bg-[#1e293b] sm:text-sm"
+                    >
+                      {post.cta.primaryLabel}
+                    </Link>
+                    <Link
+                      href="/faq"
+                      className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 transition hover:text-[#0f172a] sm:text-sm"
+                    >
+                      سوالات متداول
+                    </Link>
+                  </div>
+                </aside>
+              )}
+            </div>
           ))}
         </div>
 
