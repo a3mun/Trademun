@@ -28,7 +28,6 @@ from core.analyzer import (
     _confidence_tier,
 )
 from core.contracts import Signal as SigEnum, TF_NAMES, get_signal_timeout
-from core.strategies import get_strategy_timeout
 
 from services.cache import (
     analysis_cache,
@@ -209,14 +208,9 @@ def _make_versioned_fingerprint(df, tf_name: str) -> str:
     return f"v{ANALYZER_VERSION}:{raw_fp}"
 
 
-def _compute_timeout_planned_min(
-    result: dict,
-    tf_name: str,
-    market_type: str,
-    strategy: Optional[str] = None,
-) -> int:
+def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -> int:
     """
-    محاسبه timeout بر اساس فاصله TP؛ سقف Swing سی‌دقیقه/یک‌ساعته ۱۰ کندل است.
+    محاسبه‌ی timeout برنامه‌ریزی‌شده بر اساس فاصله TP.
     """
     tf_minutes = {
         "۱ دقیقه": 1,
@@ -229,11 +223,6 @@ def _compute_timeout_planned_min(
 
     fallback_td = get_signal_timeout(tf_name, market_type)
     fallback_min = int(fallback_td.total_seconds() / 60)
-    if (
-        str(strategy or "").strip().lower() == "swing"
-        and tf_name in {"۳۰ دقیقه", "۱ ساعت"}
-    ):
-        fallback_min = min(fallback_min, get_strategy_timeout("swing", tf_name))
 
     try:
         price = float(result.get("signal_entry_price") or result.get("price") or 0)
@@ -254,11 +243,6 @@ def _compute_timeout_planned_min(
         timeout_candles = candles_needed * 1.5
         timeout_candles = max(3, min(60, timeout_candles))
         timeout_min = int(timeout_candles * tf_minutes)
-        if (
-            str(strategy or "").strip().lower() == "swing"
-            and tf_name in {"۳۰ دقیقه", "۱ ساعت"}
-        ):
-            timeout_min = min(timeout_min, get_strategy_timeout("swing", tf_name))
 
         logger.debug(
             f"[Timeout] {result.get('ticker', '?')} {tf_name}: "
@@ -677,8 +661,6 @@ def _analyze_impl(
         "signal": result.get("signal", "خنثی"),
         "direction": result.get("direction", "neutral"),
         "confidence": result.get("confidence", 0),
-        "trade_quality_score": result.get("trade_quality_score", result.get("confidence", 0)),
-        "trade_quality_score_base": result.get("trade_quality_score_base", result.get("trade_quality_score", result.get("confidence", 0))),
         "score": result.get("score"),
         "raw_score": result.get("raw_score"),
         "adx": result.get("adx"),
@@ -960,26 +942,13 @@ def analyze_multi_tf(
             "strategy": str(strategy).strip().lower(),
             "main_tf": main_tf,
         }
-        def _compute_aligned():
-            raw_results = _compute_multi_tf(**compute_kwargs)
-            aligned_results = _apply_multi_tf_quality_scores(
-                raw_results, strategy=strategy, main_tf=main_tf
-            )
-            record_multi_tf_signals(
-                aligned_results,
-                ticker=compute_kwargs["ticker"],
-                source=compute_kwargs["source"],
-                market_type=compute_kwargs["market_type"],
-                risk_profile=compute_kwargs["risk_profile"],
-                strategy=compute_kwargs["strategy"],
-                ticker_name=compute_kwargs["ticker_name"],
-            )
-            return aligned_results
+        def _compute_raw():
+            return _compute_multi_tf(**compute_kwargs)
 
         try:
             from api.database import engine, is_sqlite
             if is_sqlite:
-                result = _compute_aligned()
+                result = _compute_raw()
             else:
                 from sqlmodel import Session
                 from services.shared_analysis_cache import get_or_compute_analysis_result
@@ -988,7 +957,7 @@ def analyze_multi_tf(
                     result, shared_hit = get_or_compute_analysis_result(
                         db,
                         cache_key=_key,
-                        compute=_compute_aligned,
+                        compute=_compute_raw,
                         ttl_seconds=_MULTI_CACHE_TTL,
                     )
                 if shared_hit:
@@ -999,7 +968,7 @@ def analyze_multi_tf(
                 "[AnalyzeMulti] shared cache fallback error=%s",
                 type(exc).__name__,
             )
-            result = _compute_aligned()
+            result = _compute_raw()
 
         # ذخیره در cache
         with _multi_cache_lock:
@@ -1151,215 +1120,3 @@ def checklist(tfs, main_tf="۵ دقیقه", strategy="swing"):
 
 
 
-
-def _apply_multi_tf_quality_scores(
-    results: dict,
-    strategy: str = "swing",
-    main_tf: str | None = None,
-) -> dict:
-    """
-    Apply the shared Swing quality adjustment using higher-timeframe alignment.
-
-    Keep the original signal decision and trade plan intact: MTF changes the
-    shared quality score, while the bot applies its separate stricter gate.
-    """
-    strategy = str(strategy or "swing").strip().lower()
-    if not isinstance(results, dict) or strategy != "swing":
-        return results
-
-    base_signals = {
-        tf: item.get("signal", "")
-        for tf, item in results.items()
-        if isinstance(item, dict)
-    }
-
-    for tf, item in results.items():
-        if not isinstance(item, dict):
-            continue
-
-        direction = str(item.get("direction") or "").lower()
-        if direction not in {"long", "short"}:
-            continue
-
-        try:
-            tf_index = TF_NAMES.index(tf)
-        except ValueError:
-            continue
-
-        higher_results = []
-        for higher_tf in TF_NAMES[tf_index + 1 :]:
-            higher = results.get(higher_tf)
-            if not isinstance(higher, dict):
-                continue
-            if higher.get("is_fallback") or higher.get("analysis_available") is False:
-                continue
-            higher_results.append((higher_tf, higher))
-
-        base_score = item.get(
-            "trade_quality_score_base",
-            item.get("trade_quality_score", item.get("confidence", 0)),
-        )
-        if (
-            isinstance(base_score, bool)
-            or not isinstance(base_score, (int, float))
-            or not math.isfinite(float(base_score))
-        ):
-            continue
-        base_score = max(0, min(100, int(base_score)))
-        item["trade_quality_score_base"] = base_score
-
-        if not higher_results:
-            item["multi_tf_ok"] = True
-            item["multi_tf_info"] = "بدون تایم‌فریم بالاتر"
-            adjusted_score = base_score
-        else:
-            confirms = 0
-            for higher_tf, higher in higher_results:
-                higher_signal = base_signals.get(higher_tf, higher.get("signal", ""))
-                if (
-                    direction == "long" and SigEnum.is_long(higher_signal)
-                ) or (
-                    direction == "short" and SigEnum.is_short(higher_signal)
-                ):
-                    confirms += 1
-
-            total = len(higher_results)
-            multi_tf_ok = confirms == total
-            item["multi_tf_ok"] = multi_tf_ok
-            item["multi_tf_info"] = f"تأیید {confirms} از {total} تایم‌فریم بالاتر"
-
-            multiplier = (
-                1.15 if multi_tf_ok
-                else 1.08 * 0.9 if confirms >= total / 2
-                else 0.75 * 0.9 if confirms == 0
-                else 0.9
-            )
-            was_directional = SigEnum.is_directional(item.get("signal", ""))
-            adjusted_score = (
-                max(0, min(100, int(base_score * multiplier)))
-                if was_directional
-                else base_score
-            )
-
-        item["trade_quality_score"] = adjusted_score
-        item["confidence"] = adjusted_score
-        item["confidence_tier"] = _confidence_tier(adjusted_score)
-        item["is_golden"] = (
-            adjusted_score >= 85 and SigEnum.is_directional(item.get("signal", ""))
-        )
-
-    if main_tf in results and isinstance(results.get(main_tf), dict):
-        results[main_tf]["checklist"] = checklist(results, main_tf, strategy)
-    return results
-
-
-def record_multi_tf_signals(
-    results: dict,
-    *,
-    ticker: str,
-    source: str,
-    market_type: str,
-    risk_profile: str,
-    strategy: str,
-    ticker_name: str = "",
-) -> None:
-    """Record the finalized shared score, not the pre-MTF per-timeframe score."""
-    if str(strategy or "").strip().lower() != "swing":
-        return
-    for tf_name, output in results.items():
-        if not isinstance(output, dict):
-            continue
-        if output.get("is_fallback") or output.get("analysis_available") is False:
-            continue
-        _record_signal_safe(
-            ticker=ticker,
-            ticker_name=ticker_name or output.get("name") or ticker,
-            tf_name=tf_name,
-            source=source,
-            market_type=market_type,
-            risk_profile=risk_profile,
-            strategy=strategy,
-            output=output,
-            skip_record=False,
-        )
-
-
-def fear_greed(ticker, source="nobitex"):
-    is_iranian_stock = bool(ticker) and not ticker[0].isascii()
-    tf_name = "روزانه" if (source == "tsetmc" or is_iranian_stock) else "۱ ساعت"
-    df = fetch_ohlcv(ticker, tf_name, source)
-    if df is None or df.empty:
-        return None
-    try:
-        value = compute_fear_greed(df)
-        label, color, icon = _fear_greed_label(value)
-        return {
-            "ok": True,
-            "ticker": ticker,
-            "value": round(value, 1),
-            "label": label,
-            "color": color,
-            "icon": icon,
-        }
-    except Exception:
-        return None
-
-
-def quote(ticker, source="nobitex"):
-    # fetch_quote already handles TSETMC live quote and its historical fallback.
-    # Avoid a second identical live request when the first request fails.
-    is_iranian_stock = bool(ticker) and not ticker[0].isascii()
-    effective_source = "tsetmc" if is_iranian_stock else source
-    return fetch_quote(ticker, effective_source)
-
-
-def sparkline(
-    ticker: str, source: str = "nobitex", tf_name: str = "۵ دقیقه", limit: int = 30
-) -> Optional[dict]:
-    if not ticker:
-        return None
-    from core.contracts import (
-        is_active_source,
-        is_planned_source,
-        is_source_analysis_tf_supported,
-    )
-
-    if not is_active_source(source) and not is_planned_source(source):
-        return None
-    if not is_source_analysis_tf_supported(tf_name, source):
-        return None
-    is_iranian_stock = not ticker[0].isascii()
-    if is_iranian_stock:
-        if tf_name != "روزانه":
-            return None
-        source = "tsetmc"
-    df = fetch_ohlcv(ticker, tf_name, source, use_cache=True)
-    if df is None or df.empty:
-        return None
-    try:
-        close_series = [float(x) for x in df["close"].tail(limit).tolist()]
-        if not close_series:
-            return None
-        from core.data_fetcher import get_data_source
-
-        data_source = get_data_source(df, source)
-        price = close_series[-1]
-        if data_source == "tsetmc" or is_iranian_stock:
-            try:
-                from core.tsetmc_fetcher import fetch_tsetmc_live_quote
-
-                live = fetch_tsetmc_live_quote(ticker)
-                if _has_fresh_tsetmc_trade(live):
-                    price = float(live["price"])
-            except Exception:
-                pass
-        return {
-            "ok": True,
-            "ticker": ticker,
-            "source": source,
-            "timeframe": tf_name,
-            "close_series": close_series,
-            "price": price,
-        }
-    except Exception:
-        return None
