@@ -194,9 +194,14 @@ def process_paper_auto_entries(
                 db.add(row)
                 rotated_sessions += 1
                 continue
-            if (
+            auto_entry_enabled = (
                 isinstance(config, dict)
-                and config.get("paper_auto_entry_enabled") is True
+                and row.status == "active"
+                and config.get("selected_account_mode", "paper") == "paper"
+                and config.get("paper_auto_entry_enabled") is not False
+            )
+            if (
+                auto_entry_enabled
                 and not user.is_admin
                 and get_current_bot_subscription(db, user.id, current) is None
             ):
@@ -224,11 +229,7 @@ def process_paper_auto_entries(
                 db.add(row)
                 rotated_sessions += 1
                 continue
-            if (
-                not isinstance(config, dict)
-                or config.get("selected_account_mode", "paper") != "paper"
-                or config.get("paper_auto_entry_enabled") is not True
-            ):
+            if not auto_entry_enabled:
                 # Rotate disabled sessions too, otherwise the first 500 rows
                 # can permanently hide eligible sessions with higher IDs.
                 row.updated_at = current
