@@ -10,7 +10,7 @@
 - Production flags enabled in both API and Scheduler: `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED`, `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED`, `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED`, `TRADEMUN_LIVE_SEMI_AUTO_ENABLED`.
 - Main-account live path is semi-automatic: every order requires explicit per-order user confirmation. Withdrawals and internal transfers are disabled. Do not bypass preflight, risk, audit, idempotency, reconciliation or OCO protections. Do not claim a live order was runtime-verified; no live smoke order was sent.
 - Demo workers remain subject to session, entitlement, user settings, market freshness, kill switch and risk guards.
-- GitHub PR #18 remains Draft/open and is being aligned to `main`; do not merge it or modify `main` without explicit owner approval.
+- GitHub PR #18 is Draft/open with base `main`; do not merge it or modify `main` without explicit owner approval.
 - Issue #17 remains open for runtime Stop Loss/recovery evidence; CI does not prove Production runtime behavior.
 - Never expose .env values, credentials, tokens, private endpoints or production backups. Never run local tests/builds, create a second DB/QA project, reset/clean files, delete volumes/backups, or execute real orders, withdrawals or transfers.
 - Never run `docker compose down --rmi all` or destructive Docker cleanup.
