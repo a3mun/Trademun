@@ -1733,7 +1733,7 @@ const handleDeleteSub = async (subId: number) => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8 }}
             onClick={() => setActiveTab("refunds")}
-            className="flex cursor-pointer items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-950/20 p-3 text-right shadow-sm transition hover:border-purple-400/60 sm:gap-4 sm:p-4"
+            className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-right shadow-sm transition hover:border-amber-400/50 sm:gap-4 sm:p-4"
           >
             <div className="rounded-xl bg-yellow-500/10 p-2 text-yellow-400 sm:p-3">
               <Hourglass className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -1774,7 +1774,7 @@ const handleDeleteSub = async (subId: number) => {
           }}
         ></motion.div>
 
-          <div className="flex w-full gap-1 overflow-x-auto whitespace-nowrap scroll-smooth [scrollbar-width:none] md:w-auto">
+          <div className="flex w-full gap-1 overflow-x-auto whitespace-nowrap scroll-smooth px-2 pb-1 [scrollbar-width:none] md:w-auto">
             <Button
               variant={activeTab === "users" ? "default" : "ghost"}
               onClick={() => setActiveTab("users")}
@@ -2919,7 +2919,7 @@ const handleDeleteSub = async (subId: number) => {
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
                     onClick={() => void updateSubscriptionSalesSetting("gateway_temporarily_disabled", !subscriptionSalesSettings.gateway_temporarily_disabled)}
-                    className={subscriptionSalesSettings.gateway_temporarily_disabled ? "shrink-0 bg-red-500/20 text-red-300 border border-red-500/40" : "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
+                    className={subscriptionSalesSettings.gateway_temporarily_disabled ? "tm-pill-disabled shrink-0 border border-red-500/40 bg-red-500/20 text-red-300" : "tm-pill-active shrink-0 border border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
                     {subscriptionSalesSettings.gateway_temporarily_disabled ? "غیرفعال شده" : "فعال (عادی)"}
                   </Button>
                 </div>
@@ -2930,7 +2930,7 @@ const handleDeleteSub = async (subId: number) => {
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
                     onClick={() => void updateSubscriptionSalesSetting("card_to_card_temporarily_disabled", !subscriptionSalesSettings.card_to_card_temporarily_disabled)}
-                    className={subscriptionSalesSettings.card_to_card_temporarily_disabled ? "shrink-0 bg-red-500/20 text-red-300 border border-red-500/40" : "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
+                    className={subscriptionSalesSettings.card_to_card_temporarily_disabled ? "tm-pill-disabled shrink-0 border border-red-500/40 bg-red-500/20 text-red-300" : "tm-pill-active shrink-0 border border-emerald-400/25 bg-emerald-400/10 text-emerald-300"}>
                     {subscriptionSalesSettings.card_to_card_temporarily_disabled ? "غیرفعال شده" : "فعال (عادی)"}
                   </Button>
                 </div>
