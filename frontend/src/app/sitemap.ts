@@ -8,11 +8,19 @@ const SITE_URL = "https://trademun.ir";
  * اگر مسیر یا slug عمومی جدیدی اضافه شد، آن را اینجا هم اضافه کنید.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
+  const now = new Date();
+
   return [
     {
       url: SITE_URL,
       changeFrequency: "daily",
       priority: 1,
+    },
+    {
+      url: `${SITE_URL}/login`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.7,
     },
     {
       url: `${SITE_URL}/about`,
