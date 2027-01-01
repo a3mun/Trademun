@@ -121,7 +121,7 @@ export function useDataLoop(enabled: boolean) {
                 const parsed = JSON.parse(dataStr);
                 for (const [tf, data] of Object.entries(parsed)) {
                   if (cancelled) break;
-                  const cacheKey = `${reqTicker}|${reqSource}|${tf}|${reqMarketType}|${reqRiskProfile}|${reqStrategy}|priority=${reqTimeframe}`;
+                  const cacheKey = `${reqTicker}|${reqSource}|${tf}|${reqMarketType}|${reqRiskProfile}|${reqStrategy}`;
                   const update = data as AnalyzeResponse & { __partial_update?: boolean };
                   if (update.__partial_update) {
                     const existing = getTfData(tf, 300_000);
