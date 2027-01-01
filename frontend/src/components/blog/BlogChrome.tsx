@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const NAV_LINKS = [
   { href: "/", label: "صفحه اصلی" },
@@ -24,7 +25,7 @@ export function BlogHeader() {
   return (
     <header
       dir="rtl"
-      className="sticky top-0 z-40 border-b border-slate-200/80 bg-[#f8f6f2]/95 backdrop-blur"
+      className="tm-blog-header sticky top-0 z-40 border-b border-slate-200/80 bg-[#f8f6f2]/95 backdrop-blur"
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link
@@ -62,13 +63,14 @@ export function BlogHeader() {
             </Link>
           ))}
         </nav>
-
+        <div className="flex shrink-0 items-center gap-2">
+         <ThemeToggle /> 
         <Link
           href="/login"
           className="shrink-0 rounded-xl bg-[#0f172a] px-3.5 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-slate-800 sm:px-4 sm:text-sm"
         >
           ورود به تریدمون
-        </Link>
+        </Link> </div>
       </div>
 
       <nav
