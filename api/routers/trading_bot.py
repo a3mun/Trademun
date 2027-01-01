@@ -4698,9 +4698,12 @@ def update_paper_auto_entry(
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
+        # Idempotency applies only after an explicit persisted activation.
+        # A missing flag must not bypass risk/cost/worker prerequisites on
+        # the first activation request.
         current_active = (
             config.get("selected_account_mode", "paper") == "paper"
-            and config.get("paper_auto_entry_enabled") is not False
+            and config.get("paper_auto_entry_enabled") is True
         )
         if current_active is (body.active is True) and config.get("mode") == "paper" and config.get("execution_authorized") is False and (body.active is False or config.get("selected_account_mode", "paper") == "paper"):
             session.rollback()
