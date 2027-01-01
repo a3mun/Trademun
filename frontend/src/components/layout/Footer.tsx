@@ -13,7 +13,7 @@ import {
   Info,
   HelpCircle,
   Phone,
-  Ticket,
+  BookOpen,
   Home,
   Bot,
   X,
@@ -29,7 +29,7 @@ const quickLinks = [
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
-  { href: "/dashboard/tickets", label: "ثبت تیکت", icon: Ticket },
+  { href: "/blog", label: "بلاگ تریدمون", icon: BookOpen },
 ];
 
 const socialLinks = [
