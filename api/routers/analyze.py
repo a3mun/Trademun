@@ -378,7 +378,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
     rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
-    from services.analyzer_service import analyze, _apply_multi_tf_quality_scores, record_multi_tf_signals
+    from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
     from api.analysis_timeframes import prioritize_timeframes
@@ -448,70 +448,6 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                 task.cancel()
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
-
-        # Re-emit the completed timeframe set with the same shared Swing
-        # quality/alignment score used by the bot. This is in-memory only.
-        if str(req.strategy or "").lower() == "swing" and all_results:
-            _apply_multi_tf_quality_scores(
-                all_results, strategy=req.strategy, main_tf=main_tf
-            )
-            await run_in_threadpool(
-                record_multi_tf_signals,
-                all_results,
-                ticker=req.ticker,
-                source=req.source,
-                market_type=req.market_type,
-                risk_profile=req.risk_profile,
-                strategy=req.strategy,
-                ticker_name=req.ticker_name,
-            )
-            update_fields = (
-                "confidence",
-                "trade_quality_score",
-                "trade_quality_score_base",
-                "confidence_tier",
-                "signal",
-                "explanation",
-                "action_fa",
-                "is_golden",
-                "multi_tf_ok",
-                "multi_tf_info",
-                "checklist",
-                "sl",
-                "tp",
-                "rr",
-                "tp_levels",
-                "rr_gross",
-                "rr_net",
-                "fee_pct",
-                "round_trip_cost_pct",
-                "fee_ratio",
-                "breakeven_pct",
-                "sl_tp_type",
-                "execution_cost",
-                "sl_tp_scaled",
-                "scale_factor",
-                "scale_reason",
-                "original_sl",
-                "original_tp",
-                "rr_decay_pct",
-                "suggested_entry",
-                "suggested_entry_method",
-                "suggested_entry_distance_pct",
-                "is_worthwhile",
-                "timeframe_viable",
-            )
-            for tf in allowed_tfs:
-                result = all_results.get(tf)
-                if not isinstance(result, dict):
-                    continue
-                partial = {
-                    field: result[field]
-                    for field in update_fields
-                    if field in result
-                }
-                partial["__partial_update"] = True
-                yield f"data: {json.dumps({tf: partial}, ensure_ascii=False)}\n\n"
 
         yield "data: [DONE]\n\n"
 
