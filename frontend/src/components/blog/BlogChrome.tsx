@@ -67,7 +67,7 @@ export function BlogHeader() {
          <ThemeToggle /> 
         <Link
           href="/login"
-          className="shrink-0 rounded-xl bg-[#0f172a] px-3.5 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-slate-800 sm:px-4 sm:text-sm"
+          className="hidden sm:inline-flex shrink-0 rounded-xl bg-[#0f172a] px-3.5 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-slate-800 sm:px-4 sm:text-sm"
         >
           ورود به تریدمون
         </Link> </div>
