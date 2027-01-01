@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import BlogIndexClient from "@/components/blog/BlogIndexClient";
 import { BLOG_CATEGORIES, BLOG_POSTS } from "@/lib/blogPosts";
-import { BlogHeader, BlogFooter } from "@/components/blog/BlogChrome";
-
+import { BlogHeader } from "@/components/blog/BlogChrome";
+import { Footer } from "@/components/layout/Footer";
 const SITE_URL = "https://trademun.ir";
 const BLOG_URL = `${SITE_URL}/blog`;
 
@@ -88,7 +88,7 @@ export default function BlogPage() {
       />
       <BlogHeader />
       <BlogIndexClient posts={BLOG_POSTS} categories={BLOG_CATEGORIES} />
-      <BlogFooter />
+      <Footer />
     </>
   );
 }
