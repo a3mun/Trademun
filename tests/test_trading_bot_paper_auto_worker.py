@@ -583,7 +583,7 @@ def test_candidate_cache_uses_supported_mapping_and_selected_analysis_profile(mo
     assert {row["market_symbol"] for row in result["aggressive"]} == {"BTCUSDT", "BNBUSDT"}
 
 
-def test_auto_worker_disables_opt_in_when_bot_subscription_is_inactive(auto_db, monkeypatch):
+def test_auto_worker_blocks_inactive_subscription_without_disabling_demo_preference(auto_db, monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     from api.models import TradingBotPaperEvent
     from sqlmodel import select
@@ -601,11 +601,11 @@ def test_auto_worker_disables_opt_in_when_bot_subscription_is_inactive(auto_db, 
     )
     auto_db.refresh(paper)
     assert stats["blocked"] == 1
-    assert json.loads(paper.config_json)["paper_auto_entry_enabled"] is False
+    assert json.loads(paper.config_json)["paper_auto_entry_enabled"] is True
     event = auto_db.exec(
         select(TradingBotPaperEvent).where(
             TradingBotPaperEvent.session_id == paper.id,
-            TradingBotPaperEvent.event_type == "paper_auto_entry_disabled",
+            TradingBotPaperEvent.event_type == "paper_auto_entry_blocked",
         )
     ).first()
     assert event is not None
