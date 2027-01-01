@@ -2,7 +2,7 @@
 
 # Production Readiness Checklist
 
-Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do not merge to `main` or modify the production host until explicitly approved.
+**Historical checklist snapshot:** این چک‌لیست ابتدا برای شاخه `feature/trading-bot-nobitex-v1` نوشته شده بود. نسخه Production فعلی در 2027-01-02 روی `fix/paper-quote-exit-local-worker` مستقر شده است. موارد تیک‌نخورده پایین همچنان نیازمند شواهد و بررسی‌اند؛ این فایل به‌تنهایی وضعیت زنده را نشان نمی‌دهد. Merge به `main` هنوز انجام نشده است. مرجع: [گزارش انتشار](RELEASE_STATUS_2027-01-02_FA.md).
 
 ## Application and resource pressure
 
@@ -85,7 +85,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 
 - [ ] Relevant GitHub Actions must pass on the final feature-branch commit.
 - [ ] Review all changes and confirm no credentials, withdrawals, wallet transfers, or live-order execution paths were introduced.
-- [ ] Do not deploy or merge to `main` until local/demo behavior and host-only checks are explicitly approved.
+- [x] Production deployment was approved and completed on 2027-01-02 at SHA `c64e0f6e49aab0ad656e1ea80648a407298738e3`. This does not authorize merging to `main`; PR #18 remains Draft pending final review.
 
 
 ## Future performance work
@@ -128,4 +128,4 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [ ] اجرای دوره مشاهده دمو و مقایسه quote freshness، worker lag، hit-rate کش، CPU/RAM و خطاها در بار هم‌زمان واقعی.
 - [ ] بررسی quote_cycle duration/overrun در بار واقعی؛ فقط اگر چرخه ترتیبی از بازه ۱ ثانیه عبور کرد، concurrency محدود و rate-limit-aware طراحی شود.
 
-**محدودیت انتشار:** تمام تغییرات این مرحله فقط روی شاخه feature هستند. هیچ merge به main، استقرار سرور یا تغییر پایگاه داده تولید انجام نشده است.
+**وضعیت این چک‌لیست:** جمله‌های محدودیت انتشار بالا/پایین که به rollout اولیه اشاره دارند، snapshot تاریخی‌اند. انتشار Production در 2027-01-02 انجام شده؛ وضعیت جاری و شواهد سرویس‌ها در `RELEASE_STATUS_2027-01-02_FA.md` ثبت شده است. هیچ Merge به `main` انجام نشده است.
