@@ -876,7 +876,7 @@ def _make_multi_cache_key(
     return (
         f"analyzer={ANALYZER_VERSION}|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
         f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
-        f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}|"
+        f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}"
     )
 
 
